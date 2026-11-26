@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HiFiAudioEngine } from '../audio/hifiEngine';
 import { EQ_PRESETS } from '../data/tracks';
 
@@ -21,8 +21,54 @@ export interface EqSettings extends EqSnapshot {
   toggleBiometricMode: () => void;
 }
 
+const EQ_STORAGE_KEY = 'monolith-eq-v1';
+
 // Start on the subtle Hi-Fi Harman curve.
 const INITIAL_PRESET = EQ_PRESETS.find((preset) => preset.id === 'hifi') ?? EQ_PRESETS[0];
+
+function defaultSnapshot(): EqSnapshot {
+  return {
+    eqGains: [...INITIAL_PRESET.gains],
+    activePresetId: INITIAL_PRESET.id,
+    pureDirect: false,
+    analogWarmth: false,
+  };
+}
+
+/**
+ * Restores the saved curve, rejecting anything that does not match the shape of
+ * the current band layout (a saved 8-band curve must not reach a 10-band EQ).
+ */
+function loadInitialSnapshot(): EqSnapshot {
+  const fallback = defaultSnapshot();
+  try {
+    const raw = localStorage.getItem(EQ_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<EqSnapshot>;
+    const bandCount = fallback.eqGains.length;
+    const gains = Array.isArray(parsed.eqGains) ? parsed.eqGains : null;
+    if (
+      !gains ||
+      gains.length !== bandCount ||
+      !gains.every((gain) => typeof gain === 'number' && Number.isFinite(gain))
+    ) {
+      return fallback;
+    }
+    const presetId =
+      typeof parsed.activePresetId === 'string' &&
+      (parsed.activePresetId === 'custom' || EQ_PRESETS.some((p) => p.id === parsed.activePresetId))
+        ? parsed.activePresetId
+        : 'custom';
+    return {
+      eqGains: gains,
+      activePresetId: presetId,
+      pureDirect: parsed.pureDirect === true,
+      analogWarmth: parsed.analogWarmth === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 /**
  * Owns the 10-band equaliser and the two bypass stages.
@@ -34,17 +80,22 @@ const INITIAL_PRESET = EQ_PRESETS.find((preset) => preset.id === 'hifi') ?? EQ_P
  *
  * The engine is a side effect, so it is never driven from inside a `setState`
  * updater: React may run updaters more than once (StrictMode, re-renders).
+ * The snapshot is persisted from an effect, so it survives a reload and reaches
+ * a freshly created engine through the state the player already reads.
  */
 export function useEqSettings(
   getEngine: () => HiFiAudioEngine | null | undefined
 ): EqSettings {
-  const [state, setState] = useState<EqSnapshot>(() => ({
-    eqGains: [...INITIAL_PRESET.gains],
-    activePresetId: INITIAL_PRESET.id,
-    pureDirect: false,
-    analogWarmth: false,
-  }));
+  const [state, setState] = useState<EqSnapshot>(loadInitialSnapshot);
   const stateRef = useRef<EqSnapshot>(state);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage errors
+    }
+  }, [state]);
 
   const commit = useCallback(
     (patch: Partial<EqSnapshot>, applyToEngine: (engine: HiFiAudioEngine) => void) => {

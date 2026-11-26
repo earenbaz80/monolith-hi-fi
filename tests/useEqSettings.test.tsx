@@ -37,6 +37,9 @@ describe('useEqSettings under StrictMode', () => {
   }
 
   beforeEach(() => {
+    // The hook restores its snapshot from storage, so every case starts from a
+    // clean one instead of inheriting the previous test's curve.
+    localStorage.clear();
     engine = createFakeEngine();
   });
 
@@ -131,5 +134,48 @@ describe('useEqSettings under StrictMode', () => {
     expect(engine.setPureDirect).toHaveBeenCalledTimes(1);
     expect(engine.setPureDirect).toHaveBeenCalledWith(false);
     expect(result.current.pureDirect).toBe(false);
+  });
+
+  it('writes the snapshot so a reload restores it', () => {
+    const result = mountEq();
+
+    act(() => {
+      result.current.togglePureDirect();
+    });
+
+    const stored = JSON.parse(localStorage.getItem('monolith-eq-v1') ?? '{}');
+    expect(stored.pureDirect).toBe(true);
+    expect(stored.eqGains).toHaveLength(10);
+    expect(stored.activePresetId).toBe('hifi');
+  });
+
+  it('restores a saved snapshot on mount and rejects a mismatched band layout', () => {
+    const savedGains = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    localStorage.setItem(
+      'monolith-eq-v1',
+      JSON.stringify({
+        eqGains: savedGains,
+        activePresetId: 'custom',
+        pureDirect: true,
+        analogWarmth: false,
+      })
+    );
+
+    const restored = mountEq();
+    expect(restored.current.eqGains).toEqual(savedGains);
+    expect(restored.current.activePresetId).toBe('custom');
+    expect(restored.current.pureDirect).toBe(true);
+
+    cleanup();
+    // A curve from an older band layout must not reach the engine.
+    localStorage.setItem(
+      'monolith-eq-v1',
+      JSON.stringify({ eqGains: [1, 2], activePresetId: 'flat', pureDirect: true })
+    );
+
+    const fallback = mountEq();
+    expect(fallback.current.eqGains).toHaveLength(10);
+    expect(fallback.current.activePresetId).toBe('hifi');
+    expect(fallback.current.pureDirect).toBe(false);
   });
 });
