@@ -8,6 +8,7 @@ import { useMediaSession } from './useMediaSession';
 import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
+import { computeNextTrackId } from '../utils/playbackQueue';
 
 const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
@@ -516,28 +517,16 @@ export function usePlaybackQueue({
         return;
       }
 
-      let targetId: string | null = null;
-      if (!manual && upcomingTrack) {
-        targetId = upcomingTrack.id;
-      } else if (!manual && repeat === 'one') {
-        targetId = currentTrack.id;
-      } else if (shuffle && queue.length > 1) {
-        const idx = queue.findIndex((t) => t.id === currentTrack.id);
-        let nextIdx = idx;
-        do {
-          nextIdx = Math.floor(Math.random() * queue.length);
-        } while (nextIdx === idx);
-        targetId = queue[nextIdx].id;
-      } else {
-        const idx = queue.findIndex((t) => t.id === currentTrack.id);
-        const nextIdx = idx + 1;
-        if (nextIdx < queue.length) {
-          targetId = queue[nextIdx].id;
-        } else {
-          // End of the queue: wrap around unless repeating is disabled.
-          targetId = repeat === 'off' ? null : queue[0].id;
-        }
-      }
+      // The decision itself is pure (and unit-tested): this callback only
+      // wires it to the engine and the staged shuffle target.
+      const targetId = computeNextTrackId({
+        queue,
+        currentTrackId: currentTrack.id,
+        repeat,
+        shuffle,
+        manual,
+        upcomingTrackId: upcomingTrack?.id ?? null,
+      });
 
       if (!targetId) {
         stopPlayback();

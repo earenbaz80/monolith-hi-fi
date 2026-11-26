@@ -1,0 +1,246 @@
+import { describe, expect, it } from 'vitest';
+import { computeNextTrackId } from '../src/utils/playbackQueue';
+
+const queue = (...ids: string[]) => ids.map((id) => ({ id }));
+
+/** RNG that returns a fixed sequence, so a shuffle pick is predictable. */
+function sequenceRandom(values: number[]): () => number {
+  let index = 0;
+  return () => values[Math.min(index++, values.length - 1)];
+}
+
+const threeTracks = queue('a', 'b', 'c');
+
+describe('computeNextTrackId — manual skip without shuffle', () => {
+  it('moves to the following track', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'off',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('b');
+  });
+
+  it('stops at the end of the queue when Repeat is off', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'c',
+        repeat: 'off',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBeNull();
+  });
+
+  it('wraps to the first track when repeating all', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'c',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('a');
+  });
+});
+
+describe('computeNextTrackId — Repeat One (bug: a manual skip replayed the current track)', () => {
+  it('moves forward on a manual skip instead of replaying the current track', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'one',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('b');
+  });
+
+  it('still moves forward from the last track, wrapping to the first', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'c',
+        repeat: 'one',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('a');
+  });
+
+  it('replays the current track on an automatic advance', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'one',
+        shuffle: false,
+        manual: false,
+      })
+    ).toBe('a');
+  });
+
+  it('replays the staged track when the stage resolved Repeat One', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'one',
+        shuffle: false,
+        manual: false,
+        upcomingTrackId: 'a',
+      })
+    ).toBe('a');
+  });
+});
+
+describe('computeNextTrackId — automatic advance follows the staged target', () => {
+  it('prefers the staged track over the sequential neighbour', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: false,
+        manual: false,
+        upcomingTrackId: 'c',
+      })
+    ).toBe('c');
+  });
+
+  it('advances sequentially when nothing is staged', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'b',
+        repeat: 'off',
+        shuffle: false,
+        manual: false,
+        upcomingTrackId: null,
+      })
+    ).toBe('c');
+  });
+
+  it('stops at the end of the queue when Repeat is off', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'c',
+        repeat: 'off',
+        shuffle: false,
+        manual: false,
+      })
+    ).toBeNull();
+  });
+});
+
+describe('computeNextTrackId — shuffle (bug: an advance could land on the playing track)', () => {
+  it('skips the current track when the random draw picks it first', () => {
+    // 0 → index 0 (the current track), 0.34 → index 1: the second draw wins.
+    const random = sequenceRandom([0, 0.34]);
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: true,
+        manual: true,
+        random,
+      })
+    ).toBe('b');
+  });
+
+  it('never returns the current track even on a manual skip with Repeat One', () => {
+    const random = sequenceRandom([0.9, 0.34]);
+    const next = computeNextTrackId({
+      queue: threeTracks,
+      currentTrackId: 'c',
+      repeat: 'one',
+      shuffle: true,
+      manual: true,
+      random,
+    });
+    expect(next).toBe('b');
+    expect(next).not.toBe('c');
+  });
+
+  it('plays the staged shuffle pick on an automatic advance', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: true,
+        manual: false,
+        upcomingTrackId: 'c',
+      })
+    ).toBe('c');
+  });
+
+  it('cannot shuffle away from a one-track queue', () => {
+    const single = queue('a');
+    expect(
+      computeNextTrackId({
+        queue: single,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: true,
+        manual: true,
+        random: () => 0,
+      })
+    ).toBe('a');
+    expect(
+      computeNextTrackId({
+        queue: single,
+        currentTrackId: 'a',
+        repeat: 'off',
+        shuffle: true,
+        manual: true,
+        random: () => 0,
+      })
+    ).toBeNull();
+  });
+});
+
+describe('computeNextTrackId — queue edge cases', () => {
+  it('returns null for an empty queue', () => {
+    expect(
+      computeNextTrackId({
+        queue: queue(),
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBeNull();
+  });
+
+  it('falls back to the first track when the current one is not in the queue', () => {
+    expect(
+      computeNextTrackId({
+        queue: threeTracks,
+        currentTrackId: 'gone',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('a');
+  });
+
+  it('only reads ids, so any { id } list works', () => {
+    const next = computeNextTrackId({
+      queue: [{ id: 1 }, { id: 2 }],
+      currentTrackId: 1,
+      repeat: 'all',
+      shuffle: false,
+      manual: true,
+    });
+    expect(next).toBe(2);
+  });
+});
