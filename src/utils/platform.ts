@@ -45,12 +45,13 @@ export function isNativeShell(): boolean {
  * Asks the browser to keep our storage out of automatic eviction. Best effort:
  * unsupported hosts simply resolve `false`.
  */
-export async function requestPersistentStorage(): Promise<boolean> {
-  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false;
+export async function requestPersistentStorage(): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return;
   try {
-    if (await navigator.storage.persisted()) return true;
-    return await navigator.storage.persist();
+    if (!(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
   } catch {
-    return false;
+    // Best effort: a denied request just means the browser may evict storage.
   }
 }

@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   fallbackTranslations,
   LanguageCode,
@@ -45,7 +46,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   languages: SUPPORTED_LANGUAGES,
 });
 
-export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<LanguageCode>(() => detectInitialLanguage());
   // Spanish ships in the main bundle, so it doubles as the first paint and as
   // the fallback while another language chunk is still loading.

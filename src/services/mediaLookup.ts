@@ -11,8 +11,8 @@ export interface OnlineLyricsResult {
   source: string;
 }
 
-const COVER_CACHE_KEY = 'monolith-covers-cache-v1';
-const LYRICS_CACHE_KEY = 'monolith-lyrics-cache-v1';
+const COVER_CACHE_KEY = 'monolith-covers-cache-v2';
+const LYRICS_CACHE_KEY = 'monolith-lyrics-cache-v2';
 // localStorage is a ~5 MB shared budget: keep the catalogues bounded so a big
 // library can never push the cache into the quota and break persistence.
 const MAX_COVER_ENTRIES = 240;
@@ -72,19 +72,7 @@ function readCache<T>(storageKey: string): CacheStore<T> {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-
-    const store: CacheStore<T> = {};
-    for (const [key, entry] of Object.entries(parsed as Record<string, unknown>)) {
-      // Entries written by earlier versions have no wrapper: adopt them.
-      if (entry && typeof entry === 'object' && 'value' in entry) {
-        const typed = entry as CacheEntry<T>;
-        store[key] = { value: typed.value, at: typeof typed.at === 'number' ? typed.at : 0 };
-      } else {
-        store[key] = { value: entry as T, at: 0 };
-      }
-    }
-    return store;
+    return parsed && typeof parsed === 'object' ? (parsed as CacheStore<T>) : {};
   } catch {
     return {};
   }

@@ -19,57 +19,16 @@ import { HardwareDeck } from './components/HardwareDeck';
 import { DEFAULT_UPDATE_FEED_URL } from './config/appInfo';
 import { DeepOledPreference, DeepOledProvider } from './context/DeepOledContext';
 import { LanguageProvider, useI18n } from './context/LanguageContext';
-import { DEFAULT_TRACKS } from './data/tracks';
-import { useDeepOledMode } from './hooks/useDeepOledMode';
 import { useEqSettings } from './hooks/useEqSettings';
-import { useMediaSession } from './hooks/useMediaSession';
-import {
-  collectFilesFromDirectoryHandle,
-  computeFileSignature,
-  ensureDirectoryReadPermission,
-  extractRootFolderName,
-  isAudioFile,
-  isLrcFile,
-  normalizeRelativePath,
-  pickDirectoryHandle,
-} from './services/libraryFolderScanner';
-import {
-  deleteLibraryFolder,
-  deleteLocalTrack,
-  LibraryFolderRecord,
-  loadAllLocalTracks,
-  loadLibraryFolders,
-  saveLibraryFolder,
-  saveLocalTrack,
-  updateLocalTrackMetadata,
-} from './services/localLibraryDb';
-import { rehydrateLocalTrackSources } from './services/libraryRehydrator';
-import {
-  getCachedCover,
-  getCachedLyrics,
-  isGenericAlbum,
-  saveCachedCover,
-  saveCachedLyrics,
-  searchOnlineCoverArt,
-  searchOnlineLyrics,
-} from './services/mediaLookup';
+import { useLocalLibrary } from './hooks/useLocalLibrary';
+import { usePlaybackQueue } from './hooks/usePlaybackQueue';
 import {
   checkForAppUpdates,
   UpdateCheckResult,
   UpdateStatus,
 } from './services/updateChecker';
-import { ActiveTab, GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from './types/audio';
-import {
-  extractAudioMetadata,
-  parseFilenameArtistTitle,
-  stripLrcTimestamps,
-} from './utils/audioMetadata';
-import {
-  computeAutoGainTrimDb,
-  measureAudioFileLoudness,
-  TARGET_LUFS,
-} from './utils/loudnessAnalyzer';
-import { isNativeShell, requestPersistentStorage } from './utils/platform';
+import { ActiveTab, Playlist, RecentPlaybackEntry } from './types/audio';
+import { isNativeShell } from './utils/platform';
 
 // Secondary views are split into their own chunks: the player deck is the only
 // screen needed for first paint, and each panel is a large tree of its own.
@@ -117,19 +76,11 @@ function SuspensePanel<P extends object>({
 const PLAYLISTS_STORAGE_KEY = 'monolith-playlists-v1';
 const ACTIVE_PLAYLIST_STORAGE_KEY = 'monolith-active-playlist-v1';
 const RECENT_PLAYBACK_STORAGE_KEY = 'monolith-recent-playback-v1';
-const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
-const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
-const CROSSFADE_STORAGE_KEY = 'monolith-crossfade-v1';
-const DEEP_OLED_STORAGE_KEY = 'monolith-deep-oled-v1';
 const AUTO_UPDATE_STORAGE_KEY = 'monolith-auto-update-v1';
 const UPDATE_FEED_STORAGE_KEY = 'monolith-update-feed-v1';
-const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
-const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
-const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
 const HAPTIC_FEEDBACK_STORAGE_KEY = 'monolith-haptic-feedback-v1';
 const DOCK_FLOATING_STORAGE_KEY = 'monolith-dock-floating-v1';
 const OLED_DEPTH_STORAGE_KEY = 'monolith-oled-depth-v1';
-const MAX_RECENT_PLAYBACK = 10;
 // Shared idle frame: analyser callbacks run every animation frame, so returning a
 // fresh buffer per call would allocate thousands of arrays per minute.
 const EMPTY_ANALYSER_FRAME = new Uint8Array(128);
@@ -143,18 +94,6 @@ function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean 
     // ignore storage errors
   }
   return defaultValue;
-}
-
-function loadInitialDeepOledPreference(): DeepOledPreference {
-  try {
-    const saved = localStorage.getItem(DEEP_OLED_STORAGE_KEY);
-    if (saved === 'auto' || saved === 'on' || saved === 'off') {
-      return saved;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 'auto';
 }
 
 function loadInitialPlaylists(): Playlist[] {
@@ -225,72 +164,25 @@ function loadInitialRecentPlayback(): RecentPlaybackEntry[] {
   ];
 }
 
-function detectAudioFormat(filename: string): string {
-  const ext = filename.split('.').pop()?.toUpperCase();
-  if (!ext) return 'PCM';
-  // .m4a holds AAC or ALAC and the extension cannot tell them apart, so report
-  // the container instead of claiming a lossless codec that may not be used.
-  if (['FLAC', 'WAV', 'MP3', 'AAC', 'M4A', 'OGG', 'OPUS'].includes(ext)) {
-    return ext;
-  }
-  return 'AUDIO';
-}
-
-function normalizeFileStem(filename: string): string {
-  return filename
-    .replace(/\.[^/.]+$/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
 function MonolithApp() {
   const shouldReduceMotion = useReducedMotion();
   const { dir, t } = useI18n();
   const engineRef = useRef<HiFiAudioEngine | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingLinkFolderIdRef = useRef<string | null>(null);
-  const knownFileSignaturesRef = useRef<Set<string>>(new Set());
-  const scanDirectoryHandleRef = useRef<
-    ((folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean) => Promise<boolean>) | null
-  >(null);
-
-  const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
-  const tracksRef = useRef<Track[]>(tracks);
-  tracksRef.current = tracks;
-  // Set once the scanner exists: used to ask for folder access when a track has
-  // lost its source file after a reload.
   const relinkSourcesRef = useRef<(() => void) | null>(null);
-  const [currentTrackId, setCurrentTrackId] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
-      if (saved && DEFAULT_TRACKS.some((trk) => trk.id === saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return DEFAULT_TRACKS[0].id;
-  });
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  // Shared mirrors: the library restores state before the player exists.
+  const currentTrackIdRef = useRef<string>('');
   const isPlayingRef = useRef<boolean>(false);
-  isPlayingRef.current = isPlaying;
-  const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
-      const found = saved ? DEFAULT_TRACKS.find((trk) => trk.id === saved) : undefined;
-      if (found) return found.duration;
-    } catch {
-      // ignore storage errors
-    }
-    return DEFAULT_TRACKS[0].duration;
-  });
+  const playbackRef = useRef<ReturnType<typeof usePlaybackQueue> | null>(null);
 
-  const [volume, setVolume] = useState<number>(0.75);
-  const lastNonZeroVolumeRef = useRef<number>(0.75);
-  const [gainMode, setGainMode] = useState<GainMode>('HIGH');
+  const [sampleRate, setSampleRate] = useState<number>(48000);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('player');
+  const [desktopConsoleTab, setDesktopConsoleTab] = useState<
+    'library' | 'eq' | 'spectrum' | 'lyrics'
+  >('library');
+  const [showLyrics, setShowLyrics] = useState<boolean>(false);
+
   // Stable identity so the EQ hook keeps its callbacks between renders.
   const getEngineInstance = useCallback(() => engineRef.current, []);
   const {
@@ -306,51 +198,7 @@ function MonolithApp() {
     selectDspProfile: handleSelectDspProfile,
     toggleBiometricMode: handleToggleBiometricMode,
   } = useEqSettings(getEngineInstance);
-  const [autoGain, setAutoGain] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTOGAIN_STORAGE_KEY);
-      if (saved === 'false') return false;
-      if (saved === 'true') return true;
-    } catch {
-      // ignore storage errors
-    }
-    return true;
-  });
-  const [autoGainTrimDb, setAutoGainTrimDb] = useState<number>(() =>
-    computeAutoGainTrimDb(DEFAULT_TRACKS[0].loudnessLufs, DEFAULT_TRACKS[0].peakDb)
-  );
-  const [perceivedLufs, setPerceivedLufs] = useState<number>(
-    DEFAULT_TRACKS[0].loudnessLufs ?? TARGET_LUFS
-  );
-  const [crossfadeDuration, setCrossfadeDuration] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(CROSSFADE_STORAGE_KEY);
-      if (saved !== null) {
-        const parsed = Number(saved);
-        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 10) {
-          return Math.round(parsed * 2) / 2;
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return 2;
-  });
 
-  const [shuffle, setShuffle] = useState<boolean>(false);
-  const [repeat, setRepeat] = useState<RepeatMode>('all');
-  const [activeTab, setActiveTab] = useState<ActiveTab>('player');
-  const [desktopConsoleTab, setDesktopConsoleTab] = useState<
-    'library' | 'eq' | 'spectrum' | 'lyrics'
-  >('library');
-  const [sampleRate, setSampleRate] = useState<number>(48000);
-  const [showLyrics, setShowLyrics] = useState<boolean>(false);
-  const [downloadingCoverIds, setDownloadingCoverIds] = useState<Set<string>>(() => new Set());
-  const [isBatchDownloadingCovers, setIsBatchDownloadingCovers] = useState<boolean>(false);
-  const [coverErrors, setCoverErrors] = useState<Record<string, string>>({});
-  const [lyricsLoadingIds, setLyricsLoadingIds] = useState<Set<string>>(() => new Set());
-  const [lyricsErrors, setLyricsErrors] = useState<Record<string, string>>({});
-  const autoSearchedLyricsIdsRef = useRef<Set<string>>(new Set());
   const initialPlaylistsRef = useRef<Playlist[] | null>(null);
   if (!initialPlaylistsRef.current) {
     initialPlaylistsRef.current = loadInitialPlaylists();
@@ -364,32 +212,161 @@ function MonolithApp() {
   );
   const [savedPlaylistId, setSavedPlaylistId] = useState<string | null>(null);
   const savedNoticeTimerRef = useRef<number | null>(null);
-  const [deepOledPreference, setDeepOledPreference] = useState<DeepOledPreference>(() =>
-    loadInitialDeepOledPreference()
-  );
-  const deepOled = useDeepOledMode(isPlaying, deepOledPreference);
 
-  const handleSetDeepOledPreference = useCallback((pref: DeepOledPreference) => {
-    setDeepOledPreference(pref);
-    try {
-      localStorage.setItem(DEEP_OLED_STORAGE_KEY, pref);
-    } catch {
-      // ignore storage errors
-    }
+  const activePlaylist = useMemo(
+    () => playlists.find((p) => p.id === activePlaylistId) ?? null,
+    [activePlaylistId, playlists]
+  );
+
+  const handleToggleLyrics = useCallback(() => {
+    setShowLyrics((prev) => !prev);
   }, []);
+
+  const library = useLocalLibrary({
+    engineRef,
+    currentTrackIdRef,
+    isPlayingRef,
+    relinkSourcesRef,
+    folderInputRef,
+    activePlaylistId,
+    setPlaylists,
+    setRecentHistory,
+    sampleRate,
+    // Both callbacks reach into the player through a ref: the library mounts
+    // its restore pass before the player below exists.
+    onTrackRemoved: (trackId, remaining) => {
+      const player = playbackRef.current;
+      if (!player) return;
+      if (trackId === player.currentTrackId && remaining.length > 0) {
+        player.playTrackById(remaining[0].id, 0);
+      }
+    },
+    onRestoreCurrentTrack: (trackId, trackDuration) => {
+      playbackRef.current?.restoreTrack(trackId, trackDuration);
+    },
+  });
+
+  const playback = usePlaybackQueue({
+    engineRef,
+    currentTrackIdRef,
+    isPlayingRef,
+    tracks: library.tracks,
+    activePlaylistId,
+    activePlaylist,
+    eqGains,
+    pureDirect,
+    analogWarmth,
+    sampleRate,
+    setSampleRate,
+    setRecentHistory,
+    relinkSourcesRef,
+    onToggleLyrics: handleToggleLyrics,
+  });
+
+  // Mirror the player for callbacks that outlive a single render (the library's
+  // restore/remove handlers). It has to happen in an effect, not while
+  // rendering: mutating a ref during render is a side effect React is free to
+  // repeat (StrictMode renders twice) or to discard entirely when a render is
+  // interrupted, which would leave the ref pointing at closures from a render
+  // that never committed.
+  //
+  // Running after mount is still early enough: the only consumer that could beat
+  // it is the library's hydration pass, and that one awaits
+  // `loadAllLocalTracks()` (an IndexedDB round trip) before reading the ref, so
+  // it always resumes after every mount effect has already run and the ref is
+  // populated.
+  useEffect(() => {
+    playbackRef.current = playback;
+  }, [playback]);
+
+  const {
+    currentTrack,
+    currentTrackId,
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    gainMode,
+    autoGain,
+    autoGainTrimDb,
+    perceivedLufs,
+    crossfadeDuration,
+    shuffle,
+    setShuffle,
+    repeat,
+    setRepeat,
+    playbackQueue,
+    playTrackById,
+    handleNext,
+    handlePrev,
+    handleStepTrack,
+    handleTogglePlay,
+    handleSeek,
+    handleVolumeChange,
+    handleSelectGainMode,
+    handleCycleGainMode,
+    handleToggleAutoGain,
+    handleChangeCrossfadeDuration,
+    deepOled,
+    setDeepOledPreference,
+  } = playback;
+
+  const {
+    tracks,
+    pendingSourceCount,
+    libraryFolders,
+    isScanningLibrary,
+    includeSubfolders,
+    autoScanFolders,
+    autoFetchMetadata,
+    handleToggleIncludeSubfolders,
+    handleToggleAutoScanFolders,
+    handleToggleAutoFetchMetadata,
+    handleFilesSelected,
+    handleAddLibraryFolder,
+    handleFolderInputSelected,
+    handleAddLibraryPath,
+    handleRescanFolder,
+    handleScanAllFolders,
+    handleRemoveLibraryFolder,
+    handleRemoveTrack,
+    downloadingCoverIds,
+    isBatchDownloadingCovers,
+    coverErrors,
+    handleDownloadTrackCover,
+    handleDownloadAllMissingCovers,
+    lyricsLoadingIds,
+    lyricsErrors,
+    autoSearchedLyricsIdsRef,
+    fetchLyricsForTrack,
+  } = library;
+
+  const handleOpenTrackLyrics = useCallback(
+    (trackId: string) => {
+      if (trackId !== currentTrackId) {
+        playTrackById(trackId, 0);
+      }
+      setShowLyrics(true);
+      setActiveTab('player');
+      setDesktopConsoleTab('lyrics');
+      const target = tracks.find((t) => t.id === trackId);
+      if (target && !target.lyrics && !target.syncedLyrics) {
+        autoSearchedLyricsIdsRef.current.add(target.id);
+        void fetchLyricsForTrack(target);
+      }
+    },
+    [autoSearchedLyricsIdsRef, currentTrackId, fetchLyricsForTrack, playTrackById, tracks]
+  );
+
+  // Persistence lives in the player hook, next to the state it mirrors.
+  const handleSetDeepOledPreference = useCallback(
+    (pref: DeepOledPreference) => setDeepOledPreference(pref),
+    [setDeepOledPreference]
+  );
 
   const handleCycleDeepOledPreference = useCallback(() => {
-    setDeepOledPreference((prev) => {
-      const next: DeepOledPreference =
-        prev === 'auto' ? 'on' : prev === 'on' ? 'off' : 'auto';
-      try {
-        localStorage.setItem(DEEP_OLED_STORAGE_KEY, next);
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
+    setDeepOledPreference((prev) => (prev === 'auto' ? 'on' : prev === 'on' ? 'off' : 'auto'));
+  }, [setDeepOledPreference]);
 
   const deepOledContextValue = useMemo(
     () => ({
@@ -411,10 +388,6 @@ function MonolithApp() {
       handleSetDeepOledPreference,
     ]
   );
-
-  useEffect(() => {
-    engineRef.current?.setLowPowerMode(deepOled.active);
-  }, [deepOled.active]);
 
   useEffect(() => {
     try {
@@ -445,113 +418,6 @@ function MonolithApp() {
       if (savedNoticeTimerRef.current !== null) {
         window.clearTimeout(savedNoticeTimerRef.current);
       }
-    };
-  }, []);
-
-  // Persist currentTrackId and hydrate local audio files from IndexedDB on startup
-  useEffect(() => {
-    try {
-      localStorage.setItem(CURRENT_TRACK_STORAGE_KEY, currentTrackId);
-    } catch {
-      // ignore storage errors
-    }
-  }, [currentTrackId]);
-
-  useEffect(() => {
-    const folderInput = folderInputRef.current;
-    if (folderInput) {
-      folderInput.setAttribute('webkitdirectory', '');
-      folderInput.setAttribute('directory', '');
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    // Keep the music library out of automatic storage eviction.
-    void requestPersistentStorage();
-    void (async () => {
-      const restored = await loadAllLocalTracks();
-      if (cancelled) {
-        restored.forEach((trk) => {
-          if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
-          if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
-        });
-        return;
-      }
-
-      if (restored.length > 0) {
-        restored.forEach((trk) => {
-          if (trk.fileSignature) {
-            knownFileSignaturesRef.current.add(trk.fileSignature);
-          }
-        });
-
-        setTracks((prev) => {
-          const existingIds = new Set(prev.map((trk) => trk.id));
-          const uniqueRestored = restored.filter((trk) => !existingIds.has(trk.id));
-          if (uniqueRestored.length === 0) {
-            restored.forEach((trk) => {
-              if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
-              if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
-            });
-            return prev;
-          }
-          return [
-            ...prev,
-            ...uniqueRestored.map((trk, i) => ({
-              ...trk,
-              indexLabel: String(prev.length + i + 1).padStart(2, '0'),
-            })),
-          ];
-        });
-
-        try {
-          const savedId = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
-          const matched = savedId ? restored.find((trk) => trk.id === savedId) : undefined;
-          if (matched && !isPlayingRef.current) {
-            setCurrentTrackId(matched.id);
-            setDuration(matched.duration);
-          }
-        } catch {
-          // ignore storage errors
-        }
-      }
-
-      const savedFolders = await loadLibraryFolders();
-      if (cancelled) return;
-      setLibraryFolders(savedFolders);
-
-      // Tracks imported from a linked folder keep no audio copy: reattach them
-      // to their files while the stored handle still has read permission.
-      const sourceLess = restored.filter((trk) => trk.sourceType === 'file' && !trk.objectUrl);
-      if (sourceLess.length > 0) {
-        await rehydrateLocalTrackSources(sourceLess, savedFolders, (trackId, objectUrl) => {
-          setTracks((prev) =>
-            prev.map((trk) => (trk.id === trackId ? { ...trk, objectUrl } : trk))
-          );
-        });
-      }
-      if (cancelled) return;
-
-      if (autoScanFoldersRef.current && savedFolders.some((f) => f.kind === 'handle' && f.handle)) {
-        setIsScanningLibrary(true);
-        try {
-          for (const folder of savedFolders) {
-            if (cancelled) break;
-            if (folder.kind === 'handle' && folder.handle && scanDirectoryHandleRef.current) {
-              await scanDirectoryHandleRef.current(folder, false);
-            }
-          }
-        } finally {
-          if (!cancelled) {
-            setIsScanningLibrary(false);
-          }
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
     };
   }, []);
 
@@ -625,62 +491,6 @@ function MonolithApp() {
   const handleToggleOledDepthMode = useCallback(() => {
     setOledDepthMode((prev) => !prev);
   }, []);
-  const [libraryFolders, setLibraryFolders] = useState<LibraryFolderRecord[]>([]);
-  const libraryFoldersRef = useRef<LibraryFolderRecord[]>(libraryFolders);
-  libraryFoldersRef.current = libraryFolders;
-  const [isScanningLibrary, setIsScanningLibrary] = useState<boolean>(false);
-  const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
-    loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
-  );
-  const includeSubfoldersRef = useRef<boolean>(includeSubfolders);
-  includeSubfoldersRef.current = includeSubfolders;
-  const [autoScanFolders, setAutoScanFolders] = useState<boolean>(() =>
-    loadInitialBooleanSetting(LIB_AUTOSCAN_STORAGE_KEY, true)
-  );
-  const autoScanFoldersRef = useRef<boolean>(autoScanFolders);
-  autoScanFoldersRef.current = autoScanFolders;
-  const [autoFetchMetadata, setAutoFetchMetadata] = useState<boolean>(() =>
-    loadInitialBooleanSetting(LIB_AUTOMETADATA_STORAGE_KEY, true)
-  );
-  const autoFetchMetadataRef = useRef<boolean>(autoFetchMetadata);
-  autoFetchMetadataRef.current = autoFetchMetadata;
-
-  const handleToggleIncludeSubfolders = useCallback(() => {
-    setIncludeSubfolders((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(LIB_SUBFOLDERS_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
-  const handleToggleAutoScanFolders = useCallback(() => {
-    setAutoScanFolders((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(LIB_AUTOSCAN_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
-  const handleToggleAutoFetchMetadata = useCallback(() => {
-    setAutoFetchMetadata((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(LIB_AUTOMETADATA_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
   const [autoUpdateCheck, setAutoUpdateCheck] = useState<boolean>(() => {
     // Inside Capacitor/Electron the app is updated by the store or installer, so
     // polling a web manifest from the bundle would only waste a request.
@@ -771,767 +581,10 @@ function MonolithApp() {
   }, [autoUpdateCheck, runUpdateCheck]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(AUTOGAIN_STORAGE_KEY, String(autoGain));
-    } catch {
-      // ignore storage errors
-    }
-  }, [autoGain]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CROSSFADE_STORAGE_KEY, String(crossfadeDuration));
-    } catch {
-      // ignore storage errors
-    }
-    engineRef.current?.setCrossfadeDuration(crossfadeDuration);
-  }, [crossfadeDuration]);
-
-  const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? tracks[0];
-
-  // Local files whose folder permission expired: they need a rescan to play.
-  const pendingSourceCount = useMemo(
-    () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl).length,
-    [tracks]
-  );
-
-  useEffect(() => {
-    const baseLufs = currentTrack.loudnessLufs ?? TARGET_LUFS;
-    const baseTrim = autoGain
-      ? computeAutoGainTrimDb(currentTrack.loudnessLufs, currentTrack.peakDb)
-      : 0;
-    setPerceivedLufs(baseLufs);
-    setAutoGainTrimDb(baseTrim);
-    engineRef.current?.syncTrackLoudness(currentTrack, true);
-  }, [autoGain, currentTrack]);
-
-  const activePlaylist = useMemo(
-    () => playlists.find((p) => p.id === activePlaylistId) ?? null,
-    [activePlaylistId, playlists]
-  );
-
-  const activeQueueTracks = useMemo(() => {
-    if (!activePlaylist) return tracks;
-    const byId = new Map(tracks.map((t) => [t.id, t]));
-    return activePlaylist.trackIds
-      .map((id) => byId.get(id))
-      .filter((t): t is Track => Boolean(t));
-  }, [activePlaylist, tracks]);
-
-  const playbackQueue = useMemo(() => {
-    if (
-      activePlaylist &&
-      activeQueueTracks.length > 0 &&
-      activeQueueTracks.some((t) => t.id === currentTrack.id)
-    ) {
-      return activeQueueTracks;
-    }
-    return tracks;
-  }, [activePlaylist, activeQueueTracks, currentTrack.id, tracks]);
-
-  // Lazily create engine once
-  const getEngine = useCallback(() => {
-    if (!engineRef.current) {
-      engineRef.current = new HiFiAudioEngine();
-      engineRef.current.setVolume(volume);
-      engineRef.current.setGainMode(gainMode);
-      engineRef.current.setEqGains(eqGains);
-      engineRef.current.setPureDirect(pureDirect);
-      engineRef.current.setAnalogWarmth(analogWarmth);
-      engineRef.current.setCrossfadeDuration(crossfadeDuration);
-      engineRef.current.setAutoGainEnabled(autoGain);
-      engineRef.current.setLowPowerMode(deepOled.active);
-      engineRef.current.setOnAutoGainChange((trimDb, lufs) => {
-        setAutoGainTrimDb(trimDb);
-        setPerceivedLufs(lufs);
-      });
-      engineRef.current.syncTrackLoudness(currentTrack, true);
-    }
-    return engineRef.current;
-  }, [
-    analogWarmth,
-    autoGain,
-    crossfadeDuration,
-    currentTrack,
-    deepOled.active,
-    eqGains,
-    gainMode,
-    pureDirect,
-    volume,
-  ]);
-
-  useEffect(() => {
     return () => {
       engineRef.current?.dispose();
-      tracksRef.current.forEach((trk) => {
-        if (trk.objectUrl) {
-          URL.revokeObjectURL(trk.objectUrl);
-        }
-        if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(trk.coverUrl);
-        }
-      });
     };
   }, []);
-
-  const handleNextRef = useRef<() => void>(() => {});
-  const autoCrossfadeFiredRef = useRef<boolean>(false);
-
-  const recordRecentPlayback = useCallback(
-    (trackId: string, resumeAt = 0, playlistId?: string) => {
-      const safeResume = Math.max(0, Math.floor(resumeAt));
-      setRecentHistory((prev) => {
-        const filtered = prev.filter((item) => item.trackId !== trackId);
-        const entry: RecentPlaybackEntry = {
-          trackId,
-          playedAt: Date.now(),
-          resumeAt: safeResume,
-          playlistId,
-        };
-        return [entry, ...filtered].slice(0, MAX_RECENT_PLAYBACK);
-      });
-    },
-    []
-  );
-
-  const updateRecentResumePosition = useCallback(
-    (trackId: string, seconds: number, totalDuration: number) => {
-      const normalized =
-        seconds > 5 && totalDuration > 15 && seconds < totalDuration - 5
-          ? Math.floor(seconds)
-          : 0;
-      setRecentHistory((prev) =>
-        prev.map((item) =>
-          item.trackId === trackId ? { ...item, resumeAt: normalized } : item
-        )
-      );
-    },
-    []
-  );
-
-  const playTrackById = useCallback(
-    (trackId: string, startAt = 0, crossfade = false) => {
-      const target = tracks.find((t) => t.id === trackId);
-      if (!target) return;
-
-      if (target.sourceType === 'file' && !target.objectUrl) {
-        // The linked folder lost its permission: ask to reconnect instead of
-        // entering a "playing" state with no audio source.
-        relinkSourcesRef.current?.();
-        return;
-      }
-
-      if (currentTrackId && currentTrackId !== target.id) {
-        updateRecentResumePosition(currentTrackId, currentTime, duration);
-      }
-
-      const engine = getEngine();
-      autoCrossfadeFiredRef.current = false;
-      setCurrentTrackId(target.id);
-      setCurrentTime(startAt);
-      setDuration(target.duration);
-      setIsPlaying(true);
-
-      recordRecentPlayback(target.id, startAt, activePlaylistId);
-
-      engine.startTrack(
-        target,
-        startAt,
-        () => handleNextRef.current(),
-        (t, d) => {
-          setCurrentTime(t);
-          if (d > 0) setDuration(d);
-        },
-        crossfade && crossfadeDuration > 0
-      );
-      setSampleRate(engine.getActualSampleRate());
-    },
-    [
-      activePlaylistId,
-      crossfadeDuration,
-      currentTime,
-      currentTrackId,
-      duration,
-      getEngine,
-      recordRecentPlayback,
-      tracks,
-      updateRecentResumePosition,
-    ]
-  );
-
-  // Stable random target for shuffle, kept in state instead of a ref mutated
-  // during render: picking it is a side effect, so it belongs in an effect.
-  const [shuffleNextId, setShuffleNextId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
-    if (!shuffle || repeat === 'one' || queue.length <= 1) {
-      setShuffleNextId(null);
-      return;
-    }
-    if (
-      shuffleNextId &&
-      shuffleNextId !== currentTrack.id &&
-      queue.some((t) => t.id === shuffleNextId)
-    ) {
-      return;
-    }
-    const candidates = queue.filter((t) => t.id !== currentTrack.id);
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    setShuffleNextId(picked?.id ?? null);
-  }, [currentTrack.id, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
-
-  const upcomingTrack = useMemo((): Track | null => {
-    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
-    if (queue.length === 0) return null;
-    if (repeat === 'one') return currentTrack;
-
-    if (shuffle && queue.length > 1) {
-      return queue.find((t) => t.id === shuffleNextId) ?? null;
-    }
-
-    const idx = queue.findIndex((t) => t.id === currentTrack.id);
-    const nextIdx = idx + 1;
-    if (nextIdx >= queue.length) {
-      return repeat === 'all' ? queue[0] : null;
-    }
-    return queue[nextIdx];
-  }, [currentTrack, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
-
-  /**
-   * Advances the playback queue. Manual skips always move forward (even while
-   * Repeat One is active), while automatic advances — track end, pre-end
-   * crossfade — honour Repeat One by replaying the same track.
-   */
-  const advanceToNextTrack = useCallback(
-    (manual: boolean) => {
-      const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
-      const stopPlayback = () => {
-        setIsPlaying(false);
-        engineRef.current?.pause();
-        setCurrentTime(0);
-      };
-
-      if (queue.length === 0) {
-        stopPlayback();
-        return;
-      }
-
-      let targetId: string | null = null;
-      if (!manual && upcomingTrack) {
-        targetId = upcomingTrack.id;
-      } else if (!manual && repeat === 'one') {
-        targetId = currentTrack.id;
-      } else if (shuffle && queue.length > 1) {
-        const idx = queue.findIndex((t) => t.id === currentTrack.id);
-        let nextIdx = idx;
-        do {
-          nextIdx = Math.floor(Math.random() * queue.length);
-        } while (nextIdx === idx);
-        targetId = queue[nextIdx].id;
-      } else {
-        const idx = queue.findIndex((t) => t.id === currentTrack.id);
-        const nextIdx = idx + 1;
-        if (nextIdx < queue.length) {
-          targetId = queue[nextIdx].id;
-        } else {
-          // End of the queue: wrap around unless repeating is disabled.
-          targetId = repeat === 'off' ? null : queue[0].id;
-        }
-      }
-
-      if (!targetId) {
-        stopPlayback();
-        return;
-      }
-
-      setShuffleNextId(null);
-      playTrackById(targetId, 0, isPlaying);
-    },
-    [currentTrack.id, isPlaying, playbackQueue, playTrackById, repeat, shuffle, tracks, upcomingTrack]
-  );
-
-  // Manual next (deck, keyboard, lock screen): always moves to the next track.
-  const handleNext = useCallback(() => advanceToNextTrack(true), [advanceToNextTrack]);
-  // Automatic advance (track end, crossfade): respects Repeat One.
-  const handleAutoAdvance = useCallback(
-    () => advanceToNextTrack(false),
-    [advanceToNextTrack]
-  );
-
-  useEffect(() => {
-    handleNextRef.current = handleAutoAdvance;
-  }, [handleAutoAdvance]);
-
-  const handlePrev = useCallback(() => {
-    if (currentTime > 3) {
-      autoCrossfadeFiredRef.current = false;
-      setCurrentTime(0);
-      if (isPlaying) {
-        getEngine().seek(currentTrack, 0);
-      }
-      return;
-    }
-    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
-    if (queue.length === 0) return;
-    const idx = queue.findIndex((t) => t.id === currentTrack.id);
-    const prevIdx = idx <= 0 ? queue.length - 1 : idx - 1;
-    playTrackById(queue[prevIdx].id, 0, isPlaying);
-  }, [currentTime, currentTrack, getEngine, isPlaying, playTrackById, playbackQueue, tracks]);
-
-  const handleStepTrack = useCallback(
-    (delta: -1 | 1) => {
-      const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
-      if (queue.length === 0) return;
-      const idx = queue.findIndex((t) => t.id === currentTrack.id);
-      let targetIdx: number;
-      if (shuffle && queue.length > 1) {
-        do {
-          targetIdx = Math.floor(Math.random() * queue.length);
-        } while (targetIdx === idx);
-      } else {
-        const baseIdx = idx === -1 ? 0 : idx;
-        targetIdx = (baseIdx + delta + queue.length) % queue.length;
-      }
-      playTrackById(queue[targetIdx].id, 0, isPlaying);
-    },
-    [currentTrack.id, isPlaying, playTrackById, playbackQueue, shuffle, tracks]
-  );
-
-  const startOrResumeCurrent = useCallback(() => {
-    const engine = getEngine();
-    const onEnded = () => handleNextRef.current();
-    const onTimeUpdate = (t: number, d: number) => {
-      setCurrentTime(t);
-      if (d > 0) setDuration(d);
-    };
-    if (currentTime === 0) {
-      engine.startTrack(currentTrack, 0, onEnded, onTimeUpdate);
-    } else {
-      engine.resume(currentTrack, currentTime, onEnded, onTimeUpdate);
-    }
-    setIsPlaying(true);
-    setSampleRate(engine.getActualSampleRate());
-    recordRecentPlayback(currentTrack.id, currentTime, activePlaylistId);
-  }, [activePlaylistId, currentTime, currentTrack, getEngine, recordRecentPlayback]);
-
-  const pauseCurrent = useCallback(() => {
-    const engine = getEngine();
-    engine.pause();
-    setIsPlaying(false);
-    updateRecentResumePosition(currentTrack.id, currentTime, duration);
-  }, [currentTime, currentTrack.id, duration, getEngine, updateRecentResumePosition]);
-
-  const handleTogglePlay = useCallback(() => {
-    if (isPlaying) {
-      pauseCurrent();
-    } else {
-      startOrResumeCurrent();
-    }
-  }, [isPlaying, pauseCurrent, startOrResumeCurrent]);
-
-  const handleMediaPlay = useCallback(() => {
-    if (!isPlayingRef.current) {
-      startOrResumeCurrent();
-    }
-  }, [startOrResumeCurrent]);
-
-  const handleMediaPause = useCallback(() => {
-    if (isPlayingRef.current) {
-      pauseCurrent();
-    }
-  }, [pauseCurrent]);
-
-  // Procedural tracks read their position from the audio clock: the engine owns
-  // the schedule, the UI only mirrors it (throttled in Deep OLED Mode).
-  useEffect(() => {
-    if (!isPlaying || currentTrack.sourceType !== 'synth') return;
-    const intervalMs = deepOled.active ? 500 : 250;
-    const timer = window.setInterval(() => {
-      const position = engineRef.current?.getSynthPosition() ?? 0;
-      if (duration > 0 && position >= duration) {
-        handleNextRef.current();
-        return;
-      }
-      setCurrentTime(position);
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, currentTrack.sourceType, duration, deepOled.active]);
-
-  // Pre-buffer upcoming audio file into standby deck ahead of crossfade / track end
-  const isNearEndForPreload =
-    duration > 0 && currentTime >= Math.max(0, duration - Math.max(crossfadeDuration + 10, 12));
-
-  useEffect(() => {
-    if (!isPlaying || !upcomingTrack || upcomingTrack.sourceType !== 'file') return;
-    if (upcomingTrack.id === currentTrack.id && repeat === 'one') return;
-    engineRef.current?.preloadNextTrack(upcomingTrack);
-  }, [currentTrack.id, isNearEndForPreload, isPlaying, repeat, upcomingTrack]);
-
-  // Trigger smooth pre-end crossfade before track finishes when crossfadeDuration > 0
-  useEffect(() => {
-    if (!isPlaying || crossfadeDuration <= 0) return;
-    if (duration <= crossfadeDuration + 0.5) return;
-    if (autoCrossfadeFiredRef.current) return;
-
-    if (upcomingTrack && currentTime >= duration - crossfadeDuration) {
-      autoCrossfadeFiredRef.current = true;
-      handleNextRef.current();
-    }
-  }, [crossfadeDuration, currentTime, duration, isPlaying, upcomingTrack]);
-
-  const handleSeek = useCallback(
-    (seconds: number) => {
-      const clamped = Math.max(0, Math.min(duration || seconds, seconds));
-      autoCrossfadeFiredRef.current =
-        crossfadeDuration > 0 &&
-        duration > crossfadeDuration + 0.5 &&
-        clamped >= duration - crossfadeDuration;
-      setCurrentTime(clamped);
-      if (isPlayingRef.current) {
-        getEngine().seek(currentTrack, clamped);
-      }
-    },
-    [crossfadeDuration, currentTrack, duration, getEngine]
-  );
-
-  const handleVolumeChange = useCallback((nextVol: number) => {
-    const clamped = Math.max(0, Math.min(1, nextVol));
-    if (clamped > 0.01) {
-      lastNonZeroVolumeRef.current = clamped;
-    }
-    setVolume(clamped);
-    engineRef.current?.setVolume(clamped);
-  }, []);
-
-  useMediaSession({
-    track: currentTrack,
-    isPlaying,
-    currentTime,
-    duration,
-    onPlay: handleMediaPlay,
-    onPause: handleMediaPause,
-    onPrev: handlePrev,
-    onNext: handleNext,
-    onSeek: handleSeek,
-  });
-
-  // Global keyboard shortcuts (desktop + hardware keyboards on Android/macOS/Windows/Linux)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (target) {
-        const tag = target.tagName;
-        if (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          target.isContentEditable
-        ) {
-          return;
-        }
-        const role = target.getAttribute('role');
-        if (
-          role === 'slider' &&
-          (e.code === 'ArrowLeft' ||
-            e.code === 'ArrowRight' ||
-            e.code === 'ArrowUp' ||
-            e.code === 'ArrowDown' ||
-            e.code === 'Home' ||
-            e.code === 'End')
-        ) {
-          return;
-        }
-        if (e.code === 'Space' && (tag === 'BUTTON' || tag === 'A')) {
-          return;
-        }
-      }
-
-      if (e.code === 'Space' || e.code === 'KeyK') {
-        e.preventDefault();
-        handleTogglePlay();
-      } else if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          handlePrev();
-        } else {
-          handleSeek(Math.max(0, currentTime - 5));
-        }
-      } else if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          handleNext();
-        } else {
-          handleSeek(Math.min(duration || currentTime + 5, currentTime + 5));
-        }
-      } else if (e.code === 'ArrowUp') {
-        e.preventDefault();
-        handleVolumeChange(volume + 0.05);
-      } else if (e.code === 'ArrowDown') {
-        e.preventDefault();
-        handleVolumeChange(volume - 0.05);
-      } else if (e.code === 'KeyN') {
-        e.preventDefault();
-        handleNext();
-      } else if (e.code === 'KeyP') {
-        e.preventDefault();
-        handlePrev();
-      } else if (e.code === 'KeyM') {
-        e.preventDefault();
-        if (volume > 0.01) {
-          lastNonZeroVolumeRef.current = volume;
-          handleVolumeChange(0);
-        } else {
-          handleVolumeChange(lastNonZeroVolumeRef.current || 0.75);
-        }
-      } else if (e.code === 'KeyL') {
-        e.preventDefault();
-        setShowLyrics((prev) => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    currentTime,
-    duration,
-    handleNext,
-    handlePrev,
-    handleSeek,
-    handleTogglePlay,
-    handleVolumeChange,
-    volume,
-  ]);
-
-  const handleSelectGainMode = (next: GainMode) => {
-    setGainMode(next);
-    engineRef.current?.setGainMode(next);
-  };
-
-  const handleCycleGainMode = () => {
-    const order: GainMode[] = ['LOW', 'HIGH', 'TURBO'];
-    const next = order[(order.indexOf(gainMode) + 1) % order.length];
-    handleSelectGainMode(next);
-  };
-
-  const handleToggleAutoGain = () => {
-    const next = !autoGain;
-    setAutoGain(next);
-    engineRef.current?.setAutoGainEnabled(next);
-    if (!next) {
-      setAutoGainTrimDb(0);
-    } else {
-      setAutoGainTrimDb(computeAutoGainTrimDb(currentTrack.loudnessLufs, currentTrack.peakDb));
-    }
-  };
-
-  const handleChangeCrossfadeDuration = useCallback((seconds: number) => {
-    const clamped = Math.max(0, Math.min(10, Math.round(seconds * 2) / 2));
-    setCrossfadeDuration(clamped);
-    engineRef.current?.setCrossfadeDuration(clamped);
-  }, []);
-
-  const fetchCoverForTrack = useCallback(
-    async (trackToFetch: Track): Promise<boolean> => {
-      setDownloadingCoverIds((prev) => {
-        const next = new Set(prev);
-        next.add(trackToFetch.id);
-        return next;
-      });
-      setCoverErrors((prev) => {
-        if (!prev[trackToFetch.id]) return prev;
-        const next = { ...prev };
-        delete next[trackToFetch.id];
-        return next;
-      });
-
-      try {
-        const cached = getCachedCover(
-          trackToFetch.artist,
-          trackToFetch.title,
-          trackToFetch.album
-        );
-        if (cached) {
-          setTracks((prev) =>
-            prev.map((trk) => {
-              const matched =
-                trk.id === trackToFetch.id ||
-                (!trk.coverUrl &&
-                  !isGenericAlbum(trackToFetch.album) &&
-                  trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
-              if (!matched) return trk;
-              if (trk.sourceType === 'file') {
-                void updateLocalTrackMetadata(trk.id, {
-                  coverSource: 'online',
-                  coverRemoteUrl: cached,
-                });
-              }
-              return { ...trk, coverUrl: cached, coverSource: 'online' };
-            })
-          );
-          return true;
-        }
-
-        const result = await searchOnlineCoverArt({
-          title: trackToFetch.title,
-          artist: trackToFetch.artist,
-          album: trackToFetch.album,
-        });
-
-        if (result?.coverUrl) {
-          saveCachedCover(
-            trackToFetch.artist,
-            trackToFetch.title,
-            result.coverUrl,
-            trackToFetch.album
-          );
-          setTracks((prev) =>
-            prev.map((trk) => {
-              const matched =
-                trk.id === trackToFetch.id ||
-                (!trk.coverUrl &&
-                  !isGenericAlbum(trackToFetch.album) &&
-                  trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
-              if (!matched) return trk;
-              if (trk.sourceType === 'file') {
-                void updateLocalTrackMetadata(trk.id, {
-                  coverSource: 'online',
-                  coverRemoteUrl: result.coverUrl,
-                });
-              }
-              return { ...trk, coverUrl: result.coverUrl, coverSource: 'online' };
-            })
-          );
-          return true;
-        }
-
-        setCoverErrors((prev) => ({
-          ...prev,
-          [trackToFetch.id]: t.err.coverNotFound,
-        }));
-        return false;
-      } finally {
-        setDownloadingCoverIds((prev) => {
-          const next = new Set(prev);
-          next.delete(trackToFetch.id);
-          return next;
-        });
-      }
-    },
-    [t.err.coverNotFound]
-  );
-
-  const handleDownloadTrackCover = useCallback(
-    (trackId: string) => {
-      const target = tracks.find((t) => t.id === trackId);
-      if (!target || downloadingCoverIds.has(trackId)) return;
-      void fetchCoverForTrack(target);
-    },
-    [downloadingCoverIds, fetchCoverForTrack, tracks]
-  );
-
-  const handleDownloadAllMissingCovers = useCallback(async () => {
-    const missing = tracks.filter((t) => !t.coverUrl);
-    if (missing.length === 0 || isBatchDownloadingCovers) return;
-    setIsBatchDownloadingCovers(true);
-    try {
-      for (const trk of missing) {
-        await fetchCoverForTrack(trk);
-      }
-    } finally {
-      setIsBatchDownloadingCovers(false);
-    }
-  }, [fetchCoverForTrack, isBatchDownloadingCovers, tracks]);
-
-  const fetchLyricsForTrack = useCallback(
-    async (target: Track, overrideArtist?: string, overrideTitle?: string) => {
-      const isManual = overrideArtist !== undefined || overrideTitle !== undefined;
-      if (!isManual && (target.lyrics || target.syncedLyrics)) {
-        return;
-      }
-
-      const searchArtist = (overrideArtist ?? target.artist).trim();
-      const searchTitle = (overrideTitle ?? target.title).trim();
-
-      if (!isManual) {
-        const cached = getCachedLyrics(searchArtist, searchTitle);
-        if (cached) {
-          setTracks((prev) =>
-            prev.map((t) =>
-              t.id === target.id
-                ? {
-                    ...t,
-                    lyrics: cached.lyrics,
-                    syncedLyrics: cached.syncedLyrics,
-                    lyricsSource: 'offline',
-                  }
-                : t
-            )
-          );
-          return;
-        }
-      }
-
-      setLyricsLoadingIds((prev) => {
-        const next = new Set(prev);
-        next.add(target.id);
-        return next;
-      });
-      setLyricsErrors((prev) => {
-        if (!prev[target.id]) return prev;
-        const next = { ...prev };
-        delete next[target.id];
-        return next;
-      });
-
-      try {
-        const result = await searchOnlineLyrics({
-          artist: searchArtist,
-          title: searchTitle,
-          album: target.album,
-          duration: target.duration,
-        });
-
-        if (result) {
-          saveCachedLyrics(searchArtist, searchTitle, result.lyrics, result.syncedLyrics);
-          saveCachedLyrics(target.artist, target.title, result.lyrics, result.syncedLyrics);
-          if (target.sourceType === 'file') {
-            void updateLocalTrackMetadata(target.id, {
-              lyrics: result.lyrics,
-              syncedLyrics: result.syncedLyrics,
-              lyricsSource: 'online',
-            });
-          }
-          setTracks((prev) =>
-            prev.map((t) =>
-              t.id === target.id
-                ? {
-                    ...t,
-                    lyrics: result.lyrics,
-                    syncedLyrics: result.syncedLyrics,
-                    lyricsSource: 'online',
-                  }
-                : t
-            )
-          );
-        } else {
-          setLyricsErrors((prev) => ({
-            ...prev,
-            [target.id]: t.lyrics.notFoundError,
-          }));
-        }
-      } finally {
-        setLyricsLoadingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(target.id);
-          return next;
-        });
-      }
-    },
-    [t.lyrics.notFoundError]
-  );
-
   // Automatically fetch lyrics from internet when Lyrics view is open and track lacks offline lyrics
   useEffect(() => {
     if (!autoFetchMetadata) return;
@@ -1544,561 +597,6 @@ function MonolithApp() {
     autoSearchedLyricsIdsRef.current.add(currentTrack.id);
     void fetchLyricsForTrack(currentTrack);
   }, [autoFetchMetadata, currentTrack, desktopConsoleTab, fetchLyricsForTrack, lyricsLoadingIds, showLyrics]);
-
-  const handleToggleLyrics = useCallback(() => {
-    setShowLyrics((prev) => !prev);
-  }, []);
-
-  const handleOpenTrackLyrics = useCallback(
-    (trackId: string) => {
-      if (trackId !== currentTrackId) {
-        playTrackById(trackId, 0);
-      }
-      setShowLyrics(true);
-      setActiveTab('player');
-      setDesktopConsoleTab('lyrics');
-      const target = tracks.find((t) => t.id === trackId);
-      if (target && !target.lyrics && !target.syncedLyrics) {
-        autoSearchedLyricsIdsRef.current.add(target.id);
-        void fetchLyricsForTrack(target);
-      }
-    },
-    [currentTrackId, fetchLyricsForTrack, playTrackById, tracks]
-  );
-
-  const handleFilesSelected = useCallback(
-    async (
-      filesInput: FileList | File[],
-      options?: {
-        sourceFolderId?: string;
-        folderName?: string;
-        /** Paths relative to a linked directory handle, enabling relinking. */
-        relativePaths?: Map<File, string>;
-        /** True when the files come from a persisted directory handle. */
-        linkedHandle?: boolean;
-      }
-    ): Promise<{ added: number; matched: number }> => {
-      const allFiles = Array.from(filesInput);
-      const lrcFiles = allFiles.filter(isLrcFile);
-      const audioFiles = allFiles.filter(isAudioFile);
-
-      const parsedLrcs = await Promise.all(
-        lrcFiles.map(async (file) => ({
-          stem: normalizeFileStem(file.name),
-          raw: await file.text(),
-        }))
-      );
-
-      if (parsedLrcs.length > 0 && audioFiles.length === 0) {
-        // Standalone .lrc import: attach to matching track or current active track
-        setTracks((prev) =>
-          prev.map((trk) => {
-            const trkStem = normalizeFileStem(trk.title);
-            const matched =
-              parsedLrcs.find(
-                (l) => l.stem === trkStem || trkStem.includes(l.stem) || l.stem.includes(trkStem)
-              ) ?? (parsedLrcs.length === 1 && trk.id === currentTrackId ? parsedLrcs[0] : undefined);
-            if (!matched) return trk;
-            const plain = stripLrcTimestamps(matched.raw);
-            saveCachedLyrics(trk.artist, trk.title, plain, matched.raw);
-            if (trk.sourceType === 'file') {
-              void updateLocalTrackMetadata(trk.id, {
-                syncedLyrics: matched.raw,
-                lyrics: plain,
-                lyricsSource: 'offline',
-              });
-            }
-            return {
-              ...trk,
-              syncedLyrics: matched.raw,
-              lyrics: plain,
-              lyricsSource: 'offline',
-            };
-          })
-        );
-      }
-
-      if (audioFiles.length === 0) {
-        return { added: 0, matched: 0 };
-      }
-
-      const existingSignatures = new Set<string>(knownFileSignaturesRef.current);
-      tracksRef.current.forEach((trk) => {
-        if (trk.fileSignature) {
-          existingSignatures.add(trk.fileSignature);
-        }
-      });
-
-      const batchSeen = new Set<string>();
-      const filesToImport: { file: File; sig: string }[] = [];
-      let matchedExisting = 0;
-
-      for (const file of audioFiles) {
-        const sig = computeFileSignature(file);
-        const alreadyKnown =
-          existingSignatures.has(sig) ||
-          batchSeen.has(sig) ||
-          tracksRef.current.some(
-            (trk) => trk.sourceType === 'file' && trk.notes.includes(`(${file.name})`)
-          );
-        if (alreadyKnown) {
-          matchedExisting += 1;
-          continue;
-        }
-        batchSeen.add(sig);
-        knownFileSignaturesRef.current.add(sig);
-        filesToImport.push({ file, sig });
-      }
-
-      let addedCount = 0;
-
-      await Promise.all(
-        filesToImport.map(({ file, sig }, offset) => {
-          return new Promise<void>((resolve) => {
-            const objectUrl = URL.createObjectURL(file);
-            const tempAudio = new Audio(objectUrl);
-            const parsedName = parseFilenameArtistTitle(file.name);
-            const format = detectAudioFormat(file.name);
-            const fileStem = normalizeFileStem(file.name);
-            const scannedPath = options?.relativePaths?.get(file);
-            const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
-            // Path relative to the folder root (a webkit path includes the root).
-            const relativePath = scannedPath
-              ? normalizeRelativePath(scannedPath)
-              : webkitPath
-                ? normalizeRelativePath(webkitPath.split('/').slice(1).join('/'))
-                : undefined;
-            const matchingLrc = parsedLrcs.find(
-              (l) => l.stem === fileStem || fileStem.includes(l.stem) || l.stem.includes(fileStem)
-            );
-            let settled = false;
-
-            const finish = () => {
-              if (!settled) {
-                settled = true;
-                resolve();
-              }
-            };
-
-            const fallbackTimer = window.setTimeout(() => {
-              URL.revokeObjectURL(objectUrl);
-              tempAudio.src = '';
-              finish();
-            }, 5000);
-
-            tempAudio.addEventListener('error', () => {
-              window.clearTimeout(fallbackTimer);
-              URL.revokeObjectURL(objectUrl);
-              tempAudio.src = '';
-              finish();
-            });
-
-            tempAudio.addEventListener('loadedmetadata', () => {
-              window.clearTimeout(fallbackTimer);
-              const dur =
-                isFinite(tempAudio.duration) && tempAudio.duration > 0 ? tempAudio.duration : 180;
-              tempAudio.src = '';
-              const newId = `local-${Date.now()}-${offset}-${Math.random().toString(36).slice(2, 6)}`;
-
-              void extractAudioMetadata(file)
-                .then((meta) => {
-                  const title = (meta.title || parsedName.title).toUpperCase();
-                  const artist = (meta.artist || parsedName.artist || 'ARCHIVO LOCAL').toUpperCase();
-                  const album = (meta.album || options?.folderName || 'MEMORIA ANDROID').toUpperCase();
-
-                  const cachedCover = !meta.coverUrl ? getCachedCover(artist, title, album) : undefined;
-                  const coverUrl = meta.coverUrl ?? cachedCover;
-                  const coverSource = meta.coverUrl ? 'local' : cachedCover ? 'online' : undefined;
-
-                  let lyrics = meta.lyrics;
-                  let syncedLyrics = meta.syncedLyrics;
-                  let lyricsSource: 'offline' | undefined =
-                    lyrics || syncedLyrics ? 'offline' : undefined;
-
-                  if (matchingLrc) {
-                    syncedLyrics = matchingLrc.raw;
-                    lyrics = stripLrcTimestamps(matchingLrc.raw);
-                    lyricsSource = 'offline';
-                    saveCachedLyrics(artist, title, lyrics, syncedLyrics);
-                  } else if (!lyrics && !syncedLyrics) {
-                    const cachedLyrics = getCachedLyrics(artist, title);
-                    if (cachedLyrics) {
-                      lyrics = cachedLyrics.lyrics;
-                      syncedLyrics = cachedLyrics.syncedLyrics;
-                      lyricsSource = 'offline';
-                    }
-                  }
-
-                  const baseTrackWithoutUrls: Omit<Track, 'objectUrl' | 'coverUrl'> = {
-                    id: newId,
-                    indexLabel: '00',
-                    title,
-                    artist,
-                    album,
-                    duration: dur,
-                    format,
-                    sampleRate: `${Math.round(sampleRate / 1000)} kHz`,
-                    bitDepth: '32-bit',
-                    genre: 'Local Hi-Res',
-                    notes: `Archivo local importado (${file.name}). Procesado en tiempo real a través de la cadena Biquad DSP y limitador suave.`,
-                    coverSource,
-                    lyrics,
-                    syncedLyrics,
-                    lyricsSource,
-                    sourceType: 'file',
-                    fileSignature: sig,
-                    sourceFolderId: options?.sourceFolderId,
-                    relativePath,
-                  };
-
-                  const addedTrack: Track = {
-                    ...baseTrackWithoutUrls,
-                    indexLabel: '00',
-                    coverUrl,
-                    objectUrl,
-                  };
-
-                  addedCount += 1;
-                  setTracks((prev) => {
-                    const nextNum = String(prev.length + 1).padStart(2, '0');
-                    return [...prev, { ...addedTrack, indexLabel: nextNum }];
-                  });
-
-                  // A file that can be read back from a linked folder is not
-                  // copied into IndexedDB: a 2 GB library would blow the quota.
-                  const canRelink = Boolean(options?.linkedHandle) && Boolean(relativePath);
-                  void saveLocalTrack({
-                    id: newId,
-                    addedAt: Date.now() + offset,
-                    audioBlob: canRelink ? undefined : file,
-                    coverBlob: meta.coverBlob,
-                    coverRemoteUrl: !meta.coverBlob ? cachedCover : undefined,
-                    track: baseTrackWithoutUrls,
-                  }).then((persisted) => {
-                    // IndexedDB refused the write (quota, private mode…). Forget the
-                    // signature so a later rescan can retry instead of silently
-                    // treating the file as already imported forever.
-                    if (!persisted) {
-                      knownFileSignaturesRef.current.delete(sig);
-                    }
-                  });
-
-                  if (activePlaylistId !== 'all') {
-                    setPlaylists((prev) =>
-                      prev.map((pl) =>
-                        pl.id === activePlaylistId && !pl.trackIds.includes(newId)
-                          ? { ...pl, trackIds: [...pl.trackIds, newId], updatedAt: Date.now() }
-                          : pl
-                      )
-                    );
-                  }
-
-                  if (autoFetchMetadataRef.current && !coverUrl) {
-                    void fetchCoverForTrack(addedTrack);
-                  }
-
-                  void measureAudioFileLoudness(file).then((analysis) => {
-                    if (!analysis) return;
-                    // The decoder knows the file's real rate; until now the track was
-                    // labelled with the device output rate, which is misleading in a
-                    // player that advertises sample rates.
-                    const detectedRate = analysis.sampleRate
-                      ? `${Math.round(analysis.sampleRate / 1000)} kHz`
-                      : undefined;
-                    void updateLocalTrackMetadata(newId, {
-                      loudnessLufs: analysis.loudnessLufs,
-                      peakDb: analysis.peakDb,
-                      ...(detectedRate ? { sampleRate: detectedRate } : {}),
-                    });
-                    setTracks((prev) =>
-                      prev.map((trk) => {
-                        if (trk.id !== newId) return trk;
-                        const updated: Track = {
-                          ...trk,
-                          loudnessLufs: analysis.loudnessLufs,
-                          peakDb: analysis.peakDb,
-                          ...(detectedRate ? { sampleRate: detectedRate } : {}),
-                        };
-                        engineRef.current?.syncTrackLoudness(updated, false);
-                        return updated;
-                      })
-                    );
-                  });
-                })
-                .finally(finish);
-            });
-          });
-        })
-      );
-
-      return { added: addedCount, matched: matchedExisting };
-    },
-    [activePlaylistId, currentTrackId, fetchCoverForTrack, sampleRate]
-  );
-
-  const scanDirectoryHandle = useCallback(
-    async (folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean): Promise<boolean> => {
-      if (!folder.handle) return false;
-      const permitted = await ensureDirectoryReadPermission(
-        folder.handle,
-        requestPermissionIfPrompt
-      );
-      if (!permitted) return false;
-
-      const scanned = await collectFilesFromDirectoryHandle(
-        folder.handle,
-        includeSubfoldersRef.current
-      );
-      const result = await handleFilesSelected(scanned.files, {
-        sourceFolderId: folder.id,
-        folderName: folder.name,
-        relativePaths: scanned.relativePaths,
-        linkedHandle: true,
-      });
-
-      const updated: LibraryFolderRecord = {
-        ...folder,
-        lastScannedAt: Date.now(),
-        trackCount: result.added + result.matched,
-      };
-      await saveLibraryFolder(updated);
-      setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
-      return true;
-    },
-    [handleFilesSelected]
-  );
-  scanDirectoryHandleRef.current = scanDirectoryHandle;
-
-  const handleAddLibraryFolder = useCallback(async () => {
-    const picked = await pickDirectoryHandle();
-    if (picked.status === 'cancelled') return;
-
-    if (picked.status === 'unsupported') {
-      pendingLinkFolderIdRef.current = null;
-      folderInputRef.current?.click();
-      return;
-    }
-
-    const handle = picked.handle;
-    const existing = libraryFoldersRef.current.find(
-      (f) => f.kind === 'handle' && f.name === handle.name
-    );
-
-    const record: LibraryFolderRecord = existing
-      ? { ...existing, handle }
-      : {
-          id: `dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          name: handle.name,
-          pathLabel: handle.name,
-          kind: 'handle',
-          addedAt: Date.now(),
-          lastScannedAt: null,
-          trackCount: 0,
-          handle,
-        };
-
-    await saveLibraryFolder(record);
-    setLibraryFolders((prev) => {
-      const exists = prev.some((f) => f.id === record.id);
-      return exists ? prev.map((f) => (f.id === record.id ? record : f)) : [...prev, record];
-    });
-
-    setIsScanningLibrary(true);
-    try {
-      await scanDirectoryHandle(record, true);
-    } finally {
-      setIsScanningLibrary(false);
-    }
-  }, [scanDirectoryHandle]);
-
-  const handleFolderInputSelected = useCallback(
-    async (fileList: FileList) => {
-      const files = Array.from(fileList);
-      if (files.length === 0) return;
-
-      const extractedName = extractRootFolderName(files, t.settings.sourceKindDirectory);
-      const pendingId = pendingLinkFolderIdRef.current;
-      pendingLinkFolderIdRef.current = null;
-
-      const existing = pendingId
-        ? libraryFoldersRef.current.find((f) => f.id === pendingId)
-        : libraryFoldersRef.current.find(
-            (f) => f.kind === 'directory' && f.name === extractedName
-          );
-
-      const folderId =
-        existing?.id ?? `dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const folderName = existing?.name || extractedName;
-
-      const initialRecord: LibraryFolderRecord = existing
-        ? { ...existing, kind: existing.kind === 'path' ? 'path' : 'directory' }
-        : {
-            id: folderId,
-            name: folderName,
-            pathLabel: folderName,
-            kind: 'directory',
-            addedAt: Date.now(),
-            lastScannedAt: null,
-            trackCount: 0,
-          };
-
-      setIsScanningLibrary(true);
-      try {
-        const result = await handleFilesSelected(files, {
-          sourceFolderId: folderId,
-          folderName,
-        });
-        const finalRecord: LibraryFolderRecord = {
-          ...initialRecord,
-          lastScannedAt: Date.now(),
-          trackCount: result.added + result.matched,
-        };
-        await saveLibraryFolder(finalRecord);
-        setLibraryFolders((prev) => {
-          const exists = prev.some((f) => f.id === finalRecord.id);
-          return exists
-            ? prev.map((f) => (f.id === finalRecord.id ? finalRecord : f))
-            : [...prev, finalRecord];
-        });
-      } finally {
-        setIsScanningLibrary(false);
-      }
-    },
-    [handleFilesSelected, t.settings.sourceKindDirectory]
-  );
-
-  const handleAddLibraryPath = useCallback(async (rawPath: string) => {
-    const trimmed = rawPath.trim();
-    if (!trimmed) return;
-    if (libraryFoldersRef.current.some((f) => f.pathLabel === trimmed)) return;
-
-    const segments = trimmed.split(/[\\/]+/).filter(Boolean);
-    const name = segments[segments.length - 1] || trimmed;
-
-    const record: LibraryFolderRecord = {
-      id: `path-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name,
-      pathLabel: trimmed,
-      kind: 'path',
-      addedAt: Date.now(),
-      lastScannedAt: null,
-      trackCount: 0,
-    };
-
-    await saveLibraryFolder(record);
-    setLibraryFolders((prev) => [...prev, record]);
-  }, []);
-
-  const handleRescanFolder = useCallback(
-    async (folderId: string) => {
-      const folder = libraryFoldersRef.current.find((f) => f.id === folderId);
-      if (!folder) return;
-
-      if (folder.kind === 'handle' && folder.handle) {
-        setIsScanningLibrary(true);
-        try {
-          await scanDirectoryHandle(folder, true);
-        } finally {
-          setIsScanningLibrary(false);
-        }
-        return;
-      }
-
-      pendingLinkFolderIdRef.current = folder.id;
-      const picked = await pickDirectoryHandle();
-      if (picked.status === 'cancelled') {
-        pendingLinkFolderIdRef.current = null;
-        return;
-      }
-      if (picked.status === 'unsupported') {
-        folderInputRef.current?.click();
-        return;
-      }
-
-      pendingLinkFolderIdRef.current = null;
-      const updatedRecord: LibraryFolderRecord = {
-        ...folder,
-        kind: 'handle',
-        handle: picked.handle,
-        name: folder.name || picked.handle.name,
-      };
-      await saveLibraryFolder(updatedRecord);
-      setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updatedRecord : f)));
-      setIsScanningLibrary(true);
-      try {
-        await scanDirectoryHandle(updatedRecord, true);
-      } finally {
-        setIsScanningLibrary(false);
-      }
-    },
-    [scanDirectoryHandle]
-  );
-
-  const handleScanAllFolders = useCallback(async () => {
-    const folders = libraryFoldersRef.current;
-    if (folders.length === 0) return;
-
-    const handleFolders = folders.filter((f) => f.kind === 'handle' && f.handle);
-    if (handleFolders.length === 0) {
-      await handleRescanFolder(folders[0].id);
-      return;
-    }
-
-    setIsScanningLibrary(true);
-    try {
-      for (const folder of handleFolders) {
-        await scanDirectoryHandle(folder, true);
-      }
-    } finally {
-      setIsScanningLibrary(false);
-    }
-  },     [handleRescanFolder, scanDirectoryHandle]
-  );
-  relinkSourcesRef.current = () => {
-    void handleScanAllFolders();
-  };
-
-  const handleRemoveLibraryFolder = useCallback(async (folderId: string) => {
-    await deleteLibraryFolder(folderId);
-    setLibraryFolders((prev) => prev.filter((f) => f.id !== folderId));
-  }, []);
-
-  const handleRemoveTrack = (id: string) => {
-    void deleteLocalTrack(id);
-    const target = tracksRef.current.find((t) => t.id === id);
-    if (target?.fileSignature) {
-      knownFileSignaturesRef.current.delete(target.fileSignature);
-    }
-    if (target?.objectUrl) {
-      URL.revokeObjectURL(target.objectUrl);
-    }
-    if (target?.coverUrl && target.coverUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(target.coverUrl);
-    }
-
-    // The next state is computed before updating: starting playback inside a
-    // state updater is a side effect React may run twice.
-    const remaining = tracksRef.current.filter((t) => t.id !== id);
-    setTracks(remaining);
-    if (id === currentTrackId && remaining.length > 0) {
-      playTrackById(remaining[0].id, 0);
-    }
-
-    setPlaylists((prev) =>
-      prev.map((pl) =>
-        pl.trackIds.includes(id)
-          ? {
-              ...pl,
-              trackIds: pl.trackIds.filter((tid) => tid !== id),
-              updatedAt: Date.now(),
-            }
-          : pl
-      )
-    );
-
-    setRecentHistory((prev) => prev.filter((item) => item.trackId !== id));
-  };
-
   const handleClearRecentHistory = useCallback(() => {
     setRecentHistory([]);
   }, []);

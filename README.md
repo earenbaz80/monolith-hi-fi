@@ -39,7 +39,7 @@ bun run preview      # sirve dist/ en http://127.0.0.1:4173
 | --- | --- |
 | `src/audio/hifiEngine.ts` | Cadena Web Audio: doble deck, EQ, warmth, auto-ganancia, compresor, analizador, planificador del sintetizador |
 | `src/components/` | Chasis (deck), pantalla OLED, biblioteca, ecualizador, espectro, letras, ajustes |
-| `src/hooks/` | `useEqSettings` (EQ + perfiles DSP), modo OLED, Media Session, arrastre, atajos |
+| `src/hooks/` | `usePlaybackQueue` (motor, cola y transporte), `useLocalLibrary` (importación, carpetas, carátulas/letras), `useEqSettings`, Media Session |
 | `src/services/` | IndexedDB de la biblioteca, escaneo de carpetas, rehidratación, metadatos online, actualizaciones |
 | `src/utils/` | Metadatos ID3/APIC/USLT, parser LRC, medición LUFS (BS.1770), detección de plataforma |
 | `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), español como fallback estático |

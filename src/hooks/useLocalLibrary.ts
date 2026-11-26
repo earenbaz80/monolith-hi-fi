@@ -1,0 +1,894 @@
+import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { HiFiAudioEngine } from '../audio/hifiEngine';
+import { useI18n } from '../context/LanguageContext';
+import { DEFAULT_TRACKS } from '../data/tracks';
+import type { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
+import {
+  collectFilesFromDirectoryHandle,
+  computeFileSignature,
+  ensureDirectoryReadPermission,
+  extractRootFolderName,
+  isAudioFile,
+  isLrcFile,
+  normalizeRelativePath,
+  pickDirectoryHandle,
+} from '../services/libraryFolderScanner';
+import {
+  deleteLibraryFolder,
+  deleteLocalTrack,
+  loadAllLocalTracks,
+  loadLibraryFolders,
+  saveLibraryFolder,
+  saveLocalTrack,
+  updateLocalTrackMetadata,
+  type LibraryFolderRecord,
+} from '../services/localLibraryDb';
+import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
+import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
+import {
+  extractAudioMetadata,
+  parseFilenameArtistTitle,
+  stripLrcTimestamps,
+} from '../utils/audioMetadata';
+import { measureAudioFileLoudness } from '../utils/loudnessAnalyzer';
+import { requestPersistentStorage } from '../utils/platform';
+import { useCoverArt } from './useCoverArt';
+import { useLyrics } from './useLyrics';
+
+const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
+const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
+const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
+const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
+
+function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return defaultValue;
+}
+
+function detectAudioFormat(filename: string): string {
+  const ext = filename.split('.').pop()?.toUpperCase();
+  if (!ext) return 'PCM';
+  // .m4a holds AAC or ALAC and the extension cannot tell them apart, so report
+  // the container instead of claiming a lossless codec that may not be used.
+  if (['FLAC', 'WAV', 'MP3', 'AAC', 'M4A', 'OGG', 'OPUS'].includes(ext)) {
+    return ext;
+  }
+  return 'AUDIO';
+}
+
+function normalizeFileStem(filename: string): string {
+  return filename
+    .replace(/\.[^/.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export interface LocalLibraryOptions {
+  engineRef: MutableRefObject<HiFiAudioEngine | null>;
+  /** Current track id, owned by the playback hook. */
+  currentTrackIdRef: MutableRefObject<string>;
+  isPlayingRef: MutableRefObject<boolean>;
+  relinkSourcesRef: MutableRefObject<(() => void) | null>;
+  folderInputRef: RefObject<HTMLInputElement | null>;
+  activePlaylistId: string;
+  setPlaylists: Dispatch<SetStateAction<Playlist[]>>;
+  setRecentHistory: Dispatch<SetStateAction<RecentPlaybackEntry[]>>;
+  /** Output sample rate used to label freshly imported files. */
+  sampleRate: number;
+  /** Called after a track is deleted so playback can move on. */
+  onTrackRemoved: (trackId: string, remaining: Track[]) => void;
+  /** Called when the stored current track is found after a reload. */
+  onRestoreCurrentTrack: (trackId: string, duration: number) => void;
+}
+
+/**
+ * Owns the local music library: IndexedDB persistence, linked-folder scanning,
+ * rehydration of tracks whose audio lives on disk, and the online cover/lyrics
+ * enrichment. It never touches the audio engine except to push freshly measured
+ * loudness back into the currently loaded deck.
+ */
+export function useLocalLibrary({
+  engineRef,
+  currentTrackIdRef,
+  isPlayingRef,
+  relinkSourcesRef,
+  folderInputRef,
+  activePlaylistId,
+  setPlaylists,
+  setRecentHistory,
+  sampleRate,
+  onTrackRemoved,
+  onRestoreCurrentTrack,
+}: LocalLibraryOptions) {
+  const { t } = useI18n();
+  const knownFileSignaturesRef = useRef<Set<string>>(new Set());
+  const pendingLinkFolderIdRef = useRef<string | null>(null);
+  const scanDirectoryHandleRef = useRef<
+    ((folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean) => Promise<boolean>) | null
+  >(null);
+
+  const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
+  const tracksRef = useRef<Track[]>(tracks);
+  tracksRef.current = tracks;
+
+  // The restore pass runs exactly once, so the callbacks are read through refs
+  // instead of forcing the effect to re-subscribe.
+  const onRestoreCurrentTrackRef = useRef(onRestoreCurrentTrack);
+  onRestoreCurrentTrackRef.current = onRestoreCurrentTrack;
+  const onTrackRemovedRef = useRef(onTrackRemoved);
+  onTrackRemovedRef.current = onTrackRemoved;
+
+  const [libraryFolders, setLibraryFolders] = useState<LibraryFolderRecord[]>([]);
+  const libraryFoldersRef = useRef<LibraryFolderRecord[]>(libraryFolders);
+  libraryFoldersRef.current = libraryFolders;
+  const [isScanningLibrary, setIsScanningLibrary] = useState<boolean>(false);
+  const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
+    loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
+  );
+  const includeSubfoldersRef = useRef<boolean>(includeSubfolders);
+  includeSubfoldersRef.current = includeSubfolders;
+  const [autoScanFolders, setAutoScanFolders] = useState<boolean>(() =>
+    loadInitialBooleanSetting(LIB_AUTOSCAN_STORAGE_KEY, true)
+  );
+  const autoScanFoldersRef = useRef<boolean>(autoScanFolders);
+  autoScanFoldersRef.current = autoScanFolders;
+  const [autoFetchMetadata, setAutoFetchMetadata] = useState<boolean>(() =>
+    loadInitialBooleanSetting(LIB_AUTOMETADATA_STORAGE_KEY, true)
+  );
+  const autoFetchMetadataRef = useRef<boolean>(autoFetchMetadata);
+  autoFetchMetadataRef.current = autoFetchMetadata;
+
+  // Cover art and lyrics keep their own loading/error state; they only need the
+  // track list and its setter, so they live in their own hooks.
+  const {
+    downloadingCoverIds,
+    isBatchDownloadingCovers,
+    coverErrors,
+    fetchCoverForTrack,
+    handleDownloadTrackCover,
+    handleDownloadAllMissingCovers,
+  } = useCoverArt({ tracks, setTracks });
+
+  const { lyricsLoadingIds, lyricsErrors, autoSearchedLyricsIdsRef, fetchLyricsForTrack } =
+    useLyrics({ setTracks });
+
+  // Settings persist in effects, so the toggles stay pure updaters.
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIB_SUBFOLDERS_STORAGE_KEY, String(includeSubfolders));
+    } catch {
+      // ignore storage errors
+    }
+  }, [includeSubfolders]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIB_AUTOSCAN_STORAGE_KEY, String(autoScanFolders));
+    } catch {
+      // ignore storage errors
+    }
+  }, [autoScanFolders]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIB_AUTOMETADATA_STORAGE_KEY, String(autoFetchMetadata));
+    } catch {
+      // ignore storage errors
+    }
+  }, [autoFetchMetadata]);
+
+  const handleToggleIncludeSubfolders = useCallback(() => {
+    setIncludeSubfolders((prev) => !prev);
+  }, []);
+
+  const handleToggleAutoScanFolders = useCallback(() => {
+    setAutoScanFolders((prev) => !prev);
+  }, []);
+
+  const handleToggleAutoFetchMetadata = useCallback(() => {
+    setAutoFetchMetadata((prev) => !prev);
+  }, []);
+
+  useEffect(() => {
+    const folderInput = folderInputRef.current;
+    if (folderInput) {
+      folderInput.setAttribute('webkitdirectory', '');
+      folderInput.setAttribute('directory', '');
+    }
+  }, [folderInputRef]);
+
+  // Persist currentTrackId and hydrate local audio files from IndexedDB on startup
+  useEffect(() => {
+    let cancelled = false;
+    // Keep the music library out of automatic storage eviction.
+    void requestPersistentStorage();
+    void (async () => {
+      const restored = await loadAllLocalTracks();
+      if (cancelled) {
+        restored.forEach((trk) => {
+          if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
+          if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+        });
+        return;
+      }
+
+      if (restored.length > 0) {
+        restored.forEach((trk) => {
+          if (trk.fileSignature) {
+            knownFileSignaturesRef.current.add(trk.fileSignature);
+          }
+        });
+
+        setTracks((prev) => {
+          const existingIds = new Set(prev.map((trk) => trk.id));
+          const uniqueRestored = restored.filter((trk) => !existingIds.has(trk.id));
+          if (uniqueRestored.length === 0) {
+            restored.forEach((trk) => {
+              if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
+              if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+            });
+            return prev;
+          }
+          return [
+            ...prev,
+            ...uniqueRestored.map((trk, i) => ({
+              ...trk,
+              indexLabel: String(prev.length + i + 1).padStart(2, '0'),
+            })),
+          ];
+        });
+
+        try {
+          const savedId = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
+          const matched = savedId ? restored.find((trk) => trk.id === savedId) : undefined;
+          if (matched && !isPlayingRef.current) {
+            onRestoreCurrentTrackRef.current(matched.id, matched.duration);
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      const savedFolders = await loadLibraryFolders();
+      if (cancelled) return;
+      setLibraryFolders(savedFolders);
+
+      // Tracks imported from a linked folder keep no audio copy: reattach them
+      // to their files while the stored handle still has read permission.
+      const sourceLess = restored.filter((trk) => trk.sourceType === 'file' && !trk.objectUrl);
+      if (sourceLess.length > 0) {
+        await rehydrateLocalTrackSources(sourceLess, savedFolders, (trackId, objectUrl) => {
+          setTracks((prev) =>
+            prev.map((trk) => (trk.id === trackId ? { ...trk, objectUrl } : trk))
+          );
+        });
+      }
+      if (cancelled) return;
+
+      if (autoScanFoldersRef.current && savedFolders.some((f) => f.kind === 'handle' && f.handle)) {
+        setIsScanningLibrary(true);
+        try {
+          for (const folder of savedFolders) {
+            if (cancelled) break;
+            if (folder.kind === 'handle' && folder.handle && scanDirectoryHandleRef.current) {
+              await scanDirectoryHandleRef.current(folder, false);
+            }
+          }
+        } finally {
+          if (!cancelled) {
+            setIsScanningLibrary(false);
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPlayingRef]);
+
+  // Local files whose folder permission expired: they need a rescan to play.
+  const pendingSourceCount = useMemo(
+    () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl).length,
+    [tracks]
+  );
+
+
+  const handleFilesSelected = useCallback(
+    async (
+      filesInput: FileList | File[],
+      options?: {
+        sourceFolderId?: string;
+        folderName?: string;
+        /** Paths relative to a linked directory handle, enabling relinking. */
+        relativePaths?: Map<File, string>;
+        /** True when the files come from a persisted directory handle. */
+        linkedHandle?: boolean;
+      }
+    ): Promise<{ added: number; matched: number }> => {
+      const allFiles = Array.from(filesInput);
+      const lrcFiles = allFiles.filter(isLrcFile);
+      const audioFiles = allFiles.filter(isAudioFile);
+
+      const parsedLrcs = await Promise.all(
+        lrcFiles.map(async (file) => ({
+          stem: normalizeFileStem(file.name),
+          raw: await file.text(),
+        }))
+      );
+
+      if (parsedLrcs.length > 0 && audioFiles.length === 0) {
+        // Standalone .lrc import: attach to matching track or current active track
+        const activeTrackId = currentTrackIdRef.current;
+        setTracks((prev) =>
+          prev.map((trk) => {
+            const trkStem = normalizeFileStem(trk.title);
+            const matched =
+              parsedLrcs.find(
+                (l) => l.stem === trkStem || trkStem.includes(l.stem) || l.stem.includes(trkStem)
+              ) ?? (parsedLrcs.length === 1 && trk.id === activeTrackId ? parsedLrcs[0] : undefined);
+            if (!matched) return trk;
+            const plain = stripLrcTimestamps(matched.raw);
+            saveCachedLyrics(trk.artist, trk.title, plain, matched.raw);
+            if (trk.sourceType === 'file') {
+              void updateLocalTrackMetadata(trk.id, {
+                syncedLyrics: matched.raw,
+                lyrics: plain,
+                lyricsSource: 'offline',
+              });
+            }
+            return {
+              ...trk,
+              syncedLyrics: matched.raw,
+              lyrics: plain,
+              lyricsSource: 'offline',
+            };
+          })
+        );
+      }
+
+      if (audioFiles.length === 0) {
+        return { added: 0, matched: 0 };
+      }
+
+      const existingSignatures = new Set<string>(knownFileSignaturesRef.current);
+      tracksRef.current.forEach((trk) => {
+        if (trk.fileSignature) {
+          existingSignatures.add(trk.fileSignature);
+        }
+      });
+
+      const batchSeen = new Set<string>();
+      const filesToImport: { file: File; sig: string }[] = [];
+      let matchedExisting = 0;
+
+      for (const file of audioFiles) {
+        const sig = computeFileSignature(file);
+        const alreadyKnown =
+          existingSignatures.has(sig) ||
+          batchSeen.has(sig) ||
+          tracksRef.current.some(
+            (trk) => trk.sourceType === 'file' && trk.notes.includes(`(${file.name})`)
+          );
+        if (alreadyKnown) {
+          matchedExisting += 1;
+          continue;
+        }
+        batchSeen.add(sig);
+        knownFileSignaturesRef.current.add(sig);
+        filesToImport.push({ file, sig });
+      }
+
+      let addedCount = 0;
+
+      await Promise.all(
+        filesToImport.map(({ file, sig }, offset) => {
+          return new Promise<void>((resolve) => {
+            const objectUrl = URL.createObjectURL(file);
+            const tempAudio = new Audio(objectUrl);
+
+            const parsedName = parseFilenameArtistTitle(file.name);
+            const format = detectAudioFormat(file.name);
+            const fileStem = normalizeFileStem(file.name);
+            const scannedPath = options?.relativePaths?.get(file);
+            const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+            // Path relative to the folder root (a webkit path includes the root).
+            const relativePath = scannedPath
+              ? normalizeRelativePath(scannedPath)
+              : webkitPath
+                ? normalizeRelativePath(webkitPath.split('/').slice(1).join('/'))
+                : undefined;
+            const matchingLrc = parsedLrcs.find(
+              (l) => l.stem === fileStem || fileStem.includes(l.stem) || l.stem.includes(fileStem)
+            );
+            let settled = false;
+
+            const finish = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+
+            // The probe element only reads metadata. Once it succeeded the object
+            // URL belongs to the imported track: detaching the probe with
+            // src = '' fires its own 'error', which must not revoke that URL or
+            // the track would be silently unplayable for the whole session.
+            let urlBelongsToTrack = false;
+
+            const releaseProbe = () => {
+              if (urlBelongsToTrack) return;
+              URL.revokeObjectURL(objectUrl);
+              tempAudio.src = '';
+            };
+
+            const fallbackTimer = window.setTimeout(() => {
+              releaseProbe();
+              finish();
+            }, 5000);
+
+            const handleProbeError = () => {
+              window.clearTimeout(fallbackTimer);
+              releaseProbe();
+              finish();
+            };
+
+            tempAudio.addEventListener('error', handleProbeError);
+
+            tempAudio.addEventListener('loadedmetadata', () => {
+              window.clearTimeout(fallbackTimer);
+              const dur =
+                isFinite(tempAudio.duration) && tempAudio.duration > 0 ? tempAudio.duration : 180;
+              urlBelongsToTrack = true;
+              tempAudio.removeEventListener('error', handleProbeError);
+              tempAudio.src = '';
+              const newId = `local-${Date.now()}-${offset}-${Math.random().toString(36).slice(2, 6)}`;
+
+              void extractAudioMetadata(file)
+                .then((meta) => {
+                  const title = (meta.title || parsedName.title).toUpperCase();
+                  const artist = (meta.artist || parsedName.artist || 'ARCHIVO LOCAL').toUpperCase();
+                  const album = (meta.album || options?.folderName || 'MEMORIA ANDROID').toUpperCase();
+
+                  const cachedCover = !meta.coverUrl ? getCachedCover(artist, title, album) : undefined;
+                  const coverUrl = meta.coverUrl ?? cachedCover;
+                  const coverSource = meta.coverUrl ? 'local' : cachedCover ? 'online' : undefined;
+
+                  let lyrics = meta.lyrics;
+                  let syncedLyrics = meta.syncedLyrics;
+                  let lyricsSource: 'offline' | undefined =
+                    lyrics || syncedLyrics ? 'offline' : undefined;
+
+                  if (matchingLrc) {
+                    syncedLyrics = matchingLrc.raw;
+                    lyrics = stripLrcTimestamps(matchingLrc.raw);
+                    lyricsSource = 'offline';
+                    saveCachedLyrics(artist, title, lyrics, syncedLyrics);
+                  } else if (!lyrics && !syncedLyrics) {
+                    const cachedLyrics = getCachedLyrics(artist, title);
+                    if (cachedLyrics) {
+                      lyrics = cachedLyrics.lyrics;
+                      syncedLyrics = cachedLyrics.syncedLyrics;
+                      lyricsSource = 'offline';
+                    }
+                  }
+
+                  const baseTrackWithoutUrls: Omit<Track, 'objectUrl' | 'coverUrl'> = {
+                    id: newId,
+                    indexLabel: '00',
+                    title,
+                    artist,
+                    album,
+                    duration: dur,
+                    format,
+                    sampleRate: `${Math.round(sampleRate / 1000)} kHz`,
+                    bitDepth: '32-bit',
+                    genre: 'Local Hi-Res',
+                    notes: `Archivo local importado (${file.name}). Procesado en tiempo real a través de la cadena Biquad DSP y limitador suave.`,
+                    coverSource,
+                    lyrics,
+                    syncedLyrics,
+                    lyricsSource,
+                    sourceType: 'file',
+                    fileSignature: sig,
+                    sourceFolderId: options?.sourceFolderId,
+                    relativePath,
+                  };
+
+                  const addedTrack: Track = {
+                    ...baseTrackWithoutUrls,
+                    indexLabel: '00',
+                    coverUrl,
+                    objectUrl,
+                  };
+
+                  addedCount += 1;
+                  setTracks((prev) => {
+                    const nextNum = String(prev.length + 1).padStart(2, '0');
+                    return [...prev, { ...addedTrack, indexLabel: nextNum }];
+                  });
+
+                  // A file that can be read back from a linked folder is not
+                  // copied into IndexedDB: a 2 GB library would blow the quota.
+                  const canRelink = Boolean(options?.linkedHandle) && Boolean(relativePath);
+                  void saveLocalTrack({
+                    id: newId,
+                    addedAt: Date.now() + offset,
+                    audioBlob: canRelink ? undefined : file,
+                    coverBlob: meta.coverBlob,
+                    coverRemoteUrl: !meta.coverBlob ? cachedCover : undefined,
+                    track: baseTrackWithoutUrls,
+                  }).then((persisted) => {
+                    // IndexedDB refused the write (quota, private mode…). Forget the
+                    // signature so a later rescan can retry instead of silently
+                    // treating the file as already imported forever.
+                    if (!persisted) {
+                      knownFileSignaturesRef.current.delete(sig);
+                    }
+                  });
+
+                  if (activePlaylistId !== 'all') {
+                    setPlaylists((prev) =>
+                      prev.map((pl) =>
+                        pl.id === activePlaylistId && !pl.trackIds.includes(newId)
+                          ? { ...pl, trackIds: [...pl.trackIds, newId], updatedAt: Date.now() }
+                          : pl
+                      )
+                    );
+                  }
+
+                  if (autoFetchMetadataRef.current && !coverUrl) {
+                    void fetchCoverForTrack(addedTrack);
+                  }
+
+                  void measureAudioFileLoudness(file).then((analysis) => {
+                    if (!analysis) return;
+                    // The decoder knows the file's real rate; until now the track was
+                    // labelled with the device output rate, which is misleading in a
+                    // player that advertises sample rates.
+                    const detectedRate = analysis.sampleRate
+                      ? `${Math.round(analysis.sampleRate / 1000)} kHz`
+                      : undefined;
+                    void updateLocalTrackMetadata(newId, {
+                      loudnessLufs: analysis.loudnessLufs,
+                      peakDb: analysis.peakDb,
+                      ...(detectedRate ? { sampleRate: detectedRate } : {}),
+                    });
+                    setTracks((prev) =>
+                      prev.map((trk) => {
+                        if (trk.id !== newId) return trk;
+                        const updated: Track = {
+                          ...trk,
+                          loudnessLufs: analysis.loudnessLufs,
+                          peakDb: analysis.peakDb,
+                          ...(detectedRate ? { sampleRate: detectedRate } : {}),
+                        };
+                        engineRef.current?.syncTrackLoudness(updated, false);
+                        return updated;
+                      })
+                    );
+                  });
+                })
+                .finally(finish);
+            });
+          });
+        })
+      );
+
+      return { added: addedCount, matched: matchedExisting };
+    },
+    [
+      activePlaylistId,
+      currentTrackIdRef,
+      engineRef,
+      fetchCoverForTrack,
+      sampleRate,
+      setPlaylists,
+    ]
+  );
+
+  const scanDirectoryHandle = useCallback(
+    async (folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean): Promise<boolean> => {
+      if (!folder.handle) return false;
+      const permitted = await ensureDirectoryReadPermission(
+        folder.handle,
+        requestPermissionIfPrompt
+      );
+      if (!permitted) return false;
+
+      const scanned = await collectFilesFromDirectoryHandle(
+        folder.handle,
+        includeSubfoldersRef.current
+      );
+      const result = await handleFilesSelected(scanned.files, {
+        sourceFolderId: folder.id,
+        folderName: folder.name,
+        relativePaths: scanned.relativePaths,
+        linkedHandle: true,
+      });
+
+      const updated: LibraryFolderRecord = {
+        ...folder,
+        lastScannedAt: Date.now(),
+        trackCount: result.added + result.matched,
+      };
+      await saveLibraryFolder(updated);
+      setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
+      return true;
+    },
+    [handleFilesSelected]
+  );
+  scanDirectoryHandleRef.current = scanDirectoryHandle;
+
+  const handleAddLibraryFolder = useCallback(async () => {
+    const picked = await pickDirectoryHandle();
+    if (picked.status === 'cancelled') return;
+
+    if (picked.status === 'unsupported') {
+      pendingLinkFolderIdRef.current = null;
+      folderInputRef.current?.click();
+      return;
+    }
+
+    const handle = picked.handle;
+    const existing = libraryFoldersRef.current.find(
+      (f) => f.kind === 'handle' && f.name === handle.name
+    );
+
+    const record: LibraryFolderRecord = existing
+      ? { ...existing, handle }
+      : {
+          id: `dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: handle.name,
+          pathLabel: handle.name,
+          kind: 'handle',
+          addedAt: Date.now(),
+          lastScannedAt: null,
+          trackCount: 0,
+          handle,
+        };
+
+    await saveLibraryFolder(record);
+    setLibraryFolders((prev) => {
+      const exists = prev.some((f) => f.id === record.id);
+      return exists ? prev.map((f) => (f.id === record.id ? record : f)) : [...prev, record];
+    });
+
+    setIsScanningLibrary(true);
+    try {
+      await scanDirectoryHandle(record, true);
+    } finally {
+      setIsScanningLibrary(false);
+    }
+  }, [folderInputRef, scanDirectoryHandle]);
+
+  const handleFolderInputSelected = useCallback(
+    async (fileList: FileList) => {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      const extractedName = extractRootFolderName(files, t.settings.sourceKindDirectory);
+      const pendingId = pendingLinkFolderIdRef.current;
+      pendingLinkFolderIdRef.current = null;
+
+      const existing = pendingId
+        ? libraryFoldersRef.current.find((f) => f.id === pendingId)
+        : libraryFoldersRef.current.find(
+            (f) => f.kind === 'directory' && f.name === extractedName
+          );
+
+      const folderId =
+        existing?.id ?? `dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const folderName = existing?.name || extractedName;
+
+      const initialRecord: LibraryFolderRecord = existing
+        ? { ...existing, kind: existing.kind === 'path' ? 'path' : 'directory' }
+        : {
+            id: folderId,
+            name: folderName,
+            pathLabel: folderName,
+            kind: 'directory',
+            addedAt: Date.now(),
+            lastScannedAt: null,
+            trackCount: 0,
+          };
+
+      setIsScanningLibrary(true);
+      try {
+        const result = await handleFilesSelected(files, {
+          sourceFolderId: folderId,
+          folderName,
+        });
+        const finalRecord: LibraryFolderRecord = {
+          ...initialRecord,
+          lastScannedAt: Date.now(),
+          trackCount: result.added + result.matched,
+        };
+        await saveLibraryFolder(finalRecord);
+        setLibraryFolders((prev) => {
+          const exists = prev.some((f) => f.id === finalRecord.id);
+          return exists
+            ? prev.map((f) => (f.id === finalRecord.id ? finalRecord : f))
+            : [...prev, finalRecord];
+        });
+      } finally {
+        setIsScanningLibrary(false);
+      }
+    },
+    [handleFilesSelected, t.settings.sourceKindDirectory]
+  );
+
+  const handleAddLibraryPath = useCallback(async (rawPath: string) => {
+    const trimmed = rawPath.trim();
+    if (!trimmed) return;
+    if (libraryFoldersRef.current.some((f) => f.pathLabel === trimmed)) return;
+
+    const segments = trimmed.split(/[\\/]+/).filter(Boolean);
+    const name = segments[segments.length - 1] || trimmed;
+
+    const record: LibraryFolderRecord = {
+      id: `path-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      pathLabel: trimmed,
+      kind: 'path',
+      addedAt: Date.now(),
+      lastScannedAt: null,
+      trackCount: 0,
+    };
+
+    await saveLibraryFolder(record);
+    setLibraryFolders((prev) => [...prev, record]);
+  }, []);
+
+  const handleRescanFolder = useCallback(
+    async (folderId: string) => {
+      const folder = libraryFoldersRef.current.find((f) => f.id === folderId);
+      if (!folder) return;
+
+      if (folder.kind === 'handle' && folder.handle) {
+        setIsScanningLibrary(true);
+        try {
+          await scanDirectoryHandle(folder, true);
+        } finally {
+          setIsScanningLibrary(false);
+        }
+        return;
+      }
+
+      pendingLinkFolderIdRef.current = folder.id;
+      const picked = await pickDirectoryHandle();
+      if (picked.status === 'cancelled') {
+        pendingLinkFolderIdRef.current = null;
+        return;
+      }
+      if (picked.status === 'unsupported') {
+        folderInputRef.current?.click();
+        return;
+      }
+
+      pendingLinkFolderIdRef.current = null;
+      const updatedRecord: LibraryFolderRecord = {
+        ...folder,
+        kind: 'handle',
+        handle: picked.handle,
+        name: folder.name || picked.handle.name,
+      };
+      await saveLibraryFolder(updatedRecord);
+      setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updatedRecord : f)));
+      setIsScanningLibrary(true);
+      try {
+        await scanDirectoryHandle(updatedRecord, true);
+      } finally {
+        setIsScanningLibrary(false);
+      }
+    },
+    [folderInputRef, scanDirectoryHandle]
+  );
+
+  const handleScanAllFolders = useCallback(async () => {
+    const folders = libraryFoldersRef.current;
+    if (folders.length === 0) return;
+
+    const handleFolders = folders.filter((f) => f.kind === 'handle' && f.handle);
+    if (handleFolders.length === 0) {
+      await handleRescanFolder(folders[0].id);
+      return;
+    }
+
+    setIsScanningLibrary(true);
+    try {
+      for (const folder of handleFolders) {
+        await scanDirectoryHandle(folder, true);
+      }
+    } finally {
+      setIsScanningLibrary(false);
+    }
+  }, [handleRescanFolder, scanDirectoryHandle]);
+
+  // Playback asks for this when a track has lost its source file after a reload.
+  useEffect(() => {
+    relinkSourcesRef.current = () => {
+      void handleScanAllFolders();
+    };
+    return () => {
+      relinkSourcesRef.current = null;
+    };
+  }, [handleScanAllFolders, relinkSourcesRef]);
+
+  const handleRemoveLibraryFolder = useCallback(async (folderId: string) => {
+    await deleteLibraryFolder(folderId);
+    setLibraryFolders((prev) => prev.filter((f) => f.id !== folderId));
+  }, []);
+
+  const handleRemoveTrack = (id: string) => {
+    void deleteLocalTrack(id);
+    const target = tracksRef.current.find((t) => t.id === id);
+    if (target?.fileSignature) {
+      knownFileSignaturesRef.current.delete(target.fileSignature);
+    }
+    if (target?.objectUrl) {
+      URL.revokeObjectURL(target.objectUrl);
+    }
+    if (target?.coverUrl && target.coverUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(target.coverUrl);
+    }
+
+    // The next state is computed before updating: starting playback inside a
+    // state updater is a side effect React may run twice.
+    const remaining = tracksRef.current.filter((t) => t.id !== id);
+    setTracks(remaining);
+    onTrackRemovedRef.current(id, remaining);
+
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.trackIds.includes(id)
+          ? {
+              ...pl,
+              trackIds: pl.trackIds.filter((tid) => tid !== id),
+              updatedAt: Date.now(),
+            }
+          : pl
+      )
+    );
+
+    setRecentHistory((prev) => prev.filter((item) => item.trackId !== id));
+  };
+
+  return {
+    tracks,
+    pendingSourceCount,
+    libraryFolders,
+    isScanningLibrary,
+    includeSubfolders,
+    autoScanFolders,
+    autoFetchMetadata,
+    handleToggleIncludeSubfolders,
+    handleToggleAutoScanFolders,
+    handleToggleAutoFetchMetadata,
+    handleFilesSelected,
+    handleAddLibraryFolder,
+    handleFolderInputSelected,
+    handleAddLibraryPath,
+    handleRescanFolder,
+    handleScanAllFolders,
+    handleRemoveLibraryFolder,
+    handleRemoveTrack,
+    downloadingCoverIds,
+    isBatchDownloadingCovers,
+    coverErrors,
+    handleDownloadTrackCover,
+    handleDownloadAllMissingCovers,
+    lyricsLoadingIds,
+    lyricsErrors,
+    autoSearchedLyricsIdsRef,
+    fetchLyricsForTrack,
+  };
+}

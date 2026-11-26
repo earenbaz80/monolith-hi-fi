@@ -20,9 +20,10 @@ function contentSecurityPolicy(): Plugin {
     "object-src 'none'",
     "form-action 'none'",
     // Tailwind uses inline style attributes throughout the hardware chassis.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' 'unsafe-inline'",
     'script-src \'self\'',
-    'font-src \'self\' https://fonts.gstatic.com data:',
+    // Fonts ship inside the bundle; no font CDN is allowed.
+    "font-src 'self' data:",
     // Cover art comes from remote catalogues; local imports use blob: URLs.
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: data:",

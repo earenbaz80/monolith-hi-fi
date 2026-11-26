@@ -1,0 +1,768 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HiFiAudioEngine } from '../audio/hifiEngine';
+import type { DeepOledPreference } from '../context/DeepOledContext';
+import { DEFAULT_TRACKS } from '../data/tracks';
+import { useDeepOledMode } from './useDeepOledMode';
+import { useMediaSession } from './useMediaSession';
+import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
+import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
+
+const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
+const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
+const CROSSFADE_STORAGE_KEY = 'monolith-crossfade-v1';
+const DEEP_OLED_STORAGE_KEY = 'monolith-deep-oled-v1';
+const MAX_RECENT_PLAYBACK = 10;
+
+function loadInitialDeepOledPreference(): DeepOledPreference {
+  try {
+    const saved = localStorage.getItem(DEEP_OLED_STORAGE_KEY);
+    if (saved === 'auto' || saved === 'on' || saved === 'off') {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'auto';
+}
+
+export interface PlaybackQueueOptions {
+  engineRef: MutableRefObject<HiFiAudioEngine | null>;
+  /** Mirrors owned here but created by the caller: the library hook reads them
+   *  before the player exists. */
+  currentTrackIdRef: MutableRefObject<string>;
+  isPlayingRef: MutableRefObject<boolean>;
+  tracks: Track[];
+  activePlaylistId: string;
+  activePlaylist: Playlist | null;
+  eqGains: number[];
+  pureDirect: boolean;
+  analogWarmth: boolean;
+  sampleRate: number;
+  setSampleRate: Dispatch<SetStateAction<number>>;
+  setRecentHistory: Dispatch<SetStateAction<RecentPlaybackEntry[]>>;
+  relinkSourcesRef: MutableRefObject<(() => void) | null>;
+  /** Keyboard shortcut for the lyrics panel (L). */
+  onToggleLyrics: () => void;
+}
+
+/**
+ * Owns the player: the audio engine, the queue it walks, the transport
+ * controls and everything that has to stay in sync with the engine clock.
+ * Local-library data arrives as props; nothing here knows about IndexedDB.
+ */
+export function usePlaybackQueue({
+  engineRef,
+  currentTrackIdRef,
+  isPlayingRef,
+  tracks,
+  activePlaylistId,
+  activePlaylist,
+  eqGains,
+  pureDirect,
+  analogWarmth,
+  sampleRate,
+  setSampleRate,
+  setRecentHistory,
+  relinkSourcesRef,
+  onToggleLyrics,
+}: PlaybackQueueOptions) {
+  const [currentTrackId, setCurrentTrackId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
+      if (saved && DEFAULT_TRACKS.some((trk) => trk.id === saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_TRACKS[0].id;
+  });
+  currentTrackIdRef.current = currentTrackId;
+
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  isPlayingRef.current = isPlaying;
+
+  const [deepOledPreference, setDeepOledPreference] = useState<DeepOledPreference>(() =>
+    loadInitialDeepOledPreference()
+  );
+  const deepOled = useDeepOledMode(isPlaying, deepOledPreference);
+
+  useEffect(() => {
+    engineRef.current?.setLowPowerMode(deepOled.active);
+  }, [deepOled.active, engineRef]);
+
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
+      const found = saved ? DEFAULT_TRACKS.find((trk) => trk.id === saved) : undefined;
+      if (found) return found.duration;
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_TRACKS[0].duration;
+  });
+
+  const [volume, setVolume] = useState<number>(0.75);
+  const lastNonZeroVolumeRef = useRef<number>(0.75);
+  const [gainMode, setGainMode] = useState<GainMode>('HIGH');
+
+  const [autoGain, setAutoGain] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(AUTOGAIN_STORAGE_KEY);
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {
+      // ignore storage errors
+    }
+    return true;
+  });
+  const [autoGainTrimDb, setAutoGainTrimDb] = useState<number>(() =>
+    computeAutoGainTrimDb(DEFAULT_TRACKS[0].loudnessLufs, DEFAULT_TRACKS[0].peakDb)
+  );
+  const [perceivedLufs, setPerceivedLufs] = useState<number>(
+    DEFAULT_TRACKS[0].loudnessLufs ?? TARGET_LUFS
+  );
+  const [crossfadeDuration, setCrossfadeDuration] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(CROSSFADE_STORAGE_KEY);
+      if (saved !== null) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 10) {
+          return Math.round(parsed * 2) / 2;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 2;
+  });
+
+  const [shuffle, setShuffle] = useState<boolean>(false);
+  const [repeat, setRepeat] = useState<RepeatMode>('all');
+
+  const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? tracks[0];
+
+  const activeQueueTracks = useMemo(() => {
+    if (!activePlaylist) return tracks;
+    const byId = new Map(tracks.map((t) => [t.id, t]));
+    return activePlaylist.trackIds
+      .map((id) => byId.get(id))
+      .filter((t): t is Track => Boolean(t));
+  }, [activePlaylist, tracks]);
+
+  const playbackQueue = useMemo(() => {
+    if (
+      activePlaylist &&
+      activeQueueTracks.length > 0 &&
+      activeQueueTracks.some((t) => t.id === currentTrack.id)
+    ) {
+      return activeQueueTracks;
+    }
+    return tracks;
+  }, [activePlaylist, activeQueueTracks, currentTrack.id, tracks]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CURRENT_TRACK_STORAGE_KEY, currentTrackId);
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentTrackId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CROSSFADE_STORAGE_KEY, String(crossfadeDuration));
+    } catch {
+      // ignore storage errors
+    }
+    engineRef.current?.setCrossfadeDuration(crossfadeDuration);
+  }, [crossfadeDuration, engineRef]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTOGAIN_STORAGE_KEY, String(autoGain));
+    } catch {
+      // ignore storage errors
+    }
+  }, [autoGain]);
+
+  // Persisted here so the UI never has to write storage inside a handler.
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEEP_OLED_STORAGE_KEY, deepOledPreference);
+    } catch {
+      // ignore storage errors
+    }
+  }, [deepOledPreference]);
+
+  useEffect(() => {
+    const baseLufs = currentTrack.loudnessLufs ?? TARGET_LUFS;
+    const baseTrim = autoGain
+      ? computeAutoGainTrimDb(currentTrack.loudnessLufs, currentTrack.peakDb)
+      : 0;
+    setPerceivedLufs(baseLufs);
+    setAutoGainTrimDb(baseTrim);
+    engineRef.current?.syncTrackLoudness(currentTrack, true);
+  }, [autoGain, currentTrack, engineRef]);
+
+  // Lazily create engine once
+  const getEngine = useCallback(() => {
+    if (!engineRef.current) {
+      engineRef.current = new HiFiAudioEngine();
+      engineRef.current.setVolume(volume);
+      engineRef.current.setGainMode(gainMode);
+      engineRef.current.setEqGains(eqGains);
+      engineRef.current.setPureDirect(pureDirect);
+      engineRef.current.setAnalogWarmth(analogWarmth);
+      engineRef.current.setCrossfadeDuration(crossfadeDuration);
+      engineRef.current.setAutoGainEnabled(autoGain);
+      engineRef.current.setLowPowerMode(deepOled.active);
+      engineRef.current.setOnAutoGainChange((trimDb, lufs) => {
+        setAutoGainTrimDb(trimDb);
+        setPerceivedLufs(lufs);
+      });
+      engineRef.current.syncTrackLoudness(currentTrack, true);
+    }
+    return engineRef.current;
+  }, [
+    analogWarmth,
+    autoGain,
+    crossfadeDuration,
+    currentTrack,
+    deepOled.active,
+    engineRef,
+    eqGains,
+    gainMode,
+    pureDirect,
+    volume,
+  ]);
+
+  const handleNextRef = useRef<() => void>(() => {});
+  const autoCrossfadeFiredRef = useRef<boolean>(false);
+
+  const recordRecentPlayback = useCallback(
+    (trackId: string, resumeAt = 0, playlistId?: string) => {
+      const safeResume = Math.max(0, Math.floor(resumeAt));
+      setRecentHistory((prev) => {
+        const filtered = prev.filter((item) => item.trackId !== trackId);
+        const entry: RecentPlaybackEntry = {
+          trackId,
+          playedAt: Date.now(),
+          resumeAt: safeResume,
+          playlistId,
+        };
+        return [entry, ...filtered].slice(0, MAX_RECENT_PLAYBACK);
+      });
+    },
+    [setRecentHistory]
+  );
+
+  const updateRecentResumePosition = useCallback(
+    (trackId: string, seconds: number, totalDuration: number) => {
+      const normalized =
+        seconds > 5 && totalDuration > 15 && seconds < totalDuration - 5
+          ? Math.floor(seconds)
+          : 0;
+      setRecentHistory((prev) =>
+        prev.map((item) =>
+          item.trackId === trackId ? { ...item, resumeAt: normalized } : item
+        )
+      );
+    },
+    [setRecentHistory]
+  );
+
+  const playTrackById = useCallback(
+    (trackId: string, startAt = 0, crossfade = false) => {
+      const target = tracks.find((t) => t.id === trackId);
+      if (!target) return;
+
+      if (target.sourceType === 'file' && !target.objectUrl) {
+        // The linked folder lost its permission: ask to reconnect instead of
+        // entering a "playing" state with no audio source.
+        relinkSourcesRef.current?.();
+        return;
+      }
+
+      if (currentTrackId && currentTrackId !== target.id) {
+        updateRecentResumePosition(currentTrackId, currentTime, duration);
+      }
+
+      const engine = getEngine();
+      autoCrossfadeFiredRef.current = false;
+      setCurrentTrackId(target.id);
+      setCurrentTime(startAt);
+      setDuration(target.duration);
+      setIsPlaying(true);
+
+      recordRecentPlayback(target.id, startAt, activePlaylistId);
+
+      engine.startTrack(
+        target,
+        startAt,
+        () => handleNextRef.current(),
+        (t, d) => {
+          setCurrentTime(t);
+          if (d > 0) setDuration(d);
+        },
+        crossfade && crossfadeDuration > 0
+      );
+      setSampleRate(engine.getActualSampleRate());
+    },
+    [
+      activePlaylistId,
+      crossfadeDuration,
+      currentTime,
+      currentTrackId,
+      duration,
+      getEngine,
+      recordRecentPlayback,
+      relinkSourcesRef,
+      setSampleRate,
+      tracks,
+      updateRecentResumePosition,
+    ]
+  );
+
+  // Stable random target for shuffle, kept in state instead of a ref mutated
+  // during render: picking it is a side effect, so it belongs in an effect.
+  const [shuffleNextId, setShuffleNextId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+    if (!shuffle || repeat === 'one' || queue.length <= 1) {
+      setShuffleNextId(null);
+      return;
+    }
+    if (
+      shuffleNextId &&
+      shuffleNextId !== currentTrack.id &&
+      queue.some((t) => t.id === shuffleNextId)
+    ) {
+      return;
+    }
+    const candidates = queue.filter((t) => t.id !== currentTrack.id);
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    setShuffleNextId(picked?.id ?? null);
+  }, [currentTrack.id, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
+
+  const upcomingTrack = useMemo((): Track | null => {
+    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+    if (queue.length === 0) return null;
+    if (repeat === 'one') return currentTrack;
+
+    if (shuffle && queue.length > 1) {
+      return queue.find((t) => t.id === shuffleNextId) ?? null;
+    }
+
+    const idx = queue.findIndex((t) => t.id === currentTrack.id);
+    const nextIdx = idx + 1;
+    if (nextIdx >= queue.length) {
+      return repeat === 'all' ? queue[0] : null;
+    }
+    return queue[nextIdx];
+  }, [currentTrack, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
+
+  /**
+   * Advances the playback queue. Manual skips always move forward (even while
+   * Repeat One is active), while automatic advances — track end, pre-end
+   * crossfade — honour Repeat One by replaying the same track.
+   */
+  const advanceToNextTrack = useCallback(
+    (manual: boolean) => {
+      const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+      const stopPlayback = () => {
+        setIsPlaying(false);
+        engineRef.current?.pause();
+        setCurrentTime(0);
+      };
+
+      if (queue.length === 0) {
+        stopPlayback();
+        return;
+      }
+
+      let targetId: string | null = null;
+      if (!manual && upcomingTrack) {
+        targetId = upcomingTrack.id;
+      } else if (!manual && repeat === 'one') {
+        targetId = currentTrack.id;
+      } else if (shuffle && queue.length > 1) {
+        const idx = queue.findIndex((t) => t.id === currentTrack.id);
+        let nextIdx = idx;
+        do {
+          nextIdx = Math.floor(Math.random() * queue.length);
+        } while (nextIdx === idx);
+        targetId = queue[nextIdx].id;
+      } else {
+        const idx = queue.findIndex((t) => t.id === currentTrack.id);
+        const nextIdx = idx + 1;
+        if (nextIdx < queue.length) {
+          targetId = queue[nextIdx].id;
+        } else {
+          // End of the queue: wrap around unless repeating is disabled.
+          targetId = repeat === 'off' ? null : queue[0].id;
+        }
+      }
+
+      if (!targetId) {
+        stopPlayback();
+        return;
+      }
+
+      setShuffleNextId(null);
+      playTrackById(targetId, 0, isPlaying);
+    },
+    [
+      currentTrack.id,
+      engineRef,
+      isPlaying,
+      playbackQueue,
+      playTrackById,
+      repeat,
+      shuffle,
+      tracks,
+      upcomingTrack,
+    ]
+  );
+
+  // Manual next (deck, keyboard, lock screen): always moves to the next track.
+  const handleNext = useCallback(() => advanceToNextTrack(true), [advanceToNextTrack]);
+  // Automatic advance (track end, crossfade): respects Repeat One.
+  const handleAutoAdvance = useCallback(
+    () => advanceToNextTrack(false),
+    [advanceToNextTrack]
+  );
+
+  useEffect(() => {
+    handleNextRef.current = handleAutoAdvance;
+  }, [handleAutoAdvance]);
+
+  const handlePrev = useCallback(() => {
+    if (currentTime > 3) {
+      autoCrossfadeFiredRef.current = false;
+      setCurrentTime(0);
+      if (isPlaying) {
+        getEngine().seek(currentTrack, 0);
+      }
+      return;
+    }
+    const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+    if (queue.length === 0) return;
+    const idx = queue.findIndex((t) => t.id === currentTrack.id);
+    const prevIdx = idx <= 0 ? queue.length - 1 : idx - 1;
+    playTrackById(queue[prevIdx].id, 0, isPlaying);
+  }, [currentTime, currentTrack, getEngine, isPlaying, playTrackById, playbackQueue, tracks]);
+
+  const handleStepTrack = useCallback(
+    (delta: -1 | 1) => {
+      const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+      if (queue.length === 0) return;
+      const idx = queue.findIndex((t) => t.id === currentTrack.id);
+      let targetIdx: number;
+      if (shuffle && queue.length > 1) {
+        do {
+          targetIdx = Math.floor(Math.random() * queue.length);
+        } while (targetIdx === idx);
+      } else {
+        const baseIdx = idx === -1 ? 0 : idx;
+        targetIdx = (baseIdx + delta + queue.length) % queue.length;
+      }
+      playTrackById(queue[targetIdx].id, 0, isPlaying);
+    },
+    [currentTrack.id, isPlaying, playTrackById, playbackQueue, shuffle, tracks]
+  );
+
+  const startOrResumeCurrent = useCallback(() => {
+    const engine = getEngine();
+    const onEnded = () => handleNextRef.current();
+    const onTimeUpdate = (t: number, d: number) => {
+      setCurrentTime(t);
+      if (d > 0) setDuration(d);
+    };
+    if (currentTime === 0) {
+      engine.startTrack(currentTrack, 0, onEnded, onTimeUpdate);
+    } else {
+      engine.resume(currentTrack, currentTime, onEnded, onTimeUpdate);
+    }
+    setIsPlaying(true);
+    setSampleRate(engine.getActualSampleRate());
+    recordRecentPlayback(currentTrack.id, currentTime, activePlaylistId);
+  }, [
+    activePlaylistId,
+    currentTime,
+    currentTrack,
+    getEngine,
+    recordRecentPlayback,
+    setSampleRate,
+  ]);
+
+  const pauseCurrent = useCallback(() => {
+    const engine = getEngine();
+    engine.pause();
+    setIsPlaying(false);
+    updateRecentResumePosition(currentTrack.id, currentTime, duration);
+  }, [currentTime, currentTrack.id, duration, getEngine, updateRecentResumePosition]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (isPlaying) {
+      pauseCurrent();
+    } else {
+      startOrResumeCurrent();
+    }
+  }, [isPlaying, pauseCurrent, startOrResumeCurrent]);
+
+  const handleMediaPlay = useCallback(() => {
+    if (!isPlayingRef.current) {
+      startOrResumeCurrent();
+    }
+  }, [startOrResumeCurrent]);
+
+  const handleMediaPause = useCallback(() => {
+    if (isPlayingRef.current) {
+      pauseCurrent();
+    }
+  }, [pauseCurrent]);
+
+  // Procedural tracks read their position from the audio clock: the engine owns
+  // the schedule, the UI only mirrors it (throttled in Deep OLED Mode).
+  useEffect(() => {
+    if (!isPlaying || currentTrack.sourceType !== 'synth') return;
+    const intervalMs = deepOled.active ? 500 : 250;
+    const timer = window.setInterval(() => {
+      const position = engineRef.current?.getSynthPosition() ?? 0;
+      if (duration > 0 && position >= duration) {
+        handleNextRef.current();
+        return;
+      }
+      setCurrentTime(position);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, currentTrack.sourceType, duration, deepOled.active, engineRef]);
+
+  // Pre-buffer upcoming audio file into standby deck ahead of crossfade / track end
+  const isNearEndForPreload =
+    duration > 0 && currentTime >= Math.max(0, duration - Math.max(crossfadeDuration + 10, 12));
+
+  useEffect(() => {
+    if (!isPlaying || !upcomingTrack || upcomingTrack.sourceType !== 'file') return;
+    if (upcomingTrack.id === currentTrack.id && repeat === 'one') return;
+    engineRef.current?.preloadNextTrack(upcomingTrack);
+  }, [currentTrack.id, engineRef, isNearEndForPreload, isPlaying, repeat, upcomingTrack]);
+
+  // Trigger smooth pre-end crossfade before track finishes when crossfadeDuration > 0
+  useEffect(() => {
+    if (!isPlaying || crossfadeDuration <= 0) return;
+    if (duration <= crossfadeDuration + 0.5) return;
+    if (autoCrossfadeFiredRef.current) return;
+
+    if (upcomingTrack && currentTime >= duration - crossfadeDuration) {
+      autoCrossfadeFiredRef.current = true;
+      handleNextRef.current();
+    }
+  }, [crossfadeDuration, currentTime, duration, isPlaying, upcomingTrack]);
+
+  const handleSeek = useCallback(
+    (seconds: number) => {
+      const clamped = Math.max(0, Math.min(duration || seconds, seconds));
+      autoCrossfadeFiredRef.current =
+        crossfadeDuration > 0 &&
+        duration > crossfadeDuration + 0.5 &&
+        clamped >= duration - crossfadeDuration;
+      setCurrentTime(clamped);
+      if (isPlayingRef.current) {
+        getEngine().seek(currentTrack, clamped);
+      }
+    },
+    [crossfadeDuration, currentTrack, duration, getEngine]
+  );
+
+  const handleVolumeChange = useCallback((nextVol: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    if (clamped > 0.01) {
+      lastNonZeroVolumeRef.current = clamped;
+    }
+    setVolume(clamped);
+    engineRef.current?.setVolume(clamped);
+  }, [engineRef]);
+
+  useMediaSession({
+    track: currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    onPlay: handleMediaPlay,
+    onPause: handleMediaPause,
+    onPrev: handlePrev,
+    onNext: handleNext,
+    onSeek: handleSeek,
+  });
+
+  // Global keyboard shortcuts (desktop + hardware keyboards on Android/macOS/Windows/Linux)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Synthetic events can target the document or window, which have no
+      // getAttribute: treat anything that is not an element as "no target".
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+        const role = target.getAttribute('role');
+        if (
+          role === 'slider' &&
+          (e.code === 'ArrowLeft' ||
+            e.code === 'ArrowRight' ||
+            e.code === 'ArrowUp' ||
+            e.code === 'ArrowDown' ||
+            e.code === 'Home' ||
+            e.code === 'End')
+        ) {
+          return;
+        }
+        if (e.code === 'Space' && (tag === 'BUTTON' || tag === 'A')) {
+          return;
+        }
+      }
+
+      if (e.code === 'Space' || e.code === 'KeyK') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handlePrev();
+        } else {
+          handleSeek(Math.max(0, currentTime - 5));
+        }
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleNext();
+        } else {
+          handleSeek(Math.min(duration || currentTime + 5, currentTime + 5));
+        }
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        handleVolumeChange(volume + 0.05);
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        handleVolumeChange(volume - 0.05);
+      } else if (e.code === 'KeyN') {
+        e.preventDefault();
+        handleNext();
+      } else if (e.code === 'KeyP') {
+        e.preventDefault();
+        handlePrev();
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        if (volume > 0.01) {
+          lastNonZeroVolumeRef.current = volume;
+          handleVolumeChange(0);
+        } else {
+          handleVolumeChange(lastNonZeroVolumeRef.current || 0.75);
+        }
+      } else if (e.code === 'KeyL') {
+        e.preventDefault();
+        onToggleLyrics();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    currentTime,
+    duration,
+    handleNext,
+    handlePrev,
+    handleSeek,
+    handleTogglePlay,
+    handleVolumeChange,
+    onToggleLyrics,
+    volume,
+  ]);
+
+  const handleSelectGainMode = (next: GainMode) => {
+    setGainMode(next);
+    engineRef.current?.setGainMode(next);
+  };
+
+  const handleCycleGainMode = () => {
+    const order: GainMode[] = ['LOW', 'HIGH', 'TURBO'];
+    const next = order[(order.indexOf(gainMode) + 1) % order.length];
+    handleSelectGainMode(next);
+  };
+
+  const handleToggleAutoGain = () => {
+    const next = !autoGain;
+    setAutoGain(next);
+    engineRef.current?.setAutoGainEnabled(next);
+    if (!next) {
+      setAutoGainTrimDb(0);
+    } else {
+      setAutoGainTrimDb(computeAutoGainTrimDb(currentTrack.loudnessLufs, currentTrack.peakDb));
+    }
+  };
+
+  /** Used by the library when the stored track is found after a reload. */
+  const restoreTrack = useCallback(
+    (trackId: string, trackDuration: number) => {
+      currentTrackIdRef.current = trackId;
+      setCurrentTrackId(trackId);
+      setDuration(trackDuration);
+    },
+    [currentTrackIdRef]
+  );
+
+  const handleChangeCrossfadeDuration = useCallback(
+    (seconds: number) => {
+      const clamped = Math.max(0, Math.min(10, Math.round(seconds * 2) / 2));
+      setCrossfadeDuration(clamped);
+      engineRef.current?.setCrossfadeDuration(clamped);
+    },
+    [engineRef]
+  );
+
+  return {
+    currentTrack,
+    currentTrackId,
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    gainMode,
+    autoGain,
+    autoGainTrimDb,
+    perceivedLufs,
+    crossfadeDuration,
+    shuffle,
+    setShuffle,
+    repeat,
+    setRepeat,
+    playbackQueue,
+    upcomingTrack,
+    playTrackById,
+    handleNext,
+    handlePrev,
+    handleStepTrack,
+    handleTogglePlay,
+    handleSeek,
+    handleVolumeChange,
+    handleSelectGainMode,
+    handleCycleGainMode,
+    handleToggleAutoGain,
+    handleChangeCrossfadeDuration,
+    restoreTrack,
+    deepOled,
+    setDeepOledPreference,
+  };
+}

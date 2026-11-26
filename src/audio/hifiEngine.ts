@@ -703,10 +703,9 @@ export class HiFiAudioEngine {
     }
   }
 
-  private triggerSynthStep(deck: DeckSlot, preset: SynthPreset, when: number, step: number): void {
+  private triggerSynthStep(deck: DeckSlot, preset: SynthPreset, now: number, step: number): void {
     if (!this.ctx || !deck.gainNode) return;
     const targetBus = deck.gainNode;
-    const now = when;
     const stepInBar = step % 8;
     const barIndex = Math.floor(step / 8) % preset.chords.length;
     const chord = preset.chords[barIndex];

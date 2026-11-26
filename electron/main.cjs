@@ -12,6 +12,10 @@ const { pathToFileURL } = require('node:url');
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const APP_ORIGIN = 'app://monolith';
 
+// Must be set before the app is ready, and lets the player start a track the
+// user picked from the library without an extra gesture.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'app',
@@ -79,8 +83,6 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // Allow microphone-free, autoplay-friendly audio like a native player.
-  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(permission === 'media' || permission === 'fullscreen');
   });

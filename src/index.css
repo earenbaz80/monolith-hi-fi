@@ -1,3 +1,5 @@
+/* Self-hosted fonts first: the UI must look identical with no network. */
+@import "./fonts.css";
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
