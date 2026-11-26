@@ -164,6 +164,14 @@ export interface Translations {
     create: string;
     reconnectTitle: string;
     reconnectAction: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    sortLabel: string;
+    sortTitle: string;
+    sortArtist: string;
+    sortAlbum: string;
+    sortAdded: string;
+    noResults: string;
   };
   eq: {
     title: string;

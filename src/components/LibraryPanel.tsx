@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowUpDown,
   AudioLines,
   Check,
   ChevronDown,
@@ -16,6 +17,7 @@ import {
   Loader2,
   Pencil,
   Play,
+  Search,
   Plus,
   RotateCcw,
   Save,
@@ -79,6 +81,25 @@ function formatTotalDuration(list: Track[]): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+type LibrarySortKey = 'added' | 'title' | 'artist' | 'album';
+
+/**
+ * Case- and diacritic-insensitive form used by the search box, so "album"
+ * matches "Álbum" and "nino" matches "Niño".
+ */
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function sortField(track: Track, key: Exclude<LibrarySortKey, 'added'>): string {
+  if (key === 'title') return track.title;
+  if (key === 'artist') return track.artist;
+  return track.album;
+}
+
 function formatRelativeTime(timestamp: number, lib: Translations['lib']): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
   if (diffSec < 60) return lib.now;
@@ -131,6 +152,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [quickListName, setQuickListName] = useState('');
   const [isRecentExpanded, setIsRecentExpanded] = useState(true);
 
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey] = useState<LibrarySortKey>('added');
+
   const shouldReduceMotion = useReducedMotion();
   const { t } = useI18n();
 
@@ -164,12 +188,43 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       );
   }, [playlists, recentHistory, trackMap]);
 
+  // Order the library grew in. Used by the "added" sort so a filtered or
+  // playlist view still reflects when each track arrived, not its position in
+  // the current container.
+  const addedOrder = useMemo(() => {
+    const order = new Map<string, number>();
+    tracks.forEach((trk, index) => order.set(trk.id, index));
+    return order;
+  }, [tracks]);
+
   const displayedTracks = useMemo(() => {
-    if (!activePlaylist) return tracks;
-    return activePlaylist.trackIds
-      .map((id) => trackMap.get(id))
-      .filter((t): t is Track => Boolean(t));
-  }, [activePlaylist, trackMap, tracks]);
+    const base = activePlaylist
+      ? activePlaylist.trackIds
+          .map((id) => trackMap.get(id))
+          .filter((t): t is Track => Boolean(t))
+      : tracks;
+
+    const needle = normalizeSearchText(searchQuery.trim());
+    const filtered = needle
+      ? base.filter((trk) =>
+          normalizeSearchText(`${trk.title} ${trk.artist} ${trk.album}`).includes(needle)
+        )
+      : base;
+
+    if (sortKey === 'added') {
+      return [...filtered].sort(
+        (a, b) => (addedOrder.get(a.id) ?? 0) - (addedOrder.get(b.id) ?? 0)
+      );
+    }
+
+    // Locale-aware and numeric: "Pista 2" sorts before "Pista 10".
+    return [...filtered].sort((a, b) =>
+      sortField(a, sortKey).localeCompare(sortField(b, sortKey), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
+  }, [activePlaylist, addedOrder, searchQuery, sortKey, trackMap, tracks]);
 
   const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
 
@@ -784,6 +839,46 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </AnimatePresence>
       </div>
 
+      {/* Search + sort: a view over the container, it never reorders the queue */}
+      <div className="flex items-center gap-2 pb-2.5">
+        <div className="relative flex-1 min-w-0">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.lib.searchPlaceholder}
+            aria-label={t.lib.searchPlaceholder}
+            className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] pl-9 pr-9 py-2 text-sm text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D00]/60 min-h-[40px]"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={t.lib.clearSearch}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
+        </div>
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] px-2.5 min-h-[40px] shrink-0">
+          <ArrowUpDown className="w-3.5 h-3.5 text-[#FF4D00] shrink-0" />
+          <span className="sr-only">{t.lib.sortLabel}</span>
+          <select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as LibrarySortKey)}
+            aria-label={t.lib.sortLabel}
+            className="bg-transparent text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] cursor-pointer focus:outline-none [&>option]:bg-white [&>option]:text-[#111317] dark:[&>option]:bg-[#23262F] dark:[&>option]:text-[#F3F4F6]"
+          >
+            <option value="added">{t.lib.sortAdded}</option>
+            <option value="title">{t.lib.sortTitle}</option>
+            <option value="artist">{t.lib.sortArtist}</option>
+            <option value="album">{t.lib.sortAlbum}</option>
+          </select>
+        </label>
+      </div>
+
       {/* Drag & Drop Zone (shown in main library or when dragging files) */}
       {(activePlaylistId === 'all' || isDragging) && (
         <div
@@ -809,11 +904,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#111317] dark:text-[#F3F4F6]">
-              {t.lib.emptyContainerTitle}
+              {searchQuery.trim() ? t.lib.noResults : t.lib.emptyContainerTitle}
             </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto">
-              {t.lib.emptyContainerDesc}
-            </p>
+            {!searchQuery.trim() && (
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto">
+                {t.lib.emptyContainerDesc}
+              </p>
+            )}
             {activePlaylist && (
               <button
                 type="button"
@@ -852,14 +949,18 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     delay: Math.min(idx * 0.025, 0.12),
                     ease: [0.16, 1, 0.3, 1],
                   }}
-                  className="relative"
+                  className="library-row relative"
                 >
-                  <AmbientGlow
-                    active={isCurrent}
-                    pulse={isCurrent && isPlaying}
-                    intensity="medium"
-                    className="-inset-0.5 rounded-xl"
-                  />
+                  {/* Only the playing row glows: mounting a motion gradient per
+                      row made a 400-track list pay for 400 invisible layers. */}
+                  {isCurrent && (
+                    <AmbientGlow
+                      active
+                      pulse={isPlaying}
+                      intensity="medium"
+                      className="-inset-0.5 rounded-xl"
+                    />
+                  )}
                   <div
                     className={`relative z-10 group rounded-xl transition-colors ${
                       isCurrent

@@ -252,3 +252,12 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 }
 
 
+/*
+ * Long libraries: rows outside the viewport skip layout and paint instead of
+ * being laid out on every scroll. The intrinsic size is the measured row height
+ * so the scrollbar keeps a stable length while the real rows are measured.
+ */
+.library-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
