@@ -147,6 +147,29 @@ export function saveCachedLyrics(
   writeCache(LYRICS_CACHE_KEY, cache, MAX_LYRICS_ENTRIES);
 }
 
+/** Covers are 600x600 at most; anything bigger is not an album cover. */
+const MAX_COVER_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Fetches the bytes behind an online cover so local tracks can keep showing it
+ * offline. Returns null for anything that is not a reasonably sized image, so a
+ * failing host never stores junk in the library.
+ */
+export async function downloadCoverBlob(url: string): Promise<Blob | null> {
+  if (!/^https?:\/\//i.test(url)) return null;
+  try {
+    const res = await fetchWithTimeout(url, 10000);
+    if (!res.ok) return null;
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+    if (!contentType.startsWith('image/')) return null;
+    const blob = await res.blob();
+    if (blob.size === 0 || blob.size > MAX_COVER_BYTES) return null;
+    return blob;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);

@@ -212,6 +212,13 @@ const hi: Translations = {
     err: {
       coverNotFound: 'कवर नहीं मिला',
     },
+    errorBoundary: {
+      title: 'इंटरफ़ेस रुक गया',
+      message: 'सिस्टम ऑडियो अभी भी सुरक्षित है। कंसोल फिर से खोलने के लिए पुनः प्रयास करें; समस्या दोहराए तो ऐप को फिर से लोड करें।',
+      retry: 'पुनः प्रयास',
+      reload: 'फिर से लोड करें',
+    },
+
     about: {
       buttonLabel: 'परिचय',
       title: 'Monolith Hi-Fi के बारे में',

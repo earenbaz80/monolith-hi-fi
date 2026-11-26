@@ -212,6 +212,13 @@ const ko: Translations = {
     err: {
       coverNotFound: '커버를 찾을 수 없음',
     },
+    errorBoundary: {
+      title: '인터페이스가 멈췄습니다',
+      message: '시스템 오디오는 그대로입니다. 다시 시도하여 콘솔을 다시 여세요. 문제가 반복되면 앱을 새로고침하세요.',
+      retry: '다시 시도',
+      reload: '새로고침',
+    },
+
     about: {
       buttonLabel: '정보',
       title: 'Monolith Hi-Fi 정보',

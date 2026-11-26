@@ -212,6 +212,13 @@ const en: Translations = {
     err: {
       coverNotFound: 'Cover art not found',
     },
+    errorBoundary: {
+      title: 'The interface stopped',
+      message: 'System audio is still untouched. Retry to mount the console again; if the problem repeats, reload the app.',
+      retry: 'Retry',
+      reload: 'Reload',
+    },
+
     about: {
       buttonLabel: 'About',
       title: 'About Monolith Hi-Fi',

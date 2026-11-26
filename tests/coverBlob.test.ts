@@ -1,0 +1,87 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { downloadCoverBlob } from '../src/services/mediaLookup';
+import { saveLocalTrackCover } from '../src/services/localLibraryDb';
+import { persistCoverBlob } from '../src/services/coverStore';
+
+vi.mock('../src/services/localLibraryDb', () => ({
+  saveLocalTrackCover: vi.fn(async () => true),
+}));
+
+const saveMock = vi.mocked(saveLocalTrackCover);
+
+function respond(blob: Blob, contentType = 'image/jpeg', ok = true): Response {
+  return {
+    ok,
+    headers: new Headers({ 'content-type': contentType }),
+    blob: async () => blob,
+  } as unknown as Response;
+}
+
+const coverBytes = new Blob([new Uint8Array(2048)], { type: 'image/jpeg' });
+
+describe('downloadCoverBlob', () => {
+  beforeEach(() => {
+    saveMock.mockClear();
+    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns the bytes of an image response', async () => {
+    await expect(downloadCoverBlob('https://example.test/cover.jpg')).resolves.toBe(coverBytes);
+  });
+
+  it('never fetches a URL that is not remote (blob, data or relative)', async () => {
+    const fetchMock = vi.mocked(fetch);
+    expect(await downloadCoverBlob('blob:http://127.0.0.1/abc')).toBeNull();
+    expect(await downloadCoverBlob('/assets/cover.jpg')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a response that is not an image', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes, 'text/html')));
+    expect(await downloadCoverBlob('https://example.test/page')).toBeNull();
+  });
+
+  it('refuses empty or oversized images', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond(new Blob([]))));
+    expect(await downloadCoverBlob('https://example.test/empty.jpg')).toBeNull();
+
+    const huge = { size: 9 * 1024 * 1024 } as unknown as Blob;
+    vi.stubGlobal('fetch', vi.fn(async () => respond(huge)));
+    expect(await downloadCoverBlob('https://example.test/huge.jpg')).toBeNull();
+  });
+
+  it('returns null when the host answers with an error or the network fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes, 'image/jpeg', false)));
+    expect(await downloadCoverBlob('https://example.test/404.jpg')).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    expect(await downloadCoverBlob('https://example.test/offline.jpg')).toBeNull();
+  });
+});
+
+describe('persistCoverBlob', () => {
+  beforeEach(() => {
+    saveMock.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('stores the downloaded bytes for the track', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(true);
+    expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
+  });
+
+  it('writes nothing when the download fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(false);
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+});

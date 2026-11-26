@@ -4,12 +4,11 @@ import {
   fallbackTranslations,
   LanguageCode,
   LanguageOption,
+  LANGUAGE_STORAGE_KEY,
   loadTranslations,
   SUPPORTED_LANGUAGES,
   Translations,
 } from '../i18n/translations';
-
-const LANGUAGE_STORAGE_KEY = 'monolith-lang-v1';
 
 function detectInitialLanguage(): LanguageCode {
   try {

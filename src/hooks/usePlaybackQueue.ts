@@ -15,6 +15,7 @@ const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
 const CROSSFADE_STORAGE_KEY = 'monolith-crossfade-v1';
 const DEEP_OLED_STORAGE_KEY = 'monolith-deep-oled-v1';
 const VOLUME_STORAGE_KEY = 'monolith-volume-v1';
+const DEFAULT_VOLUME = 0.75;
 const GAIN_MODE_STORAGE_KEY = 'monolith-gain-mode-v1';
 const RESUME_POSITION_STORAGE_KEY = 'monolith-resume-position-v1';
 const MAX_RECENT_PLAYBACK = 10;
@@ -35,17 +36,22 @@ function loadInitialDeepOledPreference(): DeepOledPreference {
   return 'auto';
 }
 
-function loadInitialVolume(): number {
+export function loadInitialVolume(): number {
   try {
-    const saved = Number(localStorage.getItem(VOLUME_STORAGE_KEY));
-    if (Number.isFinite(saved) && saved >= 0 && saved <= 1) return saved;
+    const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
+    // A missing key must not read as 0 (Number(null) is 0), or a first run
+    // would come up silent instead of at the default level.
+    if (raw !== null) {
+      const saved = Number(raw);
+      if (Number.isFinite(saved) && saved >= 0 && saved <= 1) return saved;
+    }
   } catch {
     // ignore storage errors
   }
-  return 0.75;
+  return DEFAULT_VOLUME;
 }
 
-function loadInitialGainMode(): GainMode {
+export function loadInitialGainMode(): GainMode {
   try {
     const saved = localStorage.getItem(GAIN_MODE_STORAGE_KEY);
     if (saved === 'LOW' || saved === 'HIGH' || saved === 'TURBO') return saved;
@@ -61,7 +67,7 @@ interface ResumePosition {
 }
 
 /** Last known position of `trackId`, or 0 when there is nothing to resume. */
-function readResumePosition(trackId: string, duration: number): number {
+export function readResumePosition(trackId: string, duration: number): number {
   try {
     const raw = localStorage.getItem(RESUME_POSITION_STORAGE_KEY);
     if (!raw) return 0;
@@ -76,7 +82,7 @@ function readResumePosition(trackId: string, duration: number): number {
   }
 }
 
-function writeResumePosition(trackId: string, position: number, duration: number): void {
+export function writeResumePosition(trackId: string, position: number, duration: number): void {
   if (!trackId) return;
   const nearEnd = duration > 0 && position >= duration - RESUME_END_GUARD_SECONDS;
   const payload: ResumePosition = {
@@ -97,7 +103,7 @@ function writeResumePosition(trackId: string, position: number, duration: number
  * The library's restore pass only covers tracks it owns (IndexedDB), so the
  * bundled demo tracks need to pick their position up here instead.
  */
-function loadInitialCurrentTime(): number {
+export function loadInitialCurrentTime(): number {
   try {
     const id = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
     if (!id) return 0;
@@ -187,7 +193,7 @@ export function usePlaybackQueue({
   });
 
   const [volume, setVolume] = useState<number>(loadInitialVolume);
-  const lastNonZeroVolumeRef = useRef<number>(volume > 0.01 ? volume : 0.75);
+  const lastNonZeroVolumeRef = useRef<number>(volume > 0.01 ? volume : DEFAULT_VOLUME);
   const [gainMode, setGainMode] = useState<GainMode>(loadInitialGainMode);
 
   const [autoGain, setAutoGain] = useState<boolean>(() => {
@@ -790,7 +796,7 @@ export function usePlaybackQueue({
           lastNonZeroVolumeRef.current = volume;
           handleVolumeChange(0);
         } else {
-          handleVolumeChange(lastNonZeroVolumeRef.current || 0.75);
+          handleVolumeChange(lastNonZeroVolumeRef.current || DEFAULT_VOLUME);
         }
       } else if (e.code === 'KeyL') {
         e.preventDefault();

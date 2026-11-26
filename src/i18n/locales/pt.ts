@@ -212,6 +212,13 @@ const pt: Translations = {
     err: {
       coverNotFound: 'Capa não encontrada',
     },
+    errorBoundary: {
+      title: 'A interface parou',
+      message: 'O áudio do sistema continua intacto. Tente novamente para montar a consola; se o problema se repetir, recarregue a aplicação.',
+      retry: 'Tentar novamente',
+      reload: 'Recarregar',
+    },
+
     about: {
       buttonLabel: 'Sobre',
       title: 'Sobre o Monolith Hi-Fi',

@@ -26,6 +26,7 @@ import {
 } from '../services/localLibraryDb';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
+import { persistCoverBlob } from '../services/coverStore';
 import {
   extractAudioMetadata,
   parseFilenameArtistTitle,
@@ -245,6 +246,21 @@ export function useLocalLibrary({
             })),
           ];
         });
+
+        // Tracks whose cover was cached only as a remote URL (from before the
+        // blob cache existed) get their bytes pulled once so the library still
+        // shows them offline. Failures stay quiet: the next start retries.
+        const remoteOnlyCovers = restored.filter(
+          (trk) => Boolean(trk.coverUrl) && /^https?:\/\//i.test(trk.coverUrl as string)
+        );
+        if (remoteOnlyCovers.length > 0) {
+          void (async () => {
+            for (const trk of remoteOnlyCovers) {
+              if (cancelled) return;
+              await persistCoverBlob(trk.id, trk.coverUrl as string);
+            }
+          })();
+        }
 
         try {
           const savedId = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);

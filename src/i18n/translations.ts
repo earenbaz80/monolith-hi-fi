@@ -3,6 +3,9 @@ import es from './locales/es';
 
 export * from './types';
 
+/** The language the app remembers between sessions. */
+export const LANGUAGE_STORAGE_KEY = 'monolith-lang-v1';
+
 /** Spanish is bundled: it is the default and the fallback for every language. */
 export { es as fallbackTranslations };
 
@@ -25,8 +28,24 @@ const localeLoaders: Record<LanguageCode, () => Promise<{ default: Translations 
   hi: () => import('./locales/hi'),
 };
 
+/**
+ * Chunks already resolved in this session. The language provider fills it by
+ * calling `loadTranslations`; a screen rendered outside that provider (the
+ * error boundary) reads it so it does not have to wait for a network chunk.
+ */
+const loadedTranslations = new Map<LanguageCode, Translations>([['es', es]]);
+
+export function getLoadedTranslations(code: LanguageCode): Translations | undefined {
+  return loadedTranslations.get(code);
+}
+
 export function loadTranslations(code: LanguageCode): Promise<Translations> {
+  const cached = loadedTranslations.get(code);
+  if (cached) return Promise.resolve(cached);
   return localeLoaders[code]()
-    .then((mod) => mod.default)
+    .then((mod) => {
+      loadedTranslations.set(code, mod.default);
+      return mod.default;
+    })
     .catch(() => es);
 }

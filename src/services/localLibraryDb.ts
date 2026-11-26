@@ -186,6 +186,45 @@ export async function updateLocalTrackMetadata(
   });
 }
 
+/**
+ * Stores the bytes of an online cover next to the track record, the same way
+ * the audio blob is stored, so the library does not depend on the network.
+ */
+export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boolean> {
+  const db = await openLibraryDb();
+  if (!db) return false;
+
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const getReq = store.get(id);
+
+      getReq.onsuccess = () => {
+        const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+        if (!existing) return;
+        store.put({ ...existing, coverBlob: blob });
+      };
+
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
 export async function deleteLocalTrack(id: string): Promise<void> {
   const db = await openLibraryDb();
   if (!db) return;

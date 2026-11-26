@@ -212,6 +212,13 @@ const fr: Translations = {
     err: {
       coverNotFound: 'Pochette introuvable',
     },
+    errorBoundary: {
+      title: 'L\'interface s\'est arrêtée',
+      message: 'L\'audio du système reste intact. Réessayez de monter la console ; si le problème persiste, rechargez l\'application.',
+      retry: 'Réessayer',
+      reload: 'Recharger',
+    },
+
     about: {
       buttonLabel: 'À propos',
       title: 'À propos de Monolith Hi-Fi',

@@ -212,6 +212,13 @@ const zh: Translations = {
     err: {
       coverNotFound: '未找到封面',
     },
+    errorBoundary: {
+      title: '界面已停止',
+      message: '系统音频未受影响。请重试以重新载入控制台；若问题持续，请重新加载应用。',
+      retry: '重试',
+      reload: '重新加载',
+    },
+
     about: {
       buttonLabel: '关于',
       title: '关于 Monolith Hi-Fi',

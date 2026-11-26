@@ -212,6 +212,13 @@ const ar: Translations = {
     err: {
       coverNotFound: 'لم يتم العثور على الغلاف',
     },
+    errorBoundary: {
+      title: 'توقف العرض',
+      message: 'صوت النظام لم يتأثر. أعد المحاولة لإعادة تحميل الواجهة، وإن تكررت المشكلة فأعد تحميل التطبيق.',
+      retry: 'إعادة المحاولة',
+      reload: 'إعادة التحميل',
+    },
+
     about: {
       buttonLabel: 'حول',
       title: 'حول Monolith Hi-Fi',

@@ -212,6 +212,13 @@ const es: Translations = {
     err: {
       coverNotFound: 'No se encontró carátula',
     },
+    errorBoundary: {
+      title: 'La interfaz se detuvo',
+      message: 'El audio del sistema sigue intacto. Reintentá para volver a montar la consola; si el problema se repite, recargá la aplicación.',
+      retry: 'Reintentar',
+      reload: 'Recargar',
+    },
+
     about: {
       buttonLabel: 'Acerca de',
       title: 'Acerca de Monolith Hi-Fi',

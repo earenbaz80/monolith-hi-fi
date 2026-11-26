@@ -246,6 +246,16 @@ export interface Translations {
   err: {
     coverNotFound: string;
   };
+  /**
+   * Rendered by the last-resort error boundary, which lives above the language
+   * provider: it reads the persisted locale instead of the context.
+   */
+  errorBoundary: {
+    title: string;
+    message: string;
+    retry: string;
+    reload: string;
+  };
   about: {
     buttonLabel: string;
     title: string;

@@ -9,6 +9,7 @@ import {
   searchOnlineCoverArt,
 } from '../services/mediaLookup';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
+import { persistCoverBlob } from '../services/coverStore';
 
 export interface CoverArtOptions {
   tracks: Track[];
@@ -59,6 +60,8 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
                   coverSource: 'online',
                   coverRemoteUrl: cached,
                 });
+                // Keep the bytes too: the URL alone dies without a connection.
+                void persistCoverBlob(trk.id, cached);
               }
               return { ...trk, coverUrl: cached, coverSource: 'online' };
             })
@@ -92,6 +95,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
                   coverSource: 'online',
                   coverRemoteUrl: result.coverUrl,
                 });
+                void persistCoverBlob(trk.id, result.coverUrl);
               }
               return { ...trk, coverUrl: result.coverUrl, coverSource: 'online' };
             })

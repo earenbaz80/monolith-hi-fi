@@ -212,6 +212,13 @@ const ja: Translations = {
     err: {
       coverNotFound: 'カバーが見つかりません',
     },
+    errorBoundary: {
+      title: '画面が停止しました',
+      message: 'システム音声はそのままです。再試行してコンソールを再表示してください。繰り返す場合はアプリを再読み込みしてください。',
+      retry: '再試行',
+      reload: '再読み込み',
+    },
+
     about: {
       buttonLabel: '情報',
       title: 'Monolith Hi-Fi について',

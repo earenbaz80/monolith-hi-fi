@@ -212,6 +212,13 @@ const de: Translations = {
     err: {
       coverNotFound: 'Kein Cover gefunden',
     },
+    errorBoundary: {
+      title: 'Die Oberfläche wurde angehalten',
+      message: 'Der Systemton bleibt unberührt. Erneut versuchen, um die Konsole neu zu montieren; tritt das Problem wieder auf, lade die App neu.',
+      retry: 'Erneut versuchen',
+      reload: 'Neu laden',
+    },
+
     about: {
       buttonLabel: 'Über',
       title: 'Über Monolith Hi-Fi',

@@ -212,6 +212,13 @@ const it: Translations = {
     err: {
       coverNotFound: 'Copertina non trovata',
     },
+    errorBoundary: {
+      title: 'L\'interfaccia si è fermata',
+      message: 'L\'audio di sistema è ancora intatto. Riprova per rimontare la console; se il problema persiste, ricarica l\'app.',
+      retry: 'Riprova',
+      reload: 'Ricarica',
+    },
+
     about: {
       buttonLabel: 'Info',
       title: 'Informazioni su Monolith Hi-Fi',
