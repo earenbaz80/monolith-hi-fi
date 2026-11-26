@@ -1,0 +1,62 @@
+export type GainMode = 'LOW' | 'HIGH' | 'TURBO';
+export type RepeatMode = 'off' | 'all' | 'one';
+export type ActiveTab = 'player' | 'library' | 'eq' | 'spectrum';
+
+export interface SynthPreset {
+  rootMidi: number;
+  scaleIntervals: number[];
+  bpm: number;
+  padWaveform: OscillatorType;
+  arpWaveform: OscillatorType;
+  cutoffHz: number;
+  chords: number[][];
+}
+
+export interface Track {
+  id: string;
+  indexLabel: string;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number; // seconds
+  format: string;
+  sampleRate: string;
+  bitDepth: string;
+  genre: string;
+  notes: string;
+  coverUrl?: string;
+  coverSource?: 'local' | 'online';
+  lyrics?: string;
+  syncedLyrics?: string;
+  lyricsSource?: 'offline' | 'online';
+  sourceType: 'synth' | 'file';
+  objectUrl?: string;
+  synthPreset?: SynthPreset;
+  loudnessLufs?: number;
+  peakDb?: number;
+  fileSignature?: string;
+  sourceFolderId?: string;
+  /** Path relative to the linked folder root, used to relink after a reload. */
+  relativePath?: string;
+}
+
+export interface EqPreset {
+  id: string;
+  name: string;
+  gains: number[]; // 10 bands in dB (-12 to +12)
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  trackIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RecentPlaybackEntry {
+  trackId: string;
+  playedAt: number;
+  resumeAt: number;
+  playlistId?: string;
+}

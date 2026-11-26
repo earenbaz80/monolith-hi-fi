@@ -1,0 +1,1148 @@
+import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  AudioLines,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  CloudDownload,
+  FileText,
+  FolderMinus,
+  FolderPlus,
+  FolderSearch,
+  ListMusic,
+  ListPlus,
+  Loader2,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
+import { useI18n } from '../context/LanguageContext';
+import { Translations } from '../i18n/translations';
+import { AmbientGlow } from './AmbientGlow';
+import { AutoScrollText } from './AutoScrollText';
+
+interface LibraryPanelProps {
+  tracks: Track[];
+  playlists: Playlist[];
+  activePlaylistId: string;
+  savedPlaylistId: string | null;
+  recentHistory: RecentPlaybackEntry[];
+  currentTrackId: string;
+  isPlaying: boolean;
+  downloadingCoverIds: Set<string>;
+  isBatchDownloadingCovers: boolean;
+  onSelectTrack: (trackId: string) => void;
+  onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
+  onClearRecentHistory: () => void;
+  onSelectPlaylist: (playlistId: string) => void;
+  onCreatePlaylist: (
+    name: string,
+    initialTrackIds?: string[],
+    switchToNew?: boolean
+  ) => void;
+  onRenamePlaylist: (playlistId: string, newName: string) => void;
+  onSavePlaylist: (playlistId: string) => void;
+  onDeletePlaylist: (playlistId: string) => void;
+  onToggleTrackInPlaylist: (playlistId: string, trackId: string) => void;
+  onFilesSelected: (files: FileList) => void;
+  onRemoveTrack: (trackId: string) => void;
+  onDownloadTrackCover: (trackId: string) => void;
+  onDownloadAllMissingCovers: () => void;
+  onOpenTrackLyrics: (trackId: string) => void;
+  /** Local tracks whose folder permission expired and need a rescan. */
+  pendingSourceCount: number;
+  onRelinkSources: () => void;
+}
+
+function formatDuration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatTotalDuration(list: Track[]): string {
+  const totalSec = list.reduce((acc, trk) => acc + (Number.isFinite(trk.duration) ? trk.duration : 0), 0);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = Math.floor(totalSec % 60);
+  if (h > 0) {
+    return `${h}h ${String(m).padStart(2, '0')}m`;
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatRelativeTime(timestamp: number, lib: Translations['lib']): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSec < 60) return lib.now;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return lib.minAgo.replace('{n}', String(diffMin));
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return lib.hoursAgo.replace('{n}', String(diffHours));
+  const diffDays = Math.floor(diffHours / 24);
+  return lib.daysAgo.replace('{n}', String(diffDays));
+}
+
+export const LibraryPanel: React.FC<LibraryPanelProps> = ({
+  tracks,
+  playlists,
+  activePlaylistId,
+  savedPlaylistId,
+  recentHistory,
+  currentTrackId,
+  isPlaying,
+  downloadingCoverIds,
+  isBatchDownloadingCovers,
+  onSelectTrack,
+  onSelectRecentTrack,
+  onClearRecentHistory,
+  onSelectPlaylist,
+  onCreatePlaylist,
+  onRenamePlaylist,
+  onSavePlaylist,
+  onDeletePlaylist,
+  onToggleTrackInPlaylist,
+  onFilesSelected,
+  onRemoveTrack,
+  onDownloadTrackCover,
+  onDownloadAllMissingCovers,
+  onOpenTrackLyrics,
+  pendingSourceCount,
+  onRelinkSources,
+}) => {
+  const [isDragging, setIsDragging] = useState(false);
+  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+
+  const [renamingPlaylistId, setRenamingPlaylistId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
+  const [isOrganizingActivePlaylist, setIsOrganizingActivePlaylist] = useState(false);
+  const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
+
+  const [assigningTrackId, setAssigningTrackId] = useState<string | null>(null);
+  const [quickListName, setQuickListName] = useState('');
+  const [isRecentExpanded, setIsRecentExpanded] = useState(true);
+
+  const shouldReduceMotion = useReducedMotion();
+  const { t } = useI18n();
+
+  const activePlaylist = useMemo(
+    () => playlists.find((p) => p.id === activePlaylistId) ?? null,
+    [activePlaylistId, playlists]
+  );
+
+  const trackMap = useMemo(() => {
+    const map = new Map<string, Track>();
+    tracks.forEach((t) => map.set(t.id, t));
+    return map;
+  }, [tracks]);
+
+  const resolvedRecentSessions = useMemo(() => {
+    return recentHistory
+      .map((entry) => {
+        const track = trackMap.get(entry.trackId);
+        if (!track) return null;
+        const container =
+          entry.playlistId && entry.playlistId !== 'all'
+            ? playlists.find((p) => p.id === entry.playlistId)
+            : undefined;
+        return { entry, track, containerName: container?.name };
+      })
+      .filter(
+        (
+          item
+        ): item is { entry: RecentPlaybackEntry; track: Track; containerName: string | undefined } =>
+          Boolean(item)
+      );
+  }, [playlists, recentHistory, trackMap]);
+
+  const displayedTracks = useMemo(() => {
+    if (!activePlaylist) return tracks;
+    return activePlaylist.trackIds
+      .map((id) => trackMap.get(id))
+      .filter((t): t is Track => Boolean(t));
+  }, [activePlaylist, trackMap, tracks]);
+
+  const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      onFilesSelected(e.dataTransfer.files);
+    }
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newPlaylistName.trim();
+    if (!trimmed) return;
+    onCreatePlaylist(trimmed, [], true);
+    setNewPlaylistName('');
+    setIsCreatingPlaylist(false);
+    setIsOrganizingActivePlaylist(false);
+  };
+
+  const startRename = (playlist: Playlist) => {
+    setRenamingPlaylistId(playlist.id);
+    setRenameDraft(playlist.name);
+    setConfirmDeletePlaylistId(null);
+  };
+
+  const handleRenameSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renamingPlaylistId) return;
+    const trimmed = renameDraft.trim();
+    if (!trimmed) return;
+    onRenamePlaylist(renamingPlaylistId, trimmed);
+    setRenamingPlaylistId(null);
+    setRenameDraft('');
+  };
+
+  const handleSelectContainer = (id: string) => {
+    onSelectPlaylist(id);
+    setRenamingPlaylistId(null);
+    setConfirmDeletePlaylistId(null);
+    if (id === 'all') {
+      setIsOrganizingActivePlaylist(false);
+    }
+  };
+
+  const handleQuickCreateFromTrack = (e: React.FormEvent, trackId: string) => {
+    e.preventDefault();
+    const trimmed = quickListName.trim();
+    if (!trimmed) return;
+    onCreatePlaylist(trimmed, [trackId], false);
+    setQuickListName('');
+  };
+
+  return (
+    <div
+      className="flex flex-col h-full"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-black/10 dark:border-white/10">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6]">
+            {t.lib.title}
+          </h2>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            {displayedTracks.length}{' '}
+            {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural} ·{' '}
+            {formatTotalDuration(displayedTracks)} ·{' '}
+            {activePlaylist ? activePlaylist.name : t.lib.fullLibrary}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {pendingSourceCount > 0 && (
+            <button
+              type="button"
+              onClick={onRelinkSources}
+              title={t.lib.reconnectAction}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+            >
+              <FolderSearch className="w-3.5 h-3.5" />
+              <span>{t.lib.reconnectTitle.replace('{n}', String(pendingSourceCount))}</span>
+            </button>
+          )}
+
+          {missingCoversCount > 0 && (
+            <button
+              type="button"
+              onClick={onDownloadAllMissingCovers}
+              disabled={isBatchDownloadingCovers}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+            >
+              {isBatchDownloadingCovers ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CloudDownload className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isBatchDownloadingCovers
+                  ? t.lib.downloading
+                  : `${t.lib.completeCovers} (${missingCoversCount})`}
+              </span>
+            </button>
+          )}
+
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0">
+            <FolderPlus className="w-4 h-4 text-[#FF4D00]" />
+            <span>{t.lib.importAudio}</span>
+            <input
+              type="file"
+              accept="audio/*,.lrc"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  onFilesSelected(e.target.files);
+                  e.target.value = '';
+                }
+              }}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Multi-Container Playlist Bar */}
+      <div className="py-2.5 flex items-center gap-1.5 overflow-x-auto hw-scroll px-1 -mx-1">
+        <div className="relative shrink-0">
+          <AmbientGlow
+            active={activePlaylistId === 'all'}
+            intensity="subtle"
+            className="-inset-1 rounded-xl"
+          />
+          <button
+            type="button"
+            onClick={() => handleSelectContainer('all')}
+            className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
+              activePlaylistId === 'all'
+                ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
+            }`}
+          >
+            <ListMusic className="w-3.5 h-3.5" />
+            <span>{t.lib.all}</span>
+            <span className="font-mono text-[10px] opacity-75">{tracks.length}</span>
+          </button>
+        </div>
+
+        {playlists.map((pl) => {
+          const validCount = pl.trackIds.filter((id) => trackMap.has(id)).length;
+          const isActive = pl.id === activePlaylistId;
+          return (
+            <div key={pl.id} className="relative shrink-0">
+              <AmbientGlow
+                active={isActive}
+                intensity="subtle"
+                className="-inset-1 rounded-xl"
+              />
+              <button
+                type="button"
+                onClick={() => handleSelectContainer(pl.id)}
+                className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                    : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
+                }`}
+              >
+                <span className="max-w-[140px] truncate">{pl.name}</span>
+                <span className="font-mono text-[10px] opacity-75">{validCount}</span>
+              </button>
+            </div>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsCreatingPlaylist((prev) => !prev);
+            setNewPlaylistName('');
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-dashed transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
+            isCreatingPlaylist
+              ? 'border-[#FF4D00] bg-[#FF4D00]/10 text-[#FF4D00]'
+              : 'border-black/20 dark:border-white/20 text-[#111317] dark:text-[#F3F4F6] hover:border-[#FF4D00] hover:text-[#FF4D00]'
+          }`}
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{t.lib.newPlaylist}</span>
+        </button>
+      </div>
+
+      {/* Inline Create Playlist Form */}
+      <AnimatePresence initial={false}>
+        {isCreatingPlaylist && (
+          <motion.form
+            key="create-playlist-form"
+            onSubmit={handleCreateSubmit}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="mb-2.5 p-2.5 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={newPlaylistName}
+                onChange={(e) => setNewPlaylistName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsCreatingPlaylist(false);
+                    setNewPlaylistName('');
+                  }
+                }}
+                placeholder={t.lib.newContainerPlaceholder}
+                maxLength={48}
+                autoFocus
+                className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-medium text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+              />
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="submit"
+                  disabled={!newPlaylistName.trim()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{t.lib.createAndSave}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreatingPlaylist(false);
+                    setNewPlaylistName('');
+                  }}
+                  aria-label={t.lib.cancel}
+                  className="inline-flex items-center justify-center px-2.5 py-2 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white text-xs font-semibold transition-colors cursor-pointer min-h-[36px]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      {/* Active Custom Playlist Management Toolbar */}
+      <AnimatePresence initial={false}>
+        {activePlaylist && (
+          <motion.div
+            key={`toolbar-${activePlaylist.id}`}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="mb-2.5 p-3 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 space-y-2.5"
+          >
+            {renamingPlaylistId === activePlaylist.id ? (
+              <form onSubmit={handleRenameSubmit} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={renameDraft}
+                  onChange={(e) => setRenameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setRenamingPlaylistId(null);
+                      setRenameDraft('');
+                    }
+                  }}
+                  placeholder={t.lib.renamePlaceholder}
+                  maxLength={48}
+                  autoFocus
+                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="submit"
+                    disabled={!renameDraft.trim()}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{t.lib.saveName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenamingPlaylistId(null);
+                      setRenameDraft('');
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                  >
+                    {t.lib.cancel}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-sm font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6] truncate">
+                      {activePlaylist.name}
+                    </span>
+                    {savedPlaylistId === activePlaylist.id && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF4D00] shrink-0">
+                        <Check className="w-3 h-3" />
+                        {t.lib.saved}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.lib.customContainer} · {displayedTracks.length}{' '}
+                    {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {displayedTracks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTrack(displayedTracks[0].id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+                    >
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>{t.lib.play}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsOrganizingActivePlaylist((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0 ${
+                      isOrganizingActivePlaylist
+                        ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white'
+                        : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
+                    }`}
+                  >
+                    <ListPlus className="w-3.5 h-3.5" />
+                    <span>{t.lib.organizeTracks}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startRename(activePlaylist)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>{t.lib.rename}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSavePlaylist(activePlaylist.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+                  >
+                    <Save className="w-3 h-3 text-[#FF4D00]" />
+                    <span>{t.lib.save}</span>
+                  </button>
+
+                  {confirmDeletePlaylistId === activePlaylist.id ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeletePlaylist(activePlaylist.id);
+                          setConfirmDeletePlaylistId(null);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                      >
+                        {t.lib.confirm}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeletePlaylistId(null)}
+                        className="px-2 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 text-[11px] font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                      >
+                        {t.lib.cancel}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeletePlaylistId(activePlaylist.id)}
+                      aria-label={`${t.lib.deleteListAria} ${activePlaylist.name}`}
+                      title={t.lib.deleteListTitle}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-500 dark:text-neutral-400 hover:text-red-500 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Multi-Track Container Organizer Checklist */}
+            <AnimatePresence initial={false}>
+              {isOrganizingActivePlaylist && (
+                <motion.div
+                  key="organize-tracks-drawer"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="pt-2.5 border-t border-black/10 dark:border-white/10">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        {t.lib.selectTracksFor} «{activePlaylist.name}»
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsOrganizingActivePlaylist(false)}
+                        className="text-[11px] font-semibold text-[#FF4D00] hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        {t.lib.done}
+                      </button>
+                    </div>
+                    <div className="max-h-44 overflow-y-auto hw-scroll space-y-1 pr-1">
+                      {tracks.map((trk) => {
+                        const included = activePlaylist.trackIds.includes(trk.id);
+                        return (
+                          <button
+                            key={trk.id}
+                            type="button"
+                            onClick={() => onToggleTrackInPlaylist(activePlaylist.id, trk.id)}
+                            className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                              included
+                                ? 'bg-[#FF4D00]/12 text-[#111317] dark:text-white'
+                                : 'bg-[#EFF1F5]/70 dark:bg-[#171920]/70 text-neutral-600 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#1E212B]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              <span
+                                className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                                  included
+                                    ? 'bg-[#FF4D00] border-[#FF4D00] text-white'
+                                    : 'border-neutral-400 dark:border-neutral-600'
+                                }`}
+                              >
+                                {included && <Check className="w-3 h-3" />}
+                              </span>
+                              <span className="font-semibold truncate">{trk.title}</span>
+                              <span className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                                {trk.artist}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 shrink-0">
+                              {formatDuration(trk.duration)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Reproducidas Recientemente Quick-Resume Panel */}
+      <div className="mb-2.5 rounded-xl bg-white/75 dark:bg-[#23262F]/75 border border-black/8 dark:border-white/10 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsRecentExpanded((prev) => !prev)}
+            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
+          >
+            <Clock3 className="w-3.5 h-3.5 text-[#FF4D00] shrink-0" />
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
+              {t.lib.recentlyPlayed}
+            </span>
+            <span className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums shrink-0">
+              · {resolvedRecentSessions.length}
+            </span>
+            {isRecentExpanded ? (
+              <ChevronUp className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#111317] dark:group-hover:text-white shrink-0" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#111317] dark:group-hover:text-white shrink-0" />
+            )}
+          </button>
+
+          {resolvedRecentSessions.length > 0 && isRecentExpanded && (
+            <button
+              type="button"
+              onClick={onClearRecentHistory}
+              className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {t.lib.clear}
+            </button>
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {isRecentExpanded && (
+            <motion.div
+              key="recent-sessions-strip"
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              {resolvedRecentSessions.length === 0 ? (
+                <p className="pt-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  {t.lib.noRecentSessions}
+                </p>
+              ) : (
+                <div className="pt-2 pb-1 flex items-stretch gap-2 overflow-x-auto hw-scroll px-1 -mx-1">
+                  {resolvedRecentSessions.map(({ entry, track, containerName }) => {
+                    const isCurrent = track.id === currentTrackId;
+                    const canResume = entry.resumeAt > 5 && entry.resumeAt < track.duration - 5;
+                    return (
+                      <div key={entry.trackId} className="relative w-[224px] shrink-0">
+                        <AmbientGlow
+                          active={isCurrent}
+                          pulse={isCurrent && isPlaying}
+                          intensity="subtle"
+                          className="-inset-0.5 rounded-xl"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onSelectRecentTrack(track.id, canResume ? entry.resumeAt : 0)}
+                          className={`relative z-10 w-full h-full flex items-center gap-2.5 p-2 rounded-xl text-left transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[#FF4D00]/50'
+                              : 'bg-[#EFF1F5] dark:bg-[#171920] hover:bg-[#E2E5EC] dark:hover:bg-[#1E212B] text-[#111317] dark:text-[#F3F4F6]'
+                          }`}
+                        >
+                          <span
+                            className={`relative w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shrink-0 font-mono text-[11px] font-bold ${
+                              isCurrent
+                                ? 'bg-[#FF4D00] text-white'
+                                : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
+                            }`}
+                          >
+                            {track.coverUrl ? (
+                              <>
+                                <img
+                                  src={track.coverUrl}
+                                  alt={`${t.oled.coverAlt} ${track.title}`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                                {isCurrent && (
+                                  <span className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                                    {isPlaying ? (
+                                      <AudioLines className="w-3.5 h-3.5 text-[#FF4D00]" />
+                                    ) : (
+                                      <Play className="w-3.5 h-3.5 fill-current text-[#FF4D00]" />
+                                    )}
+                                  </span>
+                                )}
+                              </>
+                            ) : isCurrent && isPlaying ? (
+                              <AudioLines className="w-3.5 h-3.5" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                            )}
+                          </span>
+
+                          <span className="block min-w-0 flex-1">
+                            <span className="block text-xs font-semibold leading-tight">
+                              <AutoScrollText text={track.title} className="w-full" />
+                            </span>
+                            <span
+                              className={`block text-[10.5px] mt-0.5 truncate ${
+                                isCurrent
+                                  ? 'text-neutral-300'
+                                  : 'text-neutral-500 dark:text-neutral-400'
+                              }`}
+                            >
+                              {track.artist}
+                              {containerName ? ` · ${containerName}` : ''}
+                            </span>
+                            <span className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] tabular-nums">
+                              <span
+                                className={
+                                  isCurrent ? 'text-[#FF4D00]' : 'text-neutral-500 dark:text-neutral-400'
+                                }
+                              >
+                                {isCurrent && isPlaying
+                                  ? t.lib.inProgress
+                                  : formatRelativeTime(entry.playedAt, t.lib)}
+                              </span>
+                              {canResume && !isCurrent && (
+                                <>
+                                  <span aria-hidden="true" className="text-neutral-400">
+                                    ·
+                                  </span>
+                                  <span className="inline-flex items-center gap-0.5 text-[#FF4D00] font-semibold">
+                                    <RotateCcw className="w-2.5 h-2.5" />
+                                    {formatDuration(entry.resumeAt)}
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Drag & Drop Zone (shown in main library or when dragging files) */}
+      {(activePlaylistId === 'all' || isDragging) && (
+        <div
+          className={`mb-2.5 rounded-xl border border-dashed px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+            isDragging
+              ? 'border-[#FF4D00] bg-[#FF4D00]/10'
+              : 'border-black/15 dark:border-white/15 bg-white/60 dark:bg-[#22252E]/60'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 text-xs text-neutral-600 dark:text-neutral-300">
+            <Upload className="w-4 h-4 text-[#FF4D00] shrink-0" />
+            <span>
+              {t.lib.dropHintBeforeIcon}{' '}
+              <ListPlus className="inline w-3.5 h-3.5 text-[#FF4D00] align-text-bottom" />
+              {t.lib.dropHintAfterIcon ? ` ${t.lib.dropHintAfterIcon}` : '.'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Track List */}
+      <div className="flex-1 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1">
+        {displayedTracks.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#111317] dark:text-[#F3F4F6]">
+              {t.lib.emptyContainerTitle}
+            </p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto">
+              {t.lib.emptyContainerDesc}
+            </p>
+            {activePlaylist && (
+              <button
+                type="button"
+                onClick={() => setIsOrganizingActivePlaylist(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+              >
+                <ListPlus className="w-4 h-4" />
+                <span>{t.lib.organizeLibraryTracks}</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <AnimatePresence initial={false}>
+            {displayedTracks.map((trk, idx) => {
+              const isCurrent = trk.id === currentTrackId;
+              const isCoverDownloading = downloadingCoverIds.has(trk.id);
+              const isAssigning = assigningTrackId === trk.id;
+
+              return (
+                <motion.div
+                  key={`${activePlaylistId}-${trk.id}`}
+                  layout={!shouldReduceMotion ? 'position' : false}
+                  initial={
+                    shouldReduceMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 8, scale: 0.985 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -6, scale: 0.98 }
+                  }
+                  transition={{
+                    duration: 0.18,
+                    delay: Math.min(idx * 0.025, 0.12),
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="relative"
+                >
+                  <AmbientGlow
+                    active={isCurrent}
+                    pulse={isCurrent && isPlaying}
+                    intensity="medium"
+                    className="-inset-0.5 rounded-xl"
+                  />
+                  <div
+                    className={`relative z-10 group rounded-xl transition-colors ${
+                      isCurrent
+                        ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[#FF4D00]/50'
+                        : 'bg-white dark:bg-[#23262F] hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] text-[#111317] dark:text-[#F3F4F6]'
+                    }`}
+                  >
+                  <div className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTrack(trk.id)}
+                      className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
+                    >
+                      <div
+                        className={`relative w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
+                          isCurrent
+                            ? 'bg-[#FF4D00] text-white ring-2 ring-[#FF4D00]'
+                            : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300'
+                        }`}
+                      >
+                        {trk.coverUrl ? (
+                          <>
+                            <img
+                              src={trk.coverUrl}
+                              alt={`${t.oled.coverAlt} ${trk.title}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                            {isCurrent && (
+                              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                {isPlaying ? (
+                                  <AudioLines className="w-4 h-4 text-[#FF4D00]" />
+                                ) : (
+                                  <Play className="w-4 h-4 fill-current text-[#FF4D00]" />
+                                )}
+                              </div>
+                            )}
+                          </>
+                        ) : isCurrent && isPlaying ? (
+                          <AudioLines className="w-4 h-4" />
+                        ) : isCurrent ? (
+                          <Play className="w-4 h-4 fill-current" />
+                        ) : (
+                          trk.indexLabel
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-sm leading-tight">
+                          <AutoScrollText text={trk.title} className="w-full" />
+                        </div>
+                        <div
+                          className={`text-xs mt-0.5 flex items-center gap-1.5 min-w-0 ${
+                            isCurrent ? 'text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'
+                          }`}
+                        >
+                          <AutoScrollText
+                            text={`${trk.artist} · ${trk.album}`}
+                            className="min-w-0"
+                          />
+                          <span aria-hidden="true" className="shrink-0">
+                            ·
+                          </span>
+                          <span className="font-mono text-[10px] shrink-0">
+                            {trk.format} {trk.sampleRate}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!trk.coverUrl && (
+                        <button
+                          type="button"
+                          onClick={() => onDownloadTrackCover(trk.id)}
+                          disabled={isCoverDownloading}
+                          title={t.lib.downloadCoverInternet}
+                          aria-label={`${t.lib.downloadCoverInternet}: ${trk.title}`}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'text-[#FF4D00] hover:bg-white/10'
+                              : 'text-[#FF4D00] hover:bg-[#FF4D00]/10'
+                          }`}
+                        >
+                          {isCoverDownloading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CloudDownload className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenTrackLyrics(trk.id)}
+                        title={t.lib.viewOrSearchLyrics}
+                        aria-label={`${t.lib.viewOrSearchLyrics}: ${trk.title}`}
+                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'text-neutral-300 hover:text-white hover:bg-white/10'
+                            : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssigningTrackId((prev) => (prev === trk.id ? null : trk.id));
+                          setQuickListName('');
+                        }}
+                        title={t.lib.organizeInLists}
+                        aria-label={`${t.lib.organizeInLists}: ${trk.title}`}
+                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          isAssigning
+                            ? 'bg-[#FF4D00] text-white'
+                            : isCurrent
+                              ? 'text-neutral-300 hover:text-white hover:bg-white/10'
+                              : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <ListPlus className="w-3.5 h-3.5" />
+                      </button>
+
+                      <span
+                        className={`font-mono text-xs tabular-nums ml-0.5 ${
+                          isCurrent ? 'text-[#FF4D00]' : 'text-neutral-500 dark:text-neutral-400'
+                        }`}
+                      >
+                        {formatDuration(trk.duration)}
+                      </span>
+
+                      {activePlaylist ? (
+                        <button
+                          type="button"
+                          onClick={() => onToggleTrackInPlaylist(activePlaylist.id, trk.id)}
+                          title={`${t.lib.removeFromList} ${activePlaylist.name}`}
+                          aria-label={`${t.lib.removeFromList} ${activePlaylist.name}: ${trk.title}`}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'text-neutral-400 hover:text-white hover:bg-white/10'
+                              : 'text-neutral-400 hover:text-red-500 hover:bg-black/5 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          <FolderMinus className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        trk.sourceType === 'file' && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveTrack(trk.id)}
+                            aria-label={`${t.lib.removeTrack} ${trk.title}`}
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                              isCurrent
+                                ? 'text-neutral-400 hover:text-white hover:bg-white/10'
+                                : 'text-neutral-400 hover:text-red-500 hover:bg-black/5 dark:hover:bg-white/10'
+                            }`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Per-Track Container Assignment Strip */}
+                  <AnimatePresence initial={false}>
+                    {isAssigning && (
+                      <motion.div
+                        key={`assign-${trk.id}`}
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          className={`px-3 pb-2.5 pt-2 border-t space-y-2 ${
+                            isCurrent
+                              ? 'border-white/10'
+                              : 'border-black/10 dark:border-white/10'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                isCurrent
+                                  ? 'text-neutral-300'
+                                  : 'text-neutral-600 dark:text-neutral-300'
+                              }`}
+                            >
+                              {t.lib.containersForTrack}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setAssigningTrackId(null)}
+                              aria-label={t.lib.closeListSelector}
+                              className={`p-1 rounded-md cursor-pointer ${
+                                isCurrent
+                                  ? 'text-neutral-400 hover:text-white'
+                                  : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {playlists.length === 0 ? (
+                              <span
+                                className={`text-[11px] ${
+                                  isCurrent
+                                    ? 'text-neutral-400'
+                                    : 'text-neutral-500 dark:text-neutral-400'
+                                }`}
+                              >
+                                {t.lib.noPlaylistsYet}
+                              </span>
+                            ) : (
+                              playlists.map((pl) => {
+                                const inList = pl.trackIds.includes(trk.id);
+                                return (
+                                  <button
+                                    key={pl.id}
+                                    type="button"
+                                    onClick={() => onToggleTrackInPlaylist(pl.id, trk.id)}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                      inList
+                                        ? 'bg-[#FF4D00] text-white'
+                                        : isCurrent
+                                          ? 'bg-white/10 text-neutral-200 hover:bg-white/20'
+                                          : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
+                                    }`}
+                                  >
+                                    {inList ? (
+                                      <Check className="w-3 h-3" />
+                                    ) : (
+                                      <Plus className="w-3 h-3 opacity-70" />
+                                    )}
+                                    <span className="max-w-[140px] truncate">{pl.name}</span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+
+                          <form
+                            onSubmit={(e) => handleQuickCreateFromTrack(e, trk.id)}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={quickListName}
+                              onChange={(e) => setQuickListName(e.target.value)}
+                              placeholder={t.lib.newListWithTrackPlaceholder}
+                              maxLength={48}
+                              className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-[#FF4D00] ${
+                                isCurrent
+                                  ? 'bg-white/10 text-white placeholder:text-neutral-400'
+                                  : 'bg-[#EFF1F5] dark:bg-[#171920] text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400'
+                              }`}
+                            />
+                            <button
+                              type="submit"
+                              disabled={!quickListName.trim()}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>{t.lib.create}</span>
+                            </button>
+                          </form>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Monolith Hi-Fi",
+  "description": "High-fidelity multiplatform music player with a cyber-industrial OLED display, tactile hardware deck, and 10-band Web Audio DSP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

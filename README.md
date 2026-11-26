@@ -1,0 +1,115 @@
+<div align="center">
+<img width="1200" height="475" alt="Monolith Hi-Fi" src="public/assets/aistudio/a72a5f25bcd6a11ca8f26f3904aa31e8_5fd65888.jpg" />
+</div>
+
+# Monolith Hi-Fi
+
+Reproductor musical de alta fidelidad con estética cyber-industrial OLED: dial de ganancia táctil,
+ecualizador de 10 bandas, medidor LUFS con auto-ganancia y limitador de headroom, análisis espectral
+en vivo, crossfade de doble deck, sintetizador de demostración y biblioteca local persistente.
+
+La app es 100 % cliente (sin backend) y se distribuye como **web**, **Android**, **iOS**,
+**Windows**, **Linux** y **macOS** a partir del mismo bundle de Vite.
+
+## Requisitos
+
+- Node.js **20.19+** o **22.12+** (lo exige Vite 8). Bun 1.3+ también funciona.
+- Si tu `node` del sistema es antiguo, ejecuta los scripts con Bun
+  (`bun run dev`, `bunx vite build`, …); el proyecto usa `bun.lock` como lockfile.
+
+## Desarrollo
+
+```bash
+bun install          # o npm install
+bun run dev          # http://127.0.0.1:3000
+```
+
+## Verificación
+
+```bash
+bun run lint         # TypeScript estricto (tsc --noEmit)
+bun run test         # Vitest: parsers, LUFS/auto-ganancia, semver, caché de metadatos
+bun run build        # build de producción en dist/
+bun run preview      # sirve dist/ en http://127.0.0.1:4173
+```
+
+## Estructura
+
+| Ruta | Contenido |
+| --- | --- |
+| `src/audio/hifiEngine.ts` | Cadena Web Audio: doble deck, EQ, warmth, auto-ganancia, compresor, analizador, planificador del sintetizador |
+| `src/components/` | Chasis (deck), pantalla OLED, biblioteca, ecualizador, espectro, letras, ajustes |
+| `src/hooks/` | `useEqSettings` (EQ + perfiles DSP), modo OLED, Media Session, arrastre, atajos |
+| `src/services/` | IndexedDB de la biblioteca, escaneo de carpetas, rehidratación, metadatos online, actualizaciones |
+| `src/utils/` | Metadatos ID3/APIC/USLT, parser LRC, medición LUFS (BS.1770), detección de plataforma |
+| `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), español como fallback estático |
+| `electron/` | Shell de escritorio (`main.cjs` + `preload.cjs`) con protocolo propio `app://monolith` |
+| `android/`, `ios/` | Proyectos nativos generados por Capacitor |
+
+## Notas de arquitectura
+
+- **Biblioteca local:** las pistas importadas desde una carpeta vinculada guardan solo la ruta
+  relativa; al arrancar se rehidratan desde el *directory handle* (`libraryRehydrator.ts`) y, si el
+  permiso caducó, la UI ofrece reconectar en lugar de duplicar audio en IndexedDB.
+- **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
+  así que subir el nivel nunca recorta picos.
+- **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
+  cada `seek`, en vez de acumular tiempo en el render.
+- **Rendimiento:** los paneles pesados (`LibraryPanel`, `EqPanel`, `SpectrumConsole`, `LyricsPanel`,
+  `SettingsModal`) y los 12 idiomas se cargan con `import()`; los canvas detienen su bucle RAF en pausa.
+- **Seguridad:** `contextIsolation` activo, sin `nodeIntegration`, CSP estricta en el build y
+  protección contra *path traversal* en el protocolo `app://`.
+
+## Empaquetado nativo
+
+### Android
+
+Requiere JDK 21 y Android SDK (`ANDROID_HOME`).
+
+```bash
+bun run cap:sync        # build + copia dist/ al proyecto nativo
+bunx cap open android   # abre Android Studio, o: cd android && ./gradlew assembleDebug
+```
+
+### iOS
+
+Requiere macOS con Xcode y CocoaPods; el proyecto ya lleva `UIBackgroundModes: audio`,
+`UIFileSharingEnabled` y `LSSupportsOpeningDocumentsInPlace` en `ios/App/App/Info.plist`.
+
+```bash
+bun run cap:sync
+bunx cap open ios
+```
+
+### Escritorio (Electron)
+
+```bash
+bun run desktop         # compila y abre la app con Electron
+bun run desktop:pack    # sin instalador: release/linux-unpacked (o la plataforma actual)
+bun run desktop:dist   # instaladores: NSIS (Windows), AppImage + deb (Linux), dmg (macOS)
+```
+
+En Linux, el sandbox de Chromium exige que `chrome-sandbox` sea de root con modo 4755; si la app no
+arranca, aplica una vez:
+
+```bash
+sudo chown root:root release/linux-unpacked/chrome-sandbox
+sudo chmod 4755 release/linux-unpacked/chrome-sandbox
+```
+
+## Límites conocidos
+
+- `showDirectoryPicker` no existe en los WebView de Android/iOS: la biblioteca por carpetas
+  vinculadas es una función de navegador/escritorio. En móvil se importan archivos sueltos (se
+  guardan en IndexedDB).
+- El audio en segundo plano en móvil necesita un plugin nativo (servicio en primer plano en Android,
+  `AVAudioSession` en iOS); la cadena Web Audio se suspende al pasar la app a segundo plano.
+- iOS solo se compila en macOS; Android necesita JDK/SDK en el `PATH`.
+- Las carátulas de demostración pesan ~900 KB cada una; si el repositorio crece, conviene
+  recomprimirlas a WebP.
+
+## Privacidad
+
+Sin backend ni telemetría. La biblioteca vive en IndexedDB del dispositivo. Las búsquedas de
+carátulas y letras salen solo cuando el usuario las pide, hacia iTunes Search, MusicBrainz,
+Cover Art Archive, LRCLIB y lyrics.ovh; las respuestas se cachean con un tope de entradas.

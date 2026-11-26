@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Monolith Hi-Fi</string>
+    <string name="title_activity_main">Monolith Hi-Fi</string>
+    <string name="package_name">com.monolith.hifi</string>
+    <string name="custom_url_scheme">com.monolith.hifi</string>
+</resources>

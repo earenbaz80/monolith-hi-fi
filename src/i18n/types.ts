@@ -1,0 +1,319 @@
+export type LanguageCode =
+  | 'es'
+  | 'en'
+  | 'fr'
+  | 'de'
+  | 'pt'
+  | 'it'
+  | 'ja'
+  | 'ko'
+  | 'zh'
+  | 'ru'
+  | 'ar'
+  | 'hi';
+
+export interface LanguageOption {
+  code: LanguageCode;
+  shortLabel: string;
+  nativeName: string;
+  dir: 'ltr' | 'rtl';
+}
+
+export const SUPPORTED_LANGUAGES: LanguageOption[] = [
+  { code: 'es', shortLabel: 'ES', nativeName: 'Español', dir: 'ltr' },
+  { code: 'en', shortLabel: 'EN', nativeName: 'English', dir: 'ltr' },
+  { code: 'fr', shortLabel: 'FR', nativeName: 'Français', dir: 'ltr' },
+  { code: 'de', shortLabel: 'DE', nativeName: 'Deutsch', dir: 'ltr' },
+  { code: 'pt', shortLabel: 'PT', nativeName: 'Português', dir: 'ltr' },
+  { code: 'it', shortLabel: 'IT', nativeName: 'Italiano', dir: 'ltr' },
+  { code: 'ja', shortLabel: 'JA', nativeName: '日本語', dir: 'ltr' },
+  { code: 'ko', shortLabel: 'KO', nativeName: '한국어', dir: 'ltr' },
+  { code: 'zh', shortLabel: 'ZH', nativeName: '简体中文', dir: 'ltr' },
+  { code: 'ru', shortLabel: 'RU', nativeName: 'Русский', dir: 'ltr' },
+  { code: 'ar', shortLabel: 'AR', nativeName: 'العربية', dir: 'rtl' },
+  { code: 'hi', shortLabel: 'HI', nativeName: 'हिन्दी', dir: 'ltr' },
+];
+
+export interface Translations {
+  app: {
+    playerAria: string;
+    consoleAria: string;
+    navLibrary: string;
+    navEq: string;
+    navSpectrum: string;
+    navLyrics: string;
+    loadAudio: string;
+    deck: string;
+    tracksShort: string;
+    eqShort: string;
+    dacShort: string;
+    toDark: string;
+    toLight: string;
+    languageLabel: string;
+  };
+  deck: {
+    volumeWheel: string;
+    volumeHint: string;
+    vol: string;
+    gainStageAria: string;
+    gain: string;
+    autoGainAria: string;
+    active: string;
+    inactive: string;
+    dspBioAria: string;
+    dsp: string;
+    dspDirect: string;
+    dspWarmth: string;
+    dspStandard: string;
+    lyricsShow: string;
+    lyricsHide: string;
+    lyricsBtn: string;
+    shuffle: string;
+    prev: string;
+    play: string;
+    pause: string;
+    next: string;
+    repeatAria: string;
+    upload: string;
+    off: string;
+  };
+  oled: {
+    days: [string, string, string, string, string, string, string];
+    carouselEnable: string;
+    carouselDisable: string;
+    deepOledAuto: string;
+    deepOledOn: string;
+    deepOledOff: string;
+    deepOledBattery: string;
+    deepOledIdle: string;
+    deepOledHidden: string;
+    deepOledManual: string;
+    deepOledStatus: string;
+    deepOledStandby: string;
+    lyricsOffline: string;
+    lyricsOnline: string;
+    lyricsSearching: string;
+    backToCover: string;
+    coverShort: string;
+    searchingLyrics: string;
+    noAutoLyrics: string;
+    artist: string;
+    songTitle: string;
+    search: string;
+    downloadCover: string;
+    downloadShort: string;
+    searchingShort: string;
+    swipeHint: string;
+    carouselPrev: string;
+    carouselNext: string;
+    switchToTrack: string;
+    seekAria: string;
+    directBypass: string;
+    analogWarmth: string;
+    tenBandDsp: string;
+    coverAlt: string;
+  };
+  lib: {
+    title: string;
+    trackSingle: string;
+    trackPlural: string;
+    fullLibrary: string;
+    downloading: string;
+    completeCovers: string;
+    importAudio: string;
+    all: string;
+    newPlaylist: string;
+    newContainerPlaceholder: string;
+    createAndSave: string;
+    cancel: string;
+    renamePlaceholder: string;
+    saveName: string;
+    saved: string;
+    customContainer: string;
+    play: string;
+    organizeTracks: string;
+    rename: string;
+    save: string;
+    confirm: string;
+    deleteListAria: string;
+    deleteListTitle: string;
+    selectTracksFor: string;
+    done: string;
+    recentlyPlayed: string;
+    clear: string;
+    noRecentSessions: string;
+    inProgress: string;
+    now: string;
+    minAgo: string;
+    hoursAgo: string;
+    daysAgo: string;
+    dropHintBeforeIcon: string;
+    dropHintAfterIcon: string;
+    emptyContainerTitle: string;
+    emptyContainerDesc: string;
+    organizeLibraryTracks: string;
+    downloadCoverInternet: string;
+    viewOrSearchLyrics: string;
+    organizeInLists: string;
+    removeFromList: string;
+    removeTrack: string;
+    containersForTrack: string;
+    closeListSelector: string;
+    noPlaylistsYet: string;
+    newListWithTrackPlaceholder: string;
+    create: string;
+    reconnectTitle: string;
+    reconnectAction: string;
+  };
+  eq: {
+    title: string;
+    subtitle: string;
+    autoGain: string;
+    directOn: string;
+    direct: string;
+    warmth: string;
+    resetAria: string;
+    bypassActive: string;
+    bandAria: string;
+    crossfade: string;
+    crossfadeDesc: string;
+    crossfadeOff: string;
+    crossfadeSec: string;
+    crossfadeAria: string;
+    presets: {
+      flat: string;
+      hifi: string;
+      sub: string;
+      vocal: string;
+      analog: string;
+    };
+  };
+  spec: {
+    title: string;
+    subtitle: string;
+    autoGain: string;
+    off: string;
+    oscTitle: string;
+    waterfallTitle: string;
+    idle: string;
+    amberPalette: string;
+    phosphorPalette: string;
+    resume: string;
+    freeze: string;
+    resumeTitle: string;
+    freezeTitle: string;
+    sourceCodec: string;
+    gainStage: string;
+    agcActive: string;
+    agcOff: string;
+    dspEngine: string;
+    direct: string;
+    tenBand: string;
+    flatBypass: string;
+    warmthActive: string;
+    biquadActive: string;
+    loudnessDac: string;
+    limiter: string;
+    deepOledLabel: string;
+    deepOledActiveFps: string;
+    deepOledStandby: string;
+  };
+  lyrics: {
+    offline: string;
+    online: string;
+    synced: string;
+    autoSearch: string;
+    downloadCover: string;
+    downloading: string;
+    searchOnline: string;
+    artistPlaceholder: string;
+    titlePlaceholder: string;
+    searchBtn: string;
+    searchingTitle: string;
+    searchingSub: string;
+    unavailable: string;
+    unavailableHint: string;
+    notFoundError: string;
+  };
+  err: {
+    coverNotFound: string;
+  };
+  about: {
+    buttonLabel: string;
+    title: string;
+    close: string;
+    authorLabel: string;
+    saveFeed: string;
+    createdDateLabel: string;
+    versionLabel: string;
+    platformsLabel: string;
+    updatesTitle: string;
+    autoCheckLabel: string;
+    autoCheckDesc: string;
+    checkNow: string;
+    checking: string;
+    upToDate: string;
+    updateAvailable: string;
+    checkError: string;
+    lastChecked: string;
+    neverChecked: string;
+    reloadToApply: string;
+    downloadUpdate: string;
+    feedUrlLabel: string;
+    resetFeed: string;
+  };
+  settings: {
+    buttonLabel: string;
+    shortLabel: string;
+    title: string;
+    tabGeneral: string;
+    tabAudio: string;
+    tabLibrary: string;
+    tabAbout: string;
+    appearanceTitle: string;
+    themeLabel: string;
+    themeDark: string;
+    themeLight: string;
+    deepOledLabel: string;
+    deepOledDesc: string;
+    hapticFeedbackLabel: string;
+    hapticFeedbackDesc: string;
+    dockFloatingLabel: string;
+    dockFloatingDesc: string;
+    oledDepthLabel: string;
+    oledDepthDesc: string;
+    oledProtectorLabel: string;
+    oledProtectorDesc: string;
+    audioTitle: string;
+    autoGainDesc: string;
+    gainStageLabel: string;
+    dspModeLabel: string;
+    libraryTitle: string;
+    librarySummary: string;
+    addFolderBtn: string;
+    addFolderDesc: string;
+    addPathLabel: string;
+    addPathPlaceholder: string;
+    addPathBtn: string;
+    scanAllBtn: string;
+    scanning: string;
+    importFilesBtn: string;
+    includeSubfolders: string;
+    includeSubfoldersDesc: string;
+    autoScanLabel: string;
+    autoScanDesc: string;
+    autoMetaLabel: string;
+    autoMetaDesc: string;
+    configuredSources: string;
+    noSourcesYet: string;
+    sourceKindHandle: string;
+    sourceKindDirectory: string;
+    sourceKindPath: string;
+    rescanFolder: string;
+    linkFolderFiles: string;
+    removeFolder: string;
+    tracksCountLabel: string;
+    lastScanLabel: string;
+    neverScanned: string;
+  };
+}

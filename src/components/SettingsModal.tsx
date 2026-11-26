@@ -1,0 +1,1223 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import {
+  AudioLines,
+  Download,
+  ExternalLink,
+  FileAudio,
+  Folder,
+  FolderPlus,
+  FolderSearch,
+  Globe,
+  Info,
+  Moon,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  Sliders,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  APP_CREATED_DATE,
+  APP_NAME,
+  APP_VERSION,
+  AUTHOR_NAME,
+  DEFAULT_UPDATE_FEED_URL,
+  TARGET_PLATFORMS_LABEL,
+} from '../config/appInfo';
+import { DeepOledPreference, useDeepOled } from '../context/DeepOledContext';
+import { useI18n } from '../context/LanguageContext';
+import { LanguageCode } from '../i18n/translations';
+import { LibraryFolderRecord } from '../services/localLibraryDb';
+import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
+import { GainMode } from '../types/audio';
+
+export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  initialTab?: SettingsTab;
+  onClose: () => void;
+  isDark: boolean;
+  onSetDark: (dark: boolean) => void;
+  hapticFeedback: boolean;
+  onToggleHapticFeedback: () => void;
+  dockFloatingBevels: boolean;
+  onToggleDockFloatingBevels: () => void;
+  oledDepthMode: boolean;
+  onToggleOledDepthMode: () => void;
+  gainMode: GainMode;
+  onSelectGainMode: (mode: GainMode) => void;
+  pureDirect: boolean;
+  analogWarmth: boolean;
+  onSelectDspProfile: (profile: 'standard' | 'warmth' | 'direct') => void;
+  autoGain: boolean;
+  autoGainTrimDb: number;
+  perceivedLufs: number;
+  onToggleAutoGain: () => void;
+  crossfadeDuration: number;
+  onChangeCrossfadeDuration: (seconds: number) => void;
+  libraryFolders: LibraryFolderRecord[];
+  localTracksCount: number;
+  isScanningLibrary: boolean;
+  includeSubfolders: boolean;
+  onToggleIncludeSubfolders: () => void;
+  autoScanFolders: boolean;
+  onToggleAutoScanFolders: () => void;
+  autoFetchMetadata: boolean;
+  onToggleAutoFetchMetadata: () => void;
+  onAddLibraryFolder: () => void;
+  onAddLibraryPath: (pathLabel: string) => void;
+  onRescanFolder: (folderId: string) => void;
+  onScanAllFolders: () => void;
+  onRemoveLibraryFolder: (folderId: string) => void;
+  onTriggerImportFiles: () => void;
+  autoCheckEnabled: boolean;
+  onToggleAutoCheck: () => void;
+  updateFeedUrl: string;
+  onSaveUpdateFeedUrl: (url: string) => void;
+  updateStatus: UpdateStatus;
+  updateResult: UpdateCheckResult | null;
+  onCheckUpdatesNow: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  initialTab = 'general',
+  onClose,
+  isDark,
+  onSetDark,
+  hapticFeedback,
+  onToggleHapticFeedback,
+  dockFloatingBevels,
+  onToggleDockFloatingBevels,
+  oledDepthMode,
+  onToggleOledDepthMode,
+  gainMode,
+  onSelectGainMode,
+  pureDirect,
+  analogWarmth,
+  onSelectDspProfile,
+  autoGain,
+  autoGainTrimDb,
+  perceivedLufs,
+  onToggleAutoGain,
+  crossfadeDuration,
+  onChangeCrossfadeDuration,
+  libraryFolders,
+  localTracksCount,
+  isScanningLibrary,
+  includeSubfolders,
+  onToggleIncludeSubfolders,
+  autoScanFolders,
+  onToggleAutoScanFolders,
+  autoFetchMetadata,
+  onToggleAutoFetchMetadata,
+  onAddLibraryFolder,
+  onAddLibraryPath,
+  onRescanFolder,
+  onScanAllFolders,
+  onRemoveLibraryFolder,
+  onTriggerImportFiles,
+  autoCheckEnabled,
+  onToggleAutoCheck,
+  updateFeedUrl,
+  onSaveUpdateFeedUrl,
+  updateStatus,
+  updateResult,
+  onCheckUpdatesNow,
+}) => {
+  const { lang, setLang, languages, dir, t } = useI18n();
+  const {
+    active: deepOledActive,
+    preference: deepOledPreference,
+    reason: deepOledReason,
+    batteryLevel,
+    setPreference: setDeepOledPreference,
+  } = useDeepOled();
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [feedDraft, setFeedDraft] = useState(updateFeedUrl);
+  const [showFeedConfig, setShowFeedConfig] = useState(false);
+  const [pathDraft, setPathDraft] = useState('');
+  const crossfadeId = useId();
+  const langSelectId = useId();
+  const customPathId = useId();
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    setFeedDraft(updateFeedUrl);
+  }, [updateFeedUrl]);
+
+  // Modal focus management: move focus inside on open, keep Tab inside the
+  // dialog, and hand focus back to whatever opened it on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const node = dialogRef.current;
+    node?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !node) return;
+
+      const focusable = Array.from(
+        node.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previouslyFocused?.focus?.();
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  let formattedCreatedDate = APP_CREATED_DATE;
+  try {
+    const parsed = new Date(`${APP_CREATED_DATE}T12:00:00Z`);
+    formattedCreatedDate = new Intl.DateTimeFormat(lang, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(parsed);
+  } catch {
+    // keep ISO fallback
+  }
+
+  let formattedLastChecked = t.about.neverChecked;
+  if (updateResult?.checkedAt) {
+    try {
+      formattedLastChecked = new Intl.DateTimeFormat(lang, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(new Date(updateResult.checkedAt));
+    } catch {
+      formattedLastChecked = new Date(updateResult.checkedAt).toLocaleString();
+    }
+  }
+
+  const handleFeedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = feedDraft.trim() || DEFAULT_UPDATE_FEED_URL;
+    onSaveUpdateFeedUrl(trimmed);
+    setFeedDraft(trimmed);
+  };
+
+  const handleReloadToApply = () => {
+    window.location.reload();
+  };
+
+  const activeDspProfile: 'standard' | 'warmth' | 'direct' = pureDirect
+    ? 'direct'
+    : analogWarmth
+      ? 'warmth'
+      : 'standard';
+
+  const crossfadePct = (crossfadeDuration / 10) * 100;
+  const trimLabel = `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)} dB`;
+
+  const deepOledStatusText =
+    deepOledReason === 'battery'
+      ? `${t.oled.deepOledBattery}${
+          batteryLevel !== null ? ` (${Math.round(batteryLevel * 100)}%)` : ''
+        }`
+      : deepOledReason === 'idle'
+        ? t.oled.deepOledIdle
+        : deepOledReason === 'hidden'
+          ? t.oled.deepOledHidden
+          : deepOledReason === 'manual'
+            ? t.oled.deepOledManual
+            : deepOledPreference === 'auto'
+              ? t.oled.deepOledAuto
+              : t.oled.deepOledOff;
+
+  return (
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      tabIndex={-1}
+      dir={dir}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        deepOledActive ? 'bg-black/90' : 'bg-black/60 backdrop-blur-sm'
+      }`}
+    >
+      <div
+        className={`w-full max-w-lg max-h-[88dvh] flex flex-col rounded-2xl border border-black/10 dark:border-white/12 shadow-[0_28px_70px_rgba(0,0,0,0.45)] overflow-hidden transition-colors ${
+          deepOledActive
+            ? 'bg-black text-white'
+            : 'bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6]'
+        }`}
+      >
+        {/* Modal Header */}
+        <div className="px-5 pt-5 pb-3.5 border-b border-black/10 dark:border-white/10 shrink-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Settings className="w-4 h-4 text-[#FF4D00] shrink-0" />
+              <h2
+                id="settings-modal-title"
+                className="font-display text-lg font-bold uppercase tracking-wide truncate"
+              >
+                {t.settings.title}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.about.close}
+              className="w-9 h-9 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Segmented Section Tabs inside Settings */}
+          <div
+            role="tablist"
+            aria-label={t.settings.title}
+            className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]"
+          >
+            {(
+              [
+                {
+                  id: 'general' as const,
+                  label: t.settings.tabGeneral,
+                  icon: <Globe className="w-3.5 h-3.5 shrink-0" />,
+                },
+                {
+                  id: 'audio' as const,
+                  label: t.settings.tabAudio,
+                  icon: <Sliders className="w-3.5 h-3.5 shrink-0" />,
+                },
+                {
+                  id: 'library' as const,
+                  label: t.settings.tabLibrary,
+                  icon: <Folder className="w-3.5 h-3.5 shrink-0" />,
+                },
+                {
+                  id: 'about' as const,
+                  label: t.settings.tabAbout,
+                  icon: <Info className="w-3.5 h-3.5 shrink-0" />,
+                },
+              ] as const
+            ).map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                    selected
+                      ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.id === 'about' && updateStatus === 'available' && (
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        selected ? 'bg-white' : 'bg-[#FF4D00]'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Scrollable Section Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {activeTab === 'general' && (
+            <div className="divide-y divide-black/10 dark:divide-white/10">
+              {/* Language Selector */}
+              <div className="py-3.5 first:pt-0 flex items-center justify-between gap-3">
+                <label htmlFor={langSelectId} className="min-w-0">
+                  <div className="text-xs font-semibold">{t.app.languageLabel}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.appearanceTitle}
+                  </div>
+                </label>
+
+                <select
+                  id={langSelectId}
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value as LanguageCode)}
+                  className="h-9 px-3 rounded-lg bg-white dark:bg-[#23262F] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] border border-black/10 dark:border-white/12 focus:outline-none focus:ring-1 focus:ring-[#FF4D00] cursor-pointer shrink-0"
+                >
+                  {languages.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeName} ({opt.shortLabel})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Theme Toggle */}
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.themeLabel}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {isDark ? t.settings.themeDark : t.settings.themeLight}
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onSetDark(false)}
+                    aria-pressed={!isDark}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      !isDark
+                        ? 'bg-white text-[#111317] shadow-sm'
+                        : 'text-neutral-500 dark:text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5 text-[#FF4D00]" />
+                    <span>{t.settings.themeLight}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetDark(true)}
+                    aria-pressed={isDark}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      isDark
+                        ? 'bg-[#090A0C] text-white shadow-sm'
+                        : 'text-neutral-600 hover:text-[#111317]'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5 text-[#FF4D00]" />
+                    <span>{t.settings.themeDark}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Haptic Feedback Toggle */}
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.hapticFeedbackLabel}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.hapticFeedbackDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hapticFeedback}
+                  aria-label={t.settings.hapticFeedbackLabel}
+                  onClick={onToggleHapticFeedback}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                    hapticFeedback ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      hapticFeedback
+                        ? dir === 'rtl'
+                          ? '-translate-x-5'
+                          : 'translate-x-5'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Floating Dock Icons Toggle */}
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.dockFloatingLabel}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.dockFloatingDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dockFloatingBevels}
+                  aria-label={t.settings.dockFloatingLabel}
+                  onClick={onToggleDockFloatingBevels}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                    dockFloatingBevels ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      dockFloatingBevels
+                        ? dir === 'rtl'
+                          ? '-translate-x-5'
+                          : 'translate-x-5'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* OLED Depth Mode Toggle */}
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.oledDepthLabel}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.oledDepthDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={oledDepthMode}
+                  aria-label={t.settings.oledDepthLabel}
+                  onClick={onToggleOledDepthMode}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                    oledDepthMode ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      oledDepthMode
+                        ? dir === 'rtl'
+                          ? '-translate-x-5'
+                          : 'translate-x-5'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Deep OLED Mode */}
+              <div className="py-3.5 last:pb-0 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.deepOledLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.settings.deepOledDesc}
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px] font-semibold text-[#FF4D00] uppercase shrink-0 tabular-nums">
+                    {deepOledStatusText}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]">
+                  {(['auto', 'on', 'off'] as DeepOledPreference[]).map((pref) => {
+                    const active = deepOledPreference === pref;
+                    const label =
+                      pref === 'auto'
+                        ? 'AUTO'
+                        : pref === 'on'
+                          ? 'ON'
+                          : t.deck.off;
+                    return (
+                      <button
+                        key={pref}
+                        type="button"
+                        onClick={() => setDeepOledPreference?.(pref)}
+                        aria-pressed={active}
+                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'audio' && (
+            <div className="divide-y divide-black/10 dark:divide-white/10">
+              {/* Auto-Gain Toggle */}
+              <div className="py-3.5 first:pt-0 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold flex items-center gap-2">
+                    <span>{t.eq.autoGain}</span>
+                    {autoGain && (
+                      <span className="font-mono text-[11px] text-[#FF4D00] tabular-nums">
+                        {trimLabel} · {perceivedLufs.toFixed(1)} LUFS
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.autoGainDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoGain}
+                  aria-label={t.deck.autoGainAria}
+                  onClick={onToggleAutoGain}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                    autoGain ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      autoGain
+                        ? dir === 'rtl'
+                          ? '-translate-x-5'
+                          : 'translate-x-5'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Crossfade Duration */}
+              <div className="py-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    htmlFor={crossfadeId}
+                    className="flex items-center gap-2 text-xs font-semibold cursor-pointer"
+                  >
+                    <AudioLines
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        crossfadeDuration > 0
+                          ? 'text-[#FF4D00]'
+                          : 'text-neutral-400 dark:text-neutral-500'
+                      }`}
+                    />
+                    <span>{t.eq.crossfade}</span>
+                    <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
+                      {t.eq.crossfadeDesc}
+                    </span>
+                  </label>
+                  <span
+                    className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                      crossfadeDuration > 0
+                        ? 'text-[#FF4D00]'
+                        : 'text-neutral-500 dark:text-neutral-400'
+                    }`}
+                  >
+                    {crossfadeDuration === 0
+                      ? t.eq.crossfadeOff
+                      : `${crossfadeDuration.toFixed(1)} s`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 min-h-[32px]">
+                  <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
+                    0s
+                  </span>
+                  <div className="relative flex-1 h-7 flex items-center rounded-full focus-within:ring-2 focus-within:ring-[#FF4D00]">
+                    <div className="w-full h-1.5 rounded-full bg-[#D5D9E2] dark:bg-[#15171D] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#FF4D00] transition-[width] duration-75"
+                        style={{ width: `${crossfadePct}%` }}
+                      />
+                    </div>
+                    <input
+                      id={crossfadeId}
+                      type="range"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      value={crossfadeDuration}
+                      aria-label={t.eq.crossfadeAria}
+                      aria-valuetext={
+                        crossfadeDuration === 0
+                          ? t.eq.crossfadeOff
+                          : t.eq.crossfadeSec.replace('{s}', crossfadeDuration.toFixed(1))
+                      }
+                      onChange={(e) => onChangeCrossfadeDuration(Number(e.target.value))}
+                      className="hifi-slider absolute inset-0 w-full h-full m-0"
+                    />
+                  </div>
+                  <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
+                    10s
+                  </span>
+                </div>
+              </div>
+
+              {/* Gain Stage */}
+              <div className="py-3.5 space-y-2">
+                <div className="text-xs font-semibold">{t.settings.gainStageLabel}</div>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]">
+                  {(['LOW', 'HIGH', 'TURBO'] as GainMode[]).map((mode) => {
+                    const active = gainMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => onSelectGainMode(mode)}
+                        aria-pressed={active}
+                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* DSP Profile */}
+              <div className="py-3.5 last:pb-0 space-y-2">
+                <div className="text-xs font-semibold">{t.settings.dspModeLabel}</div>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]">
+                  {(
+                    [
+                      { id: 'standard' as const, label: t.deck.dspStandard },
+                      { id: 'warmth' as const, label: t.deck.dspWarmth },
+                      { id: 'direct' as const, label: t.deck.dspDirect },
+                    ] as const
+                  ).map((profile) => {
+                    const active = activeDspProfile === profile.id;
+                    return (
+                      <button
+                        key={profile.id}
+                        type="button"
+                        onClick={() => onSelectDspProfile(profile.id)}
+                        aria-pressed={active}
+                        className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        {profile.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'library' && (
+            <div className="space-y-4">
+              {/* Header & Summary */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/10 dark:border-white/10">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.libraryTitle}</div>
+                  <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
+                    {t.settings.librarySummary
+                      .replace('{tracks}', String(localTracksCount))
+                      .replace('{folders}', String(libraryFolders.length))}
+                  </div>
+                </div>
+
+                {libraryFolders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onScanAllFolders}
+                    disabled={isScanningLibrary}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <FolderSearch
+                      className={`w-3.5 h-3.5 text-[#FF4D00] ${
+                        isScanningLibrary ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    <span>
+                      {isScanningLibrary ? t.settings.scanning : t.settings.scanAllBtn}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Primary Add Folder + Import Files Actions */}
+              <div className="space-y-2">
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {t.settings.addFolderDesc}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onAddLibraryFolder}
+                    disabled={isScanningLibrary}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                  >
+                    <FolderPlus className="w-4 h-4 shrink-0" />
+                    <span>{t.settings.addFolderBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onTriggerImportFiles}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#23262F] hover:bg-[#1E2128] dark:hover:bg-[#2E323E] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                  >
+                    <FileAudio className="w-4 h-4 text-[#FF4D00] shrink-0" />
+                    <span>{t.settings.importFilesBtn}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Manual Custom Route / Path Input */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = pathDraft.trim();
+                  if (!trimmed) return;
+                  onAddLibraryPath(trimmed);
+                  setPathDraft('');
+                }}
+                className="space-y-1.5"
+              >
+                <label
+                  htmlFor={customPathId}
+                  className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300"
+                >
+                  {t.settings.addPathLabel}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id={customPathId}
+                    type="text"
+                    value={pathDraft}
+                    onChange={(e) => setPathDraft(e.target.value)}
+                    placeholder={t.settings.addPathPlaceholder}
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!pathDraft.trim()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#FF4D00] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.settings.addPathBtn}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Configured Folders & Routes List */}
+              <div className="space-y-2 pt-1">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  {t.settings.configuredSources}
+                </div>
+
+                {libraryFolders.length === 0 ? (
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 py-2 leading-relaxed">
+                    {t.settings.noSourcesYet}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-black/10 dark:divide-white/10 border-y border-black/10 dark:border-white/10">
+                    {libraryFolders.map((folder) => {
+                      const kindLabel =
+                        folder.kind === 'handle'
+                          ? t.settings.sourceKindHandle
+                          : folder.kind === 'directory'
+                            ? t.settings.sourceKindDirectory
+                            : t.settings.sourceKindPath;
+                      let scannedText = t.settings.neverScanned;
+                      if (folder.lastScannedAt) {
+                        try {
+                          scannedText = new Intl.DateTimeFormat(lang, {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          }).format(new Date(folder.lastScannedAt));
+                        } catch {
+                          scannedText = new Date(folder.lastScannedAt).toLocaleString();
+                        }
+                      }
+
+                      return (
+                        <div
+                          key={folder.id}
+                          className="py-2.5 flex items-center justify-between gap-2.5"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            <Folder className="w-4 h-4 text-[#FF4D00] mt-0.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-semibold truncate">
+                                {folder.pathLabel || folder.name}
+                              </div>
+                              <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5 truncate">
+                                {kindLabel} ·{' '}
+                                {t.settings.tracksCountLabel.replace(
+                                  '{n}',
+                                  String(folder.trackCount)
+                                )}{' '}
+                                · {t.settings.lastScanLabel}: {scannedText}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onRescanFolder(folder.id)}
+                              disabled={isScanningLibrary}
+                              title={
+                                folder.kind === 'handle'
+                                  ? t.settings.rescanFolder
+                                  : t.settings.linkFolderFiles
+                              }
+                              aria-label={
+                                folder.kind === 'handle'
+                                  ? t.settings.rescanFolder
+                                  : t.settings.linkFolderFiles
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-[#FF4D00]/15 hover:text-[#FF4D00] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <RefreshCw
+                                className={`w-3 h-3 ${isScanningLibrary ? 'animate-spin' : ''}`}
+                              />
+                              <span className="hidden sm:inline">
+                                {folder.kind === 'handle'
+                                  ? t.settings.rescanFolder
+                                  : t.settings.linkFolderFiles}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onRemoveLibraryFolder(folder.id)}
+                              title={t.settings.removeFolder}
+                              aria-label={t.settings.removeFolder}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Scanning & Metadata Behavior Toggles */}
+              <div className="divide-y divide-black/10 dark:divide-white/10 pt-1">
+                <div className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.includeSubfolders}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.settings.includeSubfoldersDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={includeSubfolders}
+                    aria-label={t.settings.includeSubfolders}
+                    onClick={onToggleIncludeSubfolders}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                      includeSubfolders ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        includeSubfolders
+                          ? dir === 'rtl'
+                            ? '-translate-x-5'
+                            : 'translate-x-5'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.autoScanLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.settings.autoScanDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoScanFolders}
+                    aria-label={t.settings.autoScanLabel}
+                    onClick={onToggleAutoScanFolders}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                      autoScanFolders ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        autoScanFolders
+                          ? dir === 'rtl'
+                            ? '-translate-x-5'
+                            : 'translate-x-5'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="py-3 pb-0 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.autoMetaLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.settings.autoMetaDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoFetchMetadata}
+                    aria-label={t.settings.autoMetaLabel}
+                    onClick={onToggleAutoFetchMetadata}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                      autoFetchMetadata ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        autoFetchMetadata
+                          ? dir === 'rtl'
+                            ? '-translate-x-5'
+                            : 'translate-x-5'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'about' && (
+            <div>
+              {/* Immutable Metadata Rows */}
+              <div className="divide-y divide-black/10 dark:divide-white/10 text-sm">
+                <div className="pb-3 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
+                    {APP_NAME}
+                  </span>
+                  <span className="font-mono text-xs text-neutral-500 dark:text-neutral-400">
+                    {TARGET_PLATFORMS_LABEL}
+                  </span>
+                </div>
+
+                {/* Author Name (Strictly read-only / non-editable) */}
+                <div className="py-3.5 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
+                    {t.about.authorLabel}
+                  </span>
+                  <span className="font-semibold text-right select-text">{AUTHOR_NAME}</span>
+                </div>
+
+                {/* Creation Date */}
+                <div className="py-3.5 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
+                    {t.about.createdDateLabel}
+                  </span>
+                  <span className="font-medium text-right tabular-nums">
+                    {formattedCreatedDate}
+                    <span className="font-mono text-xs text-neutral-400 ml-1.5">
+                      ({APP_CREATED_DATE})
+                    </span>
+                  </span>
+                </div>
+
+                {/* Current Version */}
+                <div className="py-3.5 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
+                    {t.about.versionLabel}
+                  </span>
+                  <span className="font-mono font-bold text-[#FF4D00] tabular-nums">
+                    v{APP_VERSION}
+                  </span>
+                </div>
+              </div>
+
+              {/* Updates Section (Auto + Manual Check) */}
+              <div className="mt-2 pt-4 border-t border-black/10 dark:border-white/10 space-y-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider">
+                    {t.about.updatesTitle}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowFeedConfig((prev) => !prev)}
+                    className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer"
+                  >
+                    {t.about.feedUrlLabel}
+                  </button>
+                </div>
+
+                {/* Auto-check toggle */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.about.autoCheckLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.about.autoCheckDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoCheckEnabled}
+                    aria-label={t.about.autoCheckLabel}
+                    onClick={onToggleAutoCheck}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                      autoCheckEnabled ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        autoCheckEnabled
+                          ? dir === 'rtl'
+                            ? '-translate-x-5'
+                            : 'translate-x-5'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Optional Manifest URL Config */}
+                {showFeedConfig && (
+                  <form onSubmit={handleFeedSubmit} className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={feedDraft}
+                        onChange={(e) => setFeedDraft(e.target.value)}
+                        placeholder={DEFAULT_UPDATE_FEED_URL}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[#FF4D00] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        {t.about.saveFeed}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedDraft(DEFAULT_UPDATE_FEED_URL);
+                          onSaveUpdateFeedUrl(DEFAULT_UPDATE_FEED_URL);
+                        }}
+                        title={t.about.resetFeed}
+                        aria-label={t.about.resetFeed}
+                        className="p-1.5 rounded-lg bg-black/5 dark:bg-white/10 text-neutral-500 hover:text-[#FF4D00] cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Status Summary + Manual Check Button */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold">
+                      {updateStatus === 'checking' && t.about.checking}
+                      {updateStatus === 'up-to-date' && (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {t.about.upToDate} (v{updateResult?.latestVersion ?? APP_VERSION})
+                        </span>
+                      )}
+                      {updateStatus === 'available' && (
+                        <span className="text-[#FF4D00]">
+                          {t.about.updateAvailable}: v{updateResult?.latestVersion}
+                        </span>
+                      )}
+                      {updateStatus === 'error' && (
+                        <span className="text-red-500">
+                          {t.about.checkError}
+                          {updateResult?.errorMessage ? ` (${updateResult.errorMessage})` : ''}
+                        </span>
+                      )}
+                      {updateStatus === 'idle' && (
+                        <span className="text-neutral-500 dark:text-neutral-400">
+                          {t.about.neverChecked}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums mt-0.5">
+                      {t.about.lastChecked}: {formattedLastChecked}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onCheckUpdatesNow}
+                    disabled={updateStatus === 'checking'}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#FF4D00] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {updateStatus === 'checking' ? t.about.checking : t.about.checkNow}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Release Notes & Apply CTA when newer version is detected */}
+                {updateStatus === 'available' && updateResult && (
+                  <div className="pt-2 space-y-2 border-t border-black/8 dark:border-white/8">
+                    {updateResult.notes && (
+                      <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                        {updateResult.notes}
+                      </p>
+                    )}
+                    {updateResult.downloadUrl ? (
+                      <a
+                        href={updateResult.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{t.about.downloadUpdate}</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleReloadToApply}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>{t.about.reloadToApply}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

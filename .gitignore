@@ -1,0 +1,28 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Capacitor copies the Vite build into both native projects (`cap copy`).
+android/app/src/main/assets/public/
+ios/App/App/public/
+
+# Native build output
+android/.gradle/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/capacitor.config.json
+ios/App/Pods/
+ios/App/build/
+ios/App/output/
+ios/App/DerivedData/
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+
+# Desktop packaging output
+release/

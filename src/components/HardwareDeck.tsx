@@ -1,0 +1,780 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  Cpu,
+  FileText,
+  ListMusic,
+  Moon,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
+import { ActiveTab, GainMode, RepeatMode, Track } from '../types/audio';
+import { useI18n } from '../context/LanguageContext';
+import { AutoScrollText } from './AutoScrollText';
+
+interface HardwareDeckProps {
+  track: Track;
+  isPlaying: boolean;
+  volume: number; // 0..1
+  gainMode: GainMode;
+  pureDirect: boolean;
+  analogWarmth: boolean;
+  autoGain: boolean;
+  autoGainTrimDb: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  activeTab: ActiveTab;
+  isDark: boolean;
+  showLyrics: boolean;
+  hapticEnabled?: boolean;
+  dockFloatingBevels?: boolean;
+  updateAvailable?: boolean;
+  onTogglePlay: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onVolumeChange: (v: number) => void;
+  onCycleGainMode: () => void;
+  onToggleBiometricMode: () => void;
+  onToggleAutoGain: () => void;
+  onToggleShuffle: () => void;
+  onCycleRepeat: () => void;
+  onSelectTab: (tab: ActiveTab) => void;
+  onToggleDark: () => void;
+  onToggleLyrics: () => void;
+  onOpenSettings: () => void;
+}
+
+export const HardwareDeck: React.FC<HardwareDeckProps> = ({
+  track,
+  isPlaying,
+  volume,
+  gainMode,
+  pureDirect,
+  analogWarmth,
+  autoGain,
+  autoGainTrimDb,
+  shuffle,
+  repeat,
+  activeTab,
+  isDark,
+  showLyrics,
+  hapticEnabled = true,
+  dockFloatingBevels = false,
+  updateAvailable = false,
+  onTogglePlay,
+  onPrev,
+  onNext,
+  onVolumeChange,
+  onCycleGainMode,
+  onToggleBiometricMode,
+  onToggleAutoGain,
+  onToggleShuffle,
+  onCycleRepeat,
+  onSelectTab,
+  onToggleDark,
+  onToggleLyrics,
+  onOpenSettings,
+}) => {
+  const { t } = useI18n();
+  const wheelElRef = useRef<HTMLDivElement | null>(null);
+  const volumeRef = useRef<number>(volume);
+  volumeRef.current = volume;
+  const hapticEnabledRef = useRef<boolean>(hapticEnabled);
+  hapticEnabledRef.current = hapticEnabled;
+  const onVolumeChangeRef = useRef(onVolumeChange);
+  onVolumeChangeRef.current = onVolumeChange;
+  const dragStartY = useRef<number | null>(null);
+  const dragStartVol = useRef<number>(volume);
+  const lastDetentStepRef = useRef<number>(Math.round(volume * 20));
+  const prevVolumeRef = useRef<number>(volume);
+  const lastFlickerAtRef = useRef<number>(0);
+  const flickerTimerRef = useRef<number | null>(null);
+  const wheelHapticTimerRef = useRef<number | null>(null);
+  const btnHapticTimerRef = useRef<number | null>(null);
+  const bioPulseTimerRef = useRef<number | null>(null);
+  const [bioPulse, setBioPulse] = useState(false);
+  const [flickerPhase, setFlickerPhase] = useState<'a' | 'b'>('a');
+  const [isFlickering, setIsFlickering] = useState(false);
+  const [wheelHaptic, setWheelHaptic] = useState(false);
+  const [activeHapticBtn, setActiveHapticBtn] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hapticEnabled) {
+      setWheelHaptic(false);
+      setActiveHapticBtn(null);
+    }
+  }, [hapticEnabled]);
+
+  const triggerWheelHaptic = () => {
+    if (!hapticEnabledRef.current) return;
+    setWheelHaptic(true);
+    if (wheelHapticTimerRef.current !== null) {
+      window.clearTimeout(wheelHapticTimerRef.current);
+    }
+    wheelHapticTimerRef.current = window.setTimeout(() => {
+      setWheelHaptic(false);
+      wheelHapticTimerRef.current = null;
+    }, 130);
+  };
+
+  const triggerButtonHaptic = (id: string, action: () => void) => {
+    if (hapticEnabledRef.current) {
+      setActiveHapticBtn(id);
+      if (btnHapticTimerRef.current !== null) {
+        window.clearTimeout(btnHapticTimerRef.current);
+      }
+      btnHapticTimerRef.current = window.setTimeout(() => {
+        setActiveHapticBtn(null);
+        btnHapticTimerRef.current = null;
+      }, 135);
+    }
+    action();
+  };
+
+  useEffect(() => {
+    if (Math.abs(prevVolumeRef.current - volume) > 0.001) {
+      prevVolumeRef.current = volume;
+      const now = performance.now();
+      setIsFlickering(true);
+      if (now - lastFlickerAtRef.current >= 140) {
+        lastFlickerAtRef.current = now;
+        setFlickerPhase((phase) => (phase === 'a' ? 'b' : 'a'));
+      }
+      if (flickerTimerRef.current !== null) {
+        window.clearTimeout(flickerTimerRef.current);
+      }
+      flickerTimerRef.current = window.setTimeout(() => {
+        setIsFlickering(false);
+        flickerTimerRef.current = null;
+      }, 190);
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    const el = wheelElRef.current;
+    if (!el) return;
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.04 : -0.04;
+      triggerWheelHaptic();
+      onVolumeChangeRef.current(Math.max(0, Math.min(1, volumeRef.current + step)));
+    };
+    el.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleNativeWheel);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (flickerTimerRef.current !== null) {
+        window.clearTimeout(flickerTimerRef.current);
+      }
+      if (wheelHapticTimerRef.current !== null) {
+        window.clearTimeout(wheelHapticTimerRef.current);
+      }
+      if (btnHapticTimerRef.current !== null) {
+        window.clearTimeout(btnHapticTimerRef.current);
+      }
+      if (bioPulseTimerRef.current !== null) {
+        window.clearTimeout(bioPulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const volPercent = Math.round(volume * 100);
+  const dbReadout = volume <= 0.01 ? '-∞ dB' : `${(20 * Math.log10(volume)).toFixed(1)} dB`;
+  const flickerClass = isFlickering
+    ? flickerPhase === 'a'
+      ? 'animate-dial-flicker-a'
+      : 'animate-dial-flicker-b'
+    : undefined;
+
+  // Giant 204px wheel tucked further left (-128px) so a narrower ~76px machined arc protrudes cleanly
+  // Visible right-semicircle arc from bottom-right (+66 deg) counter-clockwise up to top-right (-66 deg)
+  // r = 84 -> arc length = (132/180) * pi * 84 = 193.52
+  const arcLength = 193.52;
+  const activeArcOffset = arcLength * (1 - volume);
+  const wheelRotationDeg = -volume * 132;
+
+  // Generate 44 machined knurl ticks around the 204px outer wheel perimeter
+  const knurlTicks = Array.from({ length: 44 }, (_, idx) => {
+    const angle = (idx / 44) * Math.PI * 2;
+    const x1 = 102 + Math.cos(angle) * 94;
+    const y1 = 102 + Math.sin(angle) * 94;
+    const x2 = 102 + Math.cos(angle) * 100;
+    const y2 = 102 + Math.sin(angle) * 100;
+    return { x1, y1, x2, y2, idx };
+  });
+
+  // Indicator dot position along the visible right slice (from +62 deg bottom to -62 deg top)
+  const indicatorAngleRad = ((62 - volume * 124) * Math.PI) / 180;
+  const indicatorX = 102 + Math.cos(indicatorAngleRad) * 68;
+  const indicatorY = 102 + Math.sin(indicatorAngleRad) * 68;
+
+  const handleDialPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartY.current = e.clientY;
+    dragStartVol.current = volume;
+    lastDetentStepRef.current = Math.round(volume * 20);
+    triggerWheelHaptic();
+  };
+
+  const handleDialPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartY.current === null) return;
+    const deltaY = dragStartY.current - e.clientY;
+    const next = Math.max(0, Math.min(1, dragStartVol.current + deltaY / 160));
+    const step = Math.round(next * 20);
+    if (step !== lastDetentStepRef.current) {
+      lastDetentStepRef.current = step;
+      triggerWheelHaptic();
+    }
+    onVolumeChange(next);
+  };
+
+  const handleDialPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartY.current !== null && Math.abs(dragStartY.current - e.clientY) < 4) {
+      const next = volume >= 0.95 ? 0.15 : Math.min(1, volume + 0.15);
+      triggerWheelHaptic();
+      onVolumeChange(next);
+    }
+    dragStartY.current = null;
+  };
+
+  const handleBioTap = () => {
+    setBioPulse(true);
+    onToggleBiometricMode();
+    if (bioPulseTimerRef.current !== null) {
+      window.clearTimeout(bioPulseTimerRef.current);
+    }
+    bioPulseTimerRef.current = window.setTimeout(() => {
+      setBioPulse(false);
+      bioPulseTimerRef.current = null;
+    }, 300);
+  };
+
+  const dockItems: {
+    id: ActiveTab | 'settings';
+    label: string;
+    icon: React.ReactNode;
+    onClick: () => void;
+    active: boolean;
+    badge?: boolean;
+  }[] = [
+    {
+      id: 'library',
+      label: t.app.tracksShort,
+      icon: <ListMusic className="w-6 h-6" />,
+      onClick: () => onSelectTab('library'),
+      active: activeTab === 'library',
+    },
+    {
+      id: 'eq',
+      label: t.app.eqShort,
+      icon: <SlidersHorizontal className="w-6 h-6" />,
+      onClick: () => onSelectTab('eq'),
+      active: activeTab === 'eq',
+    },
+    {
+      id: 'spectrum',
+      label: t.app.dacShort,
+      icon: <Activity className="w-6 h-6" />,
+      onClick: () => onSelectTab('spectrum'),
+      active: activeTab === 'spectrum',
+    },
+    {
+      id: 'settings',
+      label: t.settings.shortLabel,
+      icon: <Cpu className="w-6 h-6 text-[#FF4D00]" />,
+      onClick: onOpenSettings,
+      active: false,
+      badge: updateAvailable,
+    },
+  ];
+
+  return (
+    <div
+      dir="ltr"
+      className="relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-4 select-none transition-colors duration-200"
+      style={{ overflowX: 'clip' }}
+    >
+      {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 mb-2.5 -mt-3 relative z-20">
+        <div
+          className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-3 py-1 flex items-center gap-2 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
+          style={{
+            clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 8px 100%)',
+          }}
+        >
+          <span className="font-mono text-[10px] font-semibold tracking-widest text-neutral-200 tabular-nums">
+            DAC-32
+          </span>
+          <span className="font-mono text-[9px] text-neutral-400">HI-RES</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('autogain', onToggleAutoGain)}
+          aria-pressed={autoGain}
+          aria-label={`${t.deck.autoGainAria}: ${autoGain ? t.deck.active : t.deck.inactive}`}
+          className={`px-2.5 py-1 flex items-center gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            autoGain
+              ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[#FF4D00]/70'
+              : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
+          }`}
+          style={{
+            clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%)',
+          }}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full transition-colors ${
+              autoGain ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+            }`}
+          />
+          <span>AGC</span>
+          <span className={autoGain ? 'text-[#FF4D00] tabular-nums' : 'text-neutral-500'}>
+            {autoGain
+              ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
+              : t.deck.off}
+          </span>
+        </button>
+
+        {/* Sculpted Charcoal Mecha Grip / Hardware Gain Latch */}
+        <button
+          type="button"
+          onClick={onCycleGainMode}
+          aria-label={`${t.deck.gainStageAria}: ${gainMode}`}
+          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[#FF4D00] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
+          style={{
+            clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 18px 100%, 0 65%)',
+          }}
+        >
+          <div className="flex items-center gap-2.5 pl-2">
+            <div className="flex items-center gap-1">
+              <span
+                className={`w-2 h-2 rounded-full transition-colors ${
+                  gainMode === 'LOW' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                }`}
+              />
+              <span
+                className={`w-2 h-2 rounded-full transition-colors ${
+                  gainMode === 'HIGH' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                }`}
+              />
+              <span
+                className={`w-2 h-2 rounded-full transition-colors ${
+                  gainMode === 'TURBO' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                }`}
+              />
+            </div>
+
+            <div className="text-left">
+              <div className="font-mono text-[9px] uppercase tracking-wider text-neutral-400 leading-none">
+                {t.deck.gain}
+              </div>
+              <div className="font-display text-xs font-bold tracking-wider text-white leading-tight mt-0.5">
+                {gainMode}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1 ml-0.5">
+              <span className="w-3 h-[2px] bg-white/85 rounded-full" />
+              <span className="w-2 h-[2px] bg-[#FF4D00] rounded-full" />
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP */}
+      <div className="relative flex items-center min-h-[206px] mb-3 pr-4 sm:pr-5">
+        {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
+        <div className="relative w-[82px] h-[204px] shrink-0">
+          {/* Deep recessed pocket shadow cast onto the deck surface */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-[136px] -top-[8px] w-[220px] h-[220px] rounded-full bg-gradient-to-r from-black/35 via-black/20 to-transparent dark:from-black/75 dark:via-black/45 blur-[6px]"
+          />
+
+          <div
+            ref={wheelElRef}
+            role="slider"
+            tabIndex={0}
+            aria-label={t.deck.volumeWheel}
+            aria-orientation="vertical"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={volPercent}
+            aria-valuetext={`${volPercent}% (${dbReadout})`}
+            onPointerDown={handleDialPointerDown}
+            onPointerMove={handleDialPointerMove}
+            onPointerUp={handleDialPointerUp}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                triggerWheelHaptic();
+                onVolumeChange(Math.min(1, volume + 0.05));
+              } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                triggerWheelHaptic();
+                onVolumeChange(Math.max(0, volume - 0.05));
+              } else if (e.key === 'Home' || e.key === 'End') {
+                // ARIA slider semantics: Home = minimum, End = maximum.
+                e.preventDefault();
+                triggerWheelHaptic();
+                onVolumeChange(e.key === 'Home' ? 0 : 1);
+              }
+            }}
+            title={t.deck.volumeHint}
+            className={`haptic-wheel absolute -left-[128px] top-0 w-[204px] h-[204px] rounded-full cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-[#FF4D00] shadow-[16px_12px_34px_rgba(0,0,0,0.46),6px_4px_12px_rgba(0,0,0,0.32)] ${
+              wheelHaptic ? 'is-haptic-active' : ''
+            }`}
+          >
+            {/* Outer Knurled Bezel + Semicircle Gauge SVG with 3D Radial Lighting */}
+            <svg className="w-full h-full overflow-visible" viewBox="0 0 204 204">
+              <defs>
+                <radialGradient id="wheelBezelGrad" cx="38%" cy="32%" r="70%">
+                  <stop offset="0%" stopColor="#2A2E38" />
+                  <stop offset="65%" stopColor="#14161C" />
+                  <stop offset="100%" stopColor="#090A0D" />
+                </radialGradient>
+                <radialGradient id="wheelCapGrad" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stopColor="#2B303B" />
+                  <stop offset="55%" stopColor="#181B22" />
+                  <stop offset="100%" stopColor="#0D0E12" />
+                </radialGradient>
+                <radialGradient id="wheelCoreGrad" cx="40%" cy="35%" r="70%">
+                  <stop offset="0%" stopColor="#1C1F27" />
+                  <stop offset="100%" stopColor="#0A0B0E" />
+                </radialGradient>
+              </defs>
+
+              {/* Recessed matte gunmetal base */}
+              <circle
+                cx="102"
+                cy="102"
+                r="102"
+                fill="url(#wheelBezelGrad)"
+                stroke="rgba(255,255,255,0.16)"
+                strokeWidth="1.5"
+              />
+
+              {/* Rotating machined knurl perimeter teeth */}
+              <g style={{ transformOrigin: '102px 102px', transform: `rotate(${wheelRotationDeg}deg)` }}>
+                {knurlTicks.map((tick) => (
+                  <line
+                    key={tick.idx}
+                    x1={tick.x1}
+                    y1={tick.y1}
+                    x2={tick.x2}
+                    y2={tick.y2}
+                    stroke={tick.idx % 4 === 0 ? 'rgba(255,77,0,0.75)' : 'rgba(255,255,255,0.3)'}
+                    strokeWidth={tick.idx % 4 === 0 ? '2' : '1.4'}
+                    strokeLinecap="round"
+                  />
+                ))}
+              </g>
+
+              {/* Background right-semicircle gauge groove (+66 deg bottom to -66 deg top) */}
+              <path
+                d="M 136.17 178.74 A 84 84 0 0 0 136.17 25.26"
+                fill="none"
+                stroke="#0B0C10"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+
+              {/* Active Safety Orange volume sweep filling upward */}
+              <path
+                d="M 136.17 178.74 A 84 84 0 0 0 136.17 25.26"
+                fill="none"
+                stroke={isFlickering ? '#FF7538' : '#FF4D00'}
+                strokeWidth={isFlickering ? '6' : '5.5'}
+                strokeLinecap="round"
+                strokeDasharray={arcLength}
+                strokeDashoffset={activeArcOffset}
+                className={flickerClass}
+              />
+
+              {/* Inner brushed dark aluminum wheel face */}
+              <circle
+                cx="102"
+                cy="102"
+                r="74"
+                fill="url(#wheelCapGrad)"
+                stroke="rgba(255,255,255,0.14)"
+                strokeWidth="1.2"
+              />
+
+              {/* Deep machined inner well */}
+              <circle
+                cx="102"
+                cy="102"
+                r="58"
+                fill="url(#wheelCoreGrad)"
+                stroke="rgba(0,0,0,0.75)"
+                strokeWidth="2"
+              />
+
+              {/* Subtle electrical halo around LED marker during adjustment */}
+              {isFlickering && (
+                <circle
+                  cx={indicatorX}
+                  cy={indicatorY}
+                  r="6.8"
+                  fill="rgba(255, 77, 0, 0.28)"
+                  className={flickerClass}
+                />
+              )}
+
+              {/* Active rotating orange LED index marker */}
+              <circle
+                cx={indicatorX}
+                cy={indicatorY}
+                r={isFlickering ? '3.9' : '3.4'}
+                fill={isFlickering ? '#FF8243' : '#FF4D00'}
+                className={flickerClass}
+              />
+            </svg>
+
+            {/* Digital Readout tucked flush against the left screen edge inside the dark wheel core */}
+            <div className="pointer-events-none absolute inset-y-0 left-[132px] flex flex-col items-start justify-center text-left drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+              <span className="font-mono text-[8px] uppercase tracking-widest text-neutral-400">
+                {t.deck.vol}
+              </span>
+              <span
+                className={`font-display text-[25px] font-bold leading-none tabular-nums mt-0.5 transition-colors duration-100 ${
+                  isFlickering ? `text-[#FFD7C2] ${flickerClass}` : 'text-white'
+                }`}
+              >
+                {volPercent}
+              </span>
+              <span className="font-mono text-[8px] text-[#FF4D00] mt-0.5 tabular-nums whitespace-nowrap">
+                {dbReadout}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
+        <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+              <AutoScrollText text={track.title} className="w-full" />
+            </h1>
+            <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[#FF4D00] leading-tight mt-0.5">
+              <AutoScrollText text={track.artist} className="w-full" />
+            </p>
+            <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
+            <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 min-w-0">
+              <AutoScrollText text={track.album} className="min-w-0" />
+              <span aria-hidden="true" className="shrink-0">
+                ·
+              </span>
+              <span className="shrink-0">{track.genre}</span>
+            </div>
+          </div>
+
+          {/* Biometric DSP + Dark Mode Tactile Keys with Deep Physical Elevation */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleBioTap}
+              aria-label={t.deck.dspBioAria}
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[#FF4D00]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#FF4D00] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
+                bioPulse ? 'scale-95' : ''
+              }`}
+            >
+              <svg
+                viewBox="0 0 48 48"
+                className={`w-6 h-6 shrink-0 transition-colors duration-200 ${
+                  pureDirect
+                    ? 'text-[#FF4D00]'
+                    : analogWarmth
+                      ? 'text-[#111317] dark:text-white'
+                      : 'text-neutral-600 dark:text-neutral-400'
+                }`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              >
+                <path d="M24 6C14.059 6 6 14.059 6 24c0 3.5.9 6.8 2.5 9.6" />
+                <path d="M40.8 17.5C38.2 10.7 31.6 6 24 6" />
+                <path d="M42 24c0 4.2-1.4 8-3.8 11.1" />
+                <path d="M24 11c-7.2 0-13 5.8-13 13 0 4.4 1.7 8.4 4.5 11.3" />
+                <path d="M37 24c0-5.5-3.5-10.2-8.4-12" />
+                <path d="M24 16c-4.4 0-8 3.6-8 8 0 3.7 2 7 5 8.8" />
+                <path d="M32 24c0-3.3-2-6.1-4.8-7.4" />
+                <path d="M24 21c-1.7 0-3 1.3-3 3 0 3.4 1.2 6.6 3.5 9" />
+              </svg>
+              <div className="text-left min-w-0">
+                <div className="font-mono text-[8px] text-neutral-500 dark:text-neutral-400 leading-none">
+                  {t.deck.dsp}
+                </div>
+                <div className="font-mono text-[10px] font-semibold text-[#111317] dark:text-white truncate mt-0.5">
+                  {pureDirect
+                    ? t.deck.dspDirect
+                    : analogWarmth
+                      ? t.deck.dspWarmth
+                      : t.deck.dspStandard}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleLyrics}
+              aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
+              aria-pressed={showLyrics}
+              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                showLyrics
+                  ? 'bg-gradient-to-b from-[#FF611A] to-[#E64500] border-[#FF4D00] text-white shadow-[0_6px_14px_rgba(255,77,0,0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                  : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
+              }`}
+            >
+              <FileText className={`w-4 h-4 shrink-0 ${showLyrics ? 'text-white' : 'text-[#FF4D00]'}`} />
+              <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
+                {t.deck.lyricsBtn}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleDark}
+              aria-label={isDark ? t.app.toLight : t.app.toDark}
+              className="flex items-center justify-center rounded-xl bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] hover:from-[#2E323C] hover:to-[#1B1E24] text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4 text-[#FF4D00]" />
+              ) : (
+                <Moon className="w-4 h-4 text-neutral-300" />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Full-Width Centered Primary Transport Controls Row */}
+      <div className="flex items-center justify-center gap-3.5 px-4 sm:px-5 mb-3.5">
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
+          aria-label={t.deck.shuffle}
+          aria-pressed={shuffle}
+          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
+          } ${
+            shuffle
+              ? 'bg-[#FF4D00]/15 text-[#FF4D00] shadow-inner'
+              : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
+          }`}
+        >
+          <Shuffle className="w-5 h-5 relative z-10" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('prev', onPrev)}
+          aria-label={t.deck.prev}
+          aria-keyshortcuts="p Shift+ArrowLeft"
+          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[#FF4D00] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            activeHapticBtn === 'prev' ? 'is-haptic-active' : ''
+          }`}
+        >
+          <SkipBack className="w-5 h-5 fill-current relative z-10" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('play', onTogglePlay)}
+          aria-label={isPlaying ? t.deck.pause : t.deck.play}
+          aria-keyshortcuts="Space k"
+          className={`haptic-btn w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#1A1D24] to-[#060709] dark:from-[#161920] dark:to-[#040507] hover:from-[#222630] hover:to-[#0B0C10] text-[#FF4D00] border border-black/40 dark:border-white/15 flex items-center justify-center shadow-[0_16px_32px_rgba(9,10,12,0.52),0_6px_14px_rgba(0,0,0,0.36),inset_0_1px_1px_rgba(255,255,255,0.2)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            activeHapticBtn === 'play' ? 'is-haptic-active' : ''
+          }`}
+        >
+          {isPlaying ? (
+            <Pause className="w-7 h-7 stroke-[2.2] relative z-10" />
+          ) : (
+            <Play className="w-7 h-7 ml-0.5 stroke-[2.2] relative z-10" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('next', onNext)}
+          aria-label={t.deck.next}
+          aria-keyshortcuts="n Shift+ArrowRight"
+          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[#FF4D00] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            activeHapticBtn === 'next' ? 'is-haptic-active' : ''
+          }`}
+        >
+          <SkipForward className="w-5 h-5 fill-current relative z-10" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
+          aria-label={`${t.deck.repeatAria}: ${repeat}`}
+          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+            activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
+          } ${
+            repeat !== 'off'
+              ? 'bg-[#FF4D00]/15 text-[#FF4D00] shadow-inner'
+              : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
+          }`}
+        >
+          {repeat === 'one' ? (
+            <Repeat1 className="w-5 h-5 relative z-10" />
+          ) : (
+            <Repeat className="w-5 h-5 relative z-10" />
+          )}
+        </button>
+      </div>
+
+      {/* Bottom Monochrome Android Function Dock */}
+      <div className="mx-4 sm:mx-5 pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1">
+        {dockItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={item.onClick}
+            className="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] rounded-xl"
+          >
+            <span
+              className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-150 ${
+                dockFloatingBevels
+                  ? item.active
+                    ? 'text-[#FF4D00] drop-shadow-[0_14px_24px_rgba(255,77,0,0.95)] scale-110'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
+                  : item.active
+                    ? 'bg-gradient-to-b from-[#FF611A] to-[#E64500] text-white shadow-[0_12px_24px_rgba(255,77,0,0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
+                    : 'bg-gradient-to-b from-[#262A34] to-[#15171D] dark:from-[#2C303B] dark:to-[#1B1E26] text-white shadow-[0_10px_22px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.16)] group-hover:from-[#323744] group-hover:to-[#1E212A]'
+              }`}
+            >
+              {item.icon}
+              {item.badge && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[#FF4D00] ring-2 ring-[#F2F3F5] dark:ring-[#191B22]"
+                />
+              )}
+            </span>
+            <span
+              className={`mt-1 text-[10px] font-semibold tracking-tight whitespace-nowrap ${
+                item.active ? 'text-[#FF4D00]' : 'text-neutral-600 dark:text-neutral-400'
+              }`}
+            >
+              {item.label}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
