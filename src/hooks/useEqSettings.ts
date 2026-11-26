@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { HiFiAudioEngine } from '../audio/hifiEngine';
 import { EQ_PRESETS } from '../data/tracks';
 
@@ -21,6 +21,12 @@ export interface EqSettings {
 /**
  * Owns the 10-band equaliser and the two bypass stages. Every mutation keeps
  * the audio engine in sync, so the UI can never drift from what is audible.
+ *
+ * The engine is a side effect, so it is driven from the event handlers and
+ * never from inside a `setState` updater: React may invoke updaters more than
+ * once (StrictMode, re-renders), and they must stay pure. Each state value has
+ * a ref mirror so consecutive calls in the same tick still read the latest
+ * value instead of a stale render snapshot.
  */
 export function useEqSettings(
   getEngine: () => HiFiAudioEngine | null | undefined,
@@ -28,22 +34,50 @@ export function useEqSettings(
 ): EqSettings {
   const initialPreset = EQ_PRESETS.find((preset) => preset.id === initialPresetId) ?? EQ_PRESETS[0];
   // Start on the subtle Hi-Fi Harman curve.
-  const [eqGains, setEqGains] = useState<number[]>(() => [...initialPreset.gains]);
+  const [eqGains, setEqGainsState] = useState<number[]>(() => [...initialPreset.gains]);
   const [activePresetId, setActivePresetId] = useState<string>(initialPreset.id);
-  const [pureDirect, setPureDirect] = useState<boolean>(false);
-  const [analogWarmth, setAnalogWarmth] = useState<boolean>(false);
+  const [pureDirect, setPureDirectState] = useState<boolean>(false);
+  const [analogWarmth, setAnalogWarmthState] = useState<boolean>(false);
+
+  const eqGainsRef = useRef<number[]>(eqGains);
+  const pureDirectRef = useRef<boolean>(pureDirect);
+  const analogWarmthRef = useRef<boolean>(analogWarmth);
+
+  const applyEqGains = useCallback(
+    (gains: number[]) => {
+      eqGainsRef.current = gains;
+      setEqGainsState(gains);
+      getEngine()?.setEqGains(gains);
+    },
+    [getEngine]
+  );
+
+  const applyPureDirect = useCallback(
+    (enabled: boolean) => {
+      pureDirectRef.current = enabled;
+      setPureDirectState(enabled);
+      getEngine()?.setPureDirect(enabled);
+    },
+    [getEngine]
+  );
+
+  const applyAnalogWarmth = useCallback(
+    (enabled: boolean) => {
+      analogWarmthRef.current = enabled;
+      setAnalogWarmthState(enabled);
+      getEngine()?.setAnalogWarmth(enabled);
+    },
+    [getEngine]
+  );
 
   const changeEqBand = useCallback(
     (index: number, db: number) => {
-      setEqGains((prev) => {
-        const next = [...prev];
-        next[index] = db;
-        getEngine()?.setEqGains(next);
-        return next;
-      });
+      const next = [...eqGainsRef.current];
+      next[index] = db;
+      applyEqGains(next);
       setActivePresetId('custom');
     },
-    [getEngine]
+    [applyEqGains]
   );
 
   const selectEqPreset = useCallback(
@@ -51,13 +85,11 @@ export function useEqSettings(
       const found = EQ_PRESETS.find((preset) => preset.id === presetId);
       if (!found) return;
       setActivePresetId(found.id);
-      setEqGains([...found.gains]);
-      setPureDirect(false);
-      const engine = getEngine();
-      engine?.setPureDirect(false);
-      engine?.setEqGains(found.gains);
+      // Order kept from the original implementation: bypass first, then gains.
+      applyPureDirect(false);
+      applyEqGains([...found.gains]);
     },
-    [getEngine]
+    [applyEqGains, applyPureDirect]
   );
 
   const resetEq = useCallback(() => {
@@ -65,44 +97,31 @@ export function useEqSettings(
   }, [selectEqPreset]);
 
   const togglePureDirect = useCallback(() => {
-    setPureDirect((prev) => {
-      const next = !prev;
-      getEngine()?.setPureDirect(next);
-      return next;
-    });
-  }, [getEngine]);
+    applyPureDirect(!pureDirectRef.current);
+  }, [applyPureDirect]);
 
   const toggleAnalogWarmth = useCallback(() => {
-    setAnalogWarmth((prev) => {
-      const next = !prev;
-      getEngine()?.setAnalogWarmth(next);
-      return next;
-    });
-  }, [getEngine]);
+    applyAnalogWarmth(!analogWarmthRef.current);
+  }, [applyAnalogWarmth]);
 
   const selectDspProfile = useCallback(
     (profile: DspProfile) => {
-      const direct = profile === 'direct';
-      const warmth = profile === 'warmth';
-      setPureDirect(direct);
-      setAnalogWarmth(warmth);
-      const engine = getEngine();
-      engine?.setPureDirect(direct);
-      engine?.setAnalogWarmth(warmth);
+      applyPureDirect(profile === 'direct');
+      applyAnalogWarmth(profile === 'warmth');
     },
-    [getEngine]
+    [applyAnalogWarmth, applyPureDirect]
   );
 
   // Cycles the "biometric" DSP key: standard → warmth → direct → standard.
   const toggleBiometricMode = useCallback(() => {
-    if (!pureDirect && !analogWarmth) {
+    if (!pureDirectRef.current && !analogWarmthRef.current) {
       selectDspProfile('warmth');
-    } else if (analogWarmth && !pureDirect) {
+    } else if (analogWarmthRef.current && !pureDirectRef.current) {
       selectDspProfile('direct');
     } else {
       selectDspProfile('standard');
     }
-  }, [analogWarmth, pureDirect, selectDspProfile]);
+  }, [selectDspProfile]);
 
   return {
     eqGains,
