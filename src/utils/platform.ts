@@ -13,6 +13,8 @@ interface CapacitorGlobal {
 
 interface ElectronBridge {
   isDesktop?: boolean;
+  /** Tells the desktop shell to hold or release its power-save blocker. */
+  setPlaybackActive?: (active: boolean) => void;
 }
 
 function getCapacitor(): CapacitorGlobal | undefined {
@@ -34,6 +36,20 @@ export function isElectron(): boolean {
   const bridge = (window as unknown as { monolithDesktop?: ElectronBridge }).monolithDesktop;
   if (bridge?.isDesktop) return true;
   return navigator.userAgent.includes('Electron');
+}
+
+/**
+ * Desktop shell only: keeps the OS from suspending the app while audio plays.
+ * Best effort — a browser or a Capacitor shell simply has no bridge to call.
+ */
+export function setDesktopPlaybackActive(active: boolean): void {
+  if (typeof window === 'undefined') return;
+  const bridge = (window as unknown as { monolithDesktop?: ElectronBridge }).monolithDesktop;
+  try {
+    bridge?.setPlaybackActive?.(active);
+  } catch {
+    // The bridge is optional: a broken one must never interrupt playback.
+  }
 }
 
 /** True inside Capacitor or Electron: updates come from the store/installer. */

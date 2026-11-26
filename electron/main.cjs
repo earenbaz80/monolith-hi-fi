@@ -5,7 +5,16 @@
  * through a privileged `app://` scheme instead of `file://` so that absolute
  * asset URLs, module scripts and fetch() keep working unchanged.
  */
-const { app, BrowserWindow, protocol, net, shell, session } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  net,
+  powerSaveBlocker,
+  protocol,
+  session,
+  shell,
+} = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -50,6 +59,31 @@ function registerProtocol() {
   });
 }
 
+// --- Playback power management -------------------------------------------------
+// The renderer reports whether audio is playing. `prevent-app-suspension` keeps
+// the OS from throttling or suspending the app while a track runs, and is
+// released as soon as playback stops so idle behaviour stays untouched.
+let playbackBlockerId = null;
+
+function setPlaybackActive(active) {
+  if (active) {
+    if (playbackBlockerId === null || !powerSaveBlocker.isStarted(playbackBlockerId)) {
+      playbackBlockerId = powerSaveBlocker.start('prevent-app-suspension');
+    }
+    return;
+  }
+  if (playbackBlockerId !== null) {
+    if (powerSaveBlocker.isStarted(playbackBlockerId)) {
+      powerSaveBlocker.stop(playbackBlockerId);
+    }
+    playbackBlockerId = null;
+  }
+}
+
+ipcMain.on('monolith:playback-state', (_event, active) => {
+  setPlaybackActive(Boolean(active));
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -64,7 +98,17 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       preload: path.join(__dirname, 'preload.cjs'),
+      // Chromium throttles timers and rAF in unfocused/occluded windows, which
+      // would stall the synth scheduler and the meters. It is a per-window
+      // flag, so it cannot be toggled with playback; the OS-level suspension is
+      // what the power-save blocker above gates per track.
+      backgroundThrottling: false,
     },
+  });
+
+  // Never leave a blocker behind if the window goes away mid-track.
+  win.on('closed', () => {
+    setPlaybackActive(false);
   });
 
   // Never allow the renderer to navigate away from the packaged app.
@@ -93,6 +137,10 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  setPlaybackActive(false);
 });
 
 app.on('window-all-closed', () => {

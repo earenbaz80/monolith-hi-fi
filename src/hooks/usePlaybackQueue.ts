@@ -7,12 +7,20 @@ import { useDeepOledMode } from './useDeepOledMode';
 import { useMediaSession } from './useMediaSession';
 import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
+import { setDesktopPlaybackActive } from '../utils/platform';
 
 const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
 const CROSSFADE_STORAGE_KEY = 'monolith-crossfade-v1';
 const DEEP_OLED_STORAGE_KEY = 'monolith-deep-oled-v1';
+const VOLUME_STORAGE_KEY = 'monolith-volume-v1';
+const GAIN_MODE_STORAGE_KEY = 'monolith-gain-mode-v1';
+const RESUME_POSITION_STORAGE_KEY = 'monolith-resume-position-v1';
 const MAX_RECENT_PLAYBACK = 10;
+/** How often the last position is written to storage while audio plays. */
+const RESUME_FLUSH_MS = 5000;
+/** A position this close to the end restarts the track on the next load. */
+const RESUME_END_GUARD_SECONDS = 3;
 
 function loadInitialDeepOledPreference(): DeepOledPreference {
   try {
@@ -24,6 +32,79 @@ function loadInitialDeepOledPreference(): DeepOledPreference {
     // ignore storage errors
   }
   return 'auto';
+}
+
+function loadInitialVolume(): number {
+  try {
+    const saved = Number(localStorage.getItem(VOLUME_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved >= 0 && saved <= 1) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 0.75;
+}
+
+function loadInitialGainMode(): GainMode {
+  try {
+    const saved = localStorage.getItem(GAIN_MODE_STORAGE_KEY);
+    if (saved === 'LOW' || saved === 'HIGH' || saved === 'TURBO') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'HIGH';
+}
+
+interface ResumePosition {
+  id: string;
+  position: number;
+}
+
+/** Last known position of `trackId`, or 0 when there is nothing to resume. */
+function readResumePosition(trackId: string, duration: number): number {
+  try {
+    const raw = localStorage.getItem(RESUME_POSITION_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Partial<ResumePosition>;
+    if (parsed.id !== trackId || typeof parsed.position !== 'number') return 0;
+    if (!Number.isFinite(parsed.position)) return 0;
+    const position = Math.max(0, parsed.position);
+    if (duration > 0 && position >= duration - RESUME_END_GUARD_SECONDS) return 0;
+    return position;
+  } catch {
+    return 0;
+  }
+}
+
+function writeResumePosition(trackId: string, position: number, duration: number): void {
+  if (!trackId) return;
+  const nearEnd = duration > 0 && position >= duration - RESUME_END_GUARD_SECONDS;
+  const payload: ResumePosition = {
+    id: trackId,
+    // Tenth of a second is enough to resume and keeps the payload readable.
+    position: nearEnd ? 0 : Math.round(Math.max(0, position) * 10) / 10,
+  };
+  try {
+    localStorage.setItem(RESUME_POSITION_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Position of the stored current track, read before the first render.
+ *
+ * The library's restore pass only covers tracks it owns (IndexedDB), so the
+ * bundled demo tracks need to pick their position up here instead.
+ */
+function loadInitialCurrentTime(): number {
+  try {
+    const id = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
+    if (!id) return 0;
+    const bundled = DEFAULT_TRACKS.find((track) => track.id === id);
+    return readResumePosition(id, bundled?.duration ?? 0);
+  } catch {
+    return 0;
+  }
 }
 
 export interface PlaybackQueueOptions {
@@ -92,7 +173,7 @@ export function usePlaybackQueue({
     engineRef.current?.setLowPowerMode(deepOled.active);
   }, [deepOled.active, engineRef]);
 
-  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [currentTime, setCurrentTime] = useState<number>(loadInitialCurrentTime);
   const [duration, setDuration] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
@@ -104,9 +185,9 @@ export function usePlaybackQueue({
     return DEFAULT_TRACKS[0].duration;
   });
 
-  const [volume, setVolume] = useState<number>(0.75);
-  const lastNonZeroVolumeRef = useRef<number>(0.75);
-  const [gainMode, setGainMode] = useState<GainMode>('HIGH');
+  const [volume, setVolume] = useState<number>(loadInitialVolume);
+  const lastNonZeroVolumeRef = useRef<number>(volume > 0.01 ? volume : 0.75);
+  const [gainMode, setGainMode] = useState<GainMode>(loadInitialGainMode);
 
   const [autoGain, setAutoGain] = useState<boolean>(() => {
     try {
@@ -171,6 +252,40 @@ export function usePlaybackQueue({
     }
   }, [currentTrackId]);
 
+  // The position is mirrored into a ref and flushed on a timer (plus when the
+  // app is hidden or unmounted): writing localStorage on every timeupdate would
+  // mean a synchronous disk-backed write several times per second.
+  const resumeSnapshotRef = useRef({ id: currentTrackId, position: currentTime, duration });
+  useEffect(() => {
+    resumeSnapshotRef.current = { id: currentTrackId, position: currentTime, duration };
+  }, [currentTime, currentTrackId, duration]);
+
+  useEffect(() => {
+    const flush = () => {
+      const { id, position, duration: total } = resumeSnapshotRef.current;
+      writeResumePosition(id, position, total);
+    };
+    const timer = window.setInterval(flush, RESUME_FLUSH_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flush();
+    };
+  }, []);
+
+  // Desktop shell: hold the OS power-save blocker only while audio is playing.
+  useEffect(() => {
+    setDesktopPlaybackActive(isPlaying);
+  }, [isPlaying]);
+
+  useEffect(() => () => setDesktopPlaybackActive(false), []);
+
   useEffect(() => {
     try {
       localStorage.setItem(CROSSFADE_STORAGE_KEY, String(crossfadeDuration));
@@ -187,6 +302,23 @@ export function usePlaybackQueue({
       // ignore storage errors
     }
   }, [autoGain]);
+
+  // Volume and gain stage are deck-wide settings, so they outlive a reload.
+  useEffect(() => {
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, String(volume));
+    } catch {
+      // ignore storage errors
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GAIN_MODE_STORAGE_KEY, gainMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [gainMode]);
 
   // Persisted here so the UI never has to write storage inside a handler.
   useEffect(() => {
@@ -719,6 +851,9 @@ export function usePlaybackQueue({
       currentTrackIdRef.current = trackId;
       setCurrentTrackId(trackId);
       setDuration(trackDuration);
+      // Come back to where the listener left off instead of 0:00. The engine is
+      // untouched here (nothing is loaded yet), so pressing play resumes there.
+      setCurrentTime(readResumePosition(trackId, trackDuration));
     },
     [currentTrackIdRef]
   );
