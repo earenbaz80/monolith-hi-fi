@@ -219,7 +219,6 @@ const hi: Translations = {
       retry: 'पुनः प्रयास',
       reload: 'फिर से लोड करें',
     },
-
     about: {
       buttonLabel: 'परिचय',
       title: 'Monolith Hi-Fi के बारे में',

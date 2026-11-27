@@ -1,4 +1,3 @@
-import type { Translations } from './types';
 import {
   fallbackTranslations,
   getLoadedTranslations,
@@ -6,7 +5,7 @@ import {
   loadTranslations,
   SUPPORTED_LANGUAGES,
 } from './translations';
-import type { LanguageCode } from './types';
+import type { LanguageCode, Translations } from './types';
 
 export interface ErrorFallbackText {
   title: string;
@@ -55,7 +54,7 @@ function readPersistedLocale(): LanguageCode {
   return 'es';
 }
 
-function textOr(value: unknown, fallback: string): string {
+function textOr(value: string | undefined, fallback: string): string {
   return typeof value === 'string' && value.trim().length > 0 ? value : fallback;
 }
 
@@ -79,20 +78,19 @@ export function buildErrorFallbackText(
 }
 
 /**
- * Text available right now. Spanish is bundled and every other locale the
- * session already used is cached, so in practice this is the real translation
- * when it matters: the user was using the app in that language.
+ * Text available right now, without waiting for a chunk: Spanish ships in the
+ * bundle and any other locale used this session is already in memory.
  */
 export function getErrorFallbackText(): ErrorFallbackText {
   const lang = readPersistedLocale();
-  const translations = lang === 'es' ? fallbackTranslations : getLoadedTranslations(lang);
-  return buildErrorFallbackText(translations?.errorBoundary, lang);
+  return buildErrorFallbackText(getLoadedTranslations(lang)?.errorBoundary, lang);
 }
 
 /** Text for a cold start, where the locale chunk still has to be fetched. */
 export async function loadErrorFallbackText(): Promise<ErrorFallbackText> {
   const lang = readPersistedLocale();
-  if (lang === 'es') return buildErrorFallbackText(fallbackTranslations.errorBoundary, lang);
+  const loaded = getLoadedTranslations(lang);
+  if (loaded) return buildErrorFallbackText(loaded.errorBoundary, lang);
 
   const translations = await loadTranslations(lang);
   // `loadTranslations` answers with Spanish when the chunk fails: that is a

@@ -219,7 +219,6 @@ const ja: Translations = {
       retry: '再試行',
       reload: '再読み込み',
     },
-
     about: {
       buttonLabel: '情報',
       title: 'Monolith Hi-Fi について',

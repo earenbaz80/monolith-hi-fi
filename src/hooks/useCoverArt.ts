@@ -26,8 +26,41 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
   const [isBatchDownloadingCovers, setIsBatchDownloadingCovers] = useState<boolean>(false);
   const [coverErrors, setCoverErrors] = useState<Record<string, string>>({});
 
+  /**
+   * Applies a resolved cover URL to the target track and to the tracks of the
+   * same album that still have none, keeping the bytes for the local ones.
+   */
+  const applyCover = useCallback(
+    (trackToFetch: Track, coverUrl: string) => {
+      setTracks((prev) =>
+        prev.map((trk) => {
+          const matched =
+            trk.id === trackToFetch.id ||
+            (!trk.coverUrl &&
+              !isGenericAlbum(trackToFetch.album) &&
+              trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
+          if (!matched) return trk;
+          if (trk.sourceType === 'file') {
+            void updateLocalTrackMetadata(trk.id, {
+              coverSource: 'online',
+              coverRemoteUrl: coverUrl,
+            });
+            // Keep the bytes too: the URL alone dies without a connection.
+            void persistCoverBlob(trk.id, coverUrl);
+          }
+          return { ...trk, coverUrl, coverSource: 'online' };
+        })
+      );
+    },
+    [setTracks]
+  );
+
   const fetchCoverForTrack = useCallback(
     async (trackToFetch: Track): Promise<boolean> => {
+      // A blob URL is a cover already read from the library, so its bytes are
+      // stored: downloading it again would only replace the same image.
+      if (trackToFetch.coverUrl?.startsWith('blob:')) return true;
+
       setDownloadingCoverIds((prev) => {
         const next = new Set(prev);
         next.add(trackToFetch.id);
@@ -47,25 +80,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
           trackToFetch.album
         );
         if (cached) {
-          setTracks((prev) =>
-            prev.map((trk) => {
-              const matched =
-                trk.id === trackToFetch.id ||
-                (!trk.coverUrl &&
-                  !isGenericAlbum(trackToFetch.album) &&
-                  trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
-              if (!matched) return trk;
-              if (trk.sourceType === 'file') {
-                void updateLocalTrackMetadata(trk.id, {
-                  coverSource: 'online',
-                  coverRemoteUrl: cached,
-                });
-                // Keep the bytes too: the URL alone dies without a connection.
-                void persistCoverBlob(trk.id, cached);
-              }
-              return { ...trk, coverUrl: cached, coverSource: 'online' };
-            })
-          );
+          applyCover(trackToFetch, cached);
           return true;
         }
 
@@ -82,24 +97,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
             result.coverUrl,
             trackToFetch.album
           );
-          setTracks((prev) =>
-            prev.map((trk) => {
-              const matched =
-                trk.id === trackToFetch.id ||
-                (!trk.coverUrl &&
-                  !isGenericAlbum(trackToFetch.album) &&
-                  trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
-              if (!matched) return trk;
-              if (trk.sourceType === 'file') {
-                void updateLocalTrackMetadata(trk.id, {
-                  coverSource: 'online',
-                  coverRemoteUrl: result.coverUrl,
-                });
-                void persistCoverBlob(trk.id, result.coverUrl);
-              }
-              return { ...trk, coverUrl: result.coverUrl, coverSource: 'online' };
-            })
-          );
+          applyCover(trackToFetch, result.coverUrl);
           return true;
         }
 
@@ -116,7 +114,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
         });
       }
     },
-    [setTracks, t.err.coverNotFound]
+    [applyCover, t.err.coverNotFound]
   );
 
   const handleDownloadTrackCover = useCallback(

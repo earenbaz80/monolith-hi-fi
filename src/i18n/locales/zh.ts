@@ -219,7 +219,6 @@ const zh: Translations = {
       retry: '重试',
       reload: '重新加载',
     },
-
     about: {
       buttonLabel: '关于',
       title: '关于 Monolith Hi-Fi',

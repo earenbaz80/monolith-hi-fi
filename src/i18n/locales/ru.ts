@@ -219,7 +219,6 @@ const ru: Translations = {
       retry: 'Повторить',
       reload: 'Перезагрузить',
     },
-
     about: {
       buttonLabel: 'О программе',
       title: 'О Monolith Hi-Fi',

@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadCoverBlob } from '../src/services/mediaLookup';
-import { saveLocalTrackCover } from '../src/services/localLibraryDb';
+import { hasLocalTrackCover, saveLocalTrackCover } from '../src/services/localLibraryDb';
 import { persistCoverBlob } from '../src/services/coverStore';
 
 vi.mock('../src/services/localLibraryDb', () => ({
+  hasLocalTrackCover: vi.fn(async () => false),
   saveLocalTrackCover: vi.fn(async () => true),
 }));
 
+const hasMock = vi.mocked(hasLocalTrackCover);
 const saveMock = vi.mocked(saveLocalTrackCover);
 
 function respond(blob: Blob, contentType = 'image/jpeg', ok = true): Response {
@@ -66,6 +68,8 @@ describe('downloadCoverBlob', () => {
 
 describe('persistCoverBlob', () => {
   beforeEach(() => {
+    hasMock.mockClear();
+    hasMock.mockResolvedValue(false);
     saveMock.mockClear();
   });
 
@@ -77,6 +81,18 @@ describe('persistCoverBlob', () => {
     vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
     await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(true);
     expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
+  });
+
+  it('does not download again when the bytes are already stored', async () => {
+    const fetchMock = vi.fn(async () => respond(coverBytes));
+    vi.stubGlobal('fetch', fetchMock);
+    hasMock.mockResolvedValue(true);
+
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(
+      true
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(saveMock).not.toHaveBeenCalled();
   });
 
   it('writes nothing when the download fails', async () => {

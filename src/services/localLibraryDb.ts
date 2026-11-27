@@ -136,76 +136,22 @@ export async function loadAllLocalTracks(): Promise<Track[]> {
   });
 }
 
-export async function updateLocalTrackMetadata(
-  id: string,
-  patch: Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
-    coverRemoteUrl?: string;
-  }
-): Promise<void> {
-  const db = await openLibraryDb();
-  if (!db) return;
-
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const getReq = store.get(id);
-
-      getReq.onsuccess = () => {
-        const existing = getReq.result as PersistedLocalTrackRecord | undefined;
-        if (!existing) return;
-
-        const { coverRemoteUrl, ...trackFields } = patch;
-        const updated: PersistedLocalTrackRecord = {
-          ...existing,
-          coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,
-          track: {
-            ...existing.track,
-            ...trackFields,
-          },
-        };
-        store.put(updated);
-      };
-
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve();
-      };
-    } catch {
-      db.close();
-      resolve();
-    }
-  });
-}
-
 /**
- * Stores the bytes of an online cover next to the track record, the same way
- * the audio blob is stored, so the library does not depend on the network.
+ * Runs `work` inside one transaction on the library store and reports whether
+ * it committed. Every read-modify-write of a track record goes through here so
+ * the open/commit/close dance only lives once.
  */
-export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boolean> {
+async function runTrackTransaction(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => void
+): Promise<boolean> {
   const db = await openLibraryDb();
   if (!db) return false;
 
   return new Promise<boolean>((resolve) => {
     try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const getReq = store.get(id);
-
-      getReq.onsuccess = () => {
-        const existing = getReq.result as PersistedLocalTrackRecord | undefined;
-        if (!existing) return;
-        store.put({ ...existing, coverBlob: blob });
-      };
-
+      const tx = db.transaction(STORE_NAME, mode);
+      work(tx.objectStore(STORE_NAME));
       tx.oncomplete = () => {
         db.close();
         resolve(true);
@@ -223,6 +169,63 @@ export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boole
       resolve(false);
     }
   });
+}
+
+export async function updateLocalTrackMetadata(
+  id: string,
+  patch: Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
+    coverRemoteUrl?: string;
+  }
+): Promise<void> {
+  const { coverRemoteUrl, ...trackFields } = patch;
+  await runTrackTransaction('readwrite', (store) => {
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+      if (!existing) return;
+      const updated: PersistedLocalTrackRecord = {
+        ...existing,
+        coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,
+        track: {
+          ...existing.track,
+          ...trackFields,
+        },
+      };
+      store.put(updated);
+    };
+  });
+}
+
+/** Whether the track already carries cover bytes in the library. */
+export async function hasLocalTrackCover(id: string): Promise<boolean> {
+  let found = false;
+  await runTrackTransaction('readonly', (store) => {
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const record = getReq.result as PersistedLocalTrackRecord | undefined;
+      found = Boolean(record?.coverBlob);
+    };
+  });
+  return found;
+}
+
+/**
+ * Stores the bytes of an online cover next to the track record, the same way
+ * the audio blob is stored, so the library does not depend on the network.
+ * Stored bytes win: asking twice for the same cover never rewrites the image.
+ */
+export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boolean> {
+  let stored = false;
+  await runTrackTransaction('readwrite', (store) => {
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+      if (!existing) return;
+      if (!existing.coverBlob) store.put({ ...existing, coverBlob: blob });
+      stored = true;
+    };
+  });
+  return stored;
 }
 
 export async function deleteLocalTrack(id: string): Promise<void> {

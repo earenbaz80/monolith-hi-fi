@@ -219,7 +219,6 @@ const ar: Translations = {
       retry: 'إعادة المحاولة',
       reload: 'إعادة التحميل',
     },
-
     about: {
       buttonLabel: 'حول',
       title: 'حول Monolith Hi-Fi',

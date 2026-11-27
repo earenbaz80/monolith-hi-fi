@@ -219,7 +219,6 @@ const ko: Translations = {
       retry: '다시 시도',
       reload: '새로고침',
     },
-
     about: {
       buttonLabel: '정보',
       title: 'Monolith Hi-Fi 정보',

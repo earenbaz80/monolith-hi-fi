@@ -219,7 +219,6 @@ const it: Translations = {
       retry: 'Riprova',
       reload: 'Ricarica',
     },
-
     about: {
       buttonLabel: 'Info',
       title: 'Informazioni su Monolith Hi-Fi',
