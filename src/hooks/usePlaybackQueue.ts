@@ -5,6 +5,7 @@ import type { DeepOledPreference } from '../context/DeepOledContext';
 import { DEFAULT_TRACKS } from '../data/tracks';
 import { useDeepOledMode } from './useDeepOledMode';
 import { useMediaSession } from './useMediaSession';
+import { useNativeMediaSession } from './useNativeMediaSession';
 import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
@@ -722,6 +723,20 @@ export function usePlaybackQueue({
   }, [engineRef]);
 
   useMediaSession({
+    track: currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    onPlay: handleMediaPlay,
+    onPause: handleMediaPause,
+    onPrev: handlePrev,
+    onNext: handleNext,
+    onSeek: handleSeek,
+  });
+
+  // Android shell only: the native MediaSession mirrors those same handlers, so
+  // the lock screen, the Bluetooth buttons and the assistant drive playback.
+  useNativeMediaSession({
     track: currentTrack,
     isPlaying,
     currentTime,

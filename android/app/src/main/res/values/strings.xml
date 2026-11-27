@@ -4,4 +4,10 @@
     <string name="title_activity_main">Monolith Hi-Fi</string>
     <string name="package_name">com.monolith.hifi</string>
     <string name="custom_url_scheme">com.monolith.hifi</string>
+    <string name="media_channel_name">Reproduccion</string>
+    <string name="media_channel_description">Controles del reproductor en la pantalla bloqueada</string>
+    <string name="media_action_previous">Anterior</string>
+    <string name="media_action_next">Siguiente</string>
+    <string name="media_action_play">Reproducir</string>
+    <string name="media_action_pause">Pausar</string>
 </resources>
