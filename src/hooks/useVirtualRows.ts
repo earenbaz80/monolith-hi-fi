@@ -17,6 +17,33 @@ export interface VirtualRowsResult {
 }
 
 /**
+ * The slice of `box` that can actually be seen, in viewport coordinates: its
+ * rect cut by the window and by every ancestor that clips it. The console
+ * panel scrolls, so it hides part of the list with its own edge; measuring
+ * against `window.innerHeight` alone would count those hidden rows as visible
+ * and mount them.
+ */
+function visibleSlice(box: HTMLElement): { top: number; bottom: number } {
+  const rect = box.getBoundingClientRect();
+  let top = Math.max(rect.top, 0);
+  let bottom = Math.min(rect.bottom, window.innerHeight);
+
+  for (let el = box.parentElement; el; el = el.parentElement) {
+    const { overflowY } = getComputedStyle(el);
+    if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'hidden' && overflowY !== 'clip') {
+      continue;
+    }
+    const r = el.getBoundingClientRect();
+    // clientTop/clientHeight are the padding box: the border and the ancestor's
+    // own scrollbar do not show content, so they must not count as visible.
+    top = Math.max(top, r.top + el.clientTop);
+    bottom = Math.min(bottom, r.top + el.clientTop + el.clientHeight);
+  }
+
+  return { top, bottom: Math.max(top, bottom) };
+}
+
+/**
  * Renders only the rows around the viewport.
  *
  * Mounting 400 rows is what froze the main thread for seconds when a search was
@@ -49,11 +76,11 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
     }
 
     // Viewport maths instead of raw offsets: the visible slice of the box is the
-    // intersection of its rect with the window, which holds whether the document
-    // scrolls (the list grows with its content) or the box does (fixed height).
+    // intersection of its rect with the window and with every ancestor that
+    // clips it, which holds whether the document scrolls (the list grows with
+    // its content) or the box does (fixed height).
     const rect = box.getBoundingClientRect();
-    const viewportTop = Math.max(rect.top, 0);
-    const viewportBottom = Math.min(rect.bottom, window.innerHeight);
+    const { top: viewportTop, bottom: viewportBottom } = visibleSlice(box);
     const visibleHeight = Math.max(0, viewportBottom - viewportTop);
     const offset = box.scrollTop + (viewportTop - rect.top);
     const firstVisible = Math.floor(offset / ROW_PITCH);
