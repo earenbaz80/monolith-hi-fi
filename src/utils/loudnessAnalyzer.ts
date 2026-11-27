@@ -34,7 +34,9 @@ export function dbToLinear(db: number): number {
  * on a representative window of an imported audio file using K-weighting filters.
  */
 export async function measureAudioFileLoudness(
-  file: File
+  file: File,
+  /** Native rate of the file when known: decoding at it avoids resampling. */
+  nativeSampleRate?: number
 ): Promise<LoudnessAnalysis | null> {
   const AudioCtx =
     window.AudioContext ||
@@ -44,7 +46,9 @@ export async function measureAudioFileLoudness(
   let decodeCtx: AudioContext | null = null;
   try {
     const arrayBuffer = await file.arrayBuffer();
-    decodeCtx = new AudioCtx();
+    const decodeNatively =
+      typeof nativeSampleRate === 'number' && nativeSampleRate >= 8000 && nativeSampleRate <= 192000;
+    decodeCtx = decodeNatively ? new AudioCtx({ sampleRate: nativeSampleRate }) : new AudioCtx();
     const decoded = await decodeCtx.decodeAudioData(arrayBuffer);
 
     const channels = Math.min(2, decoded.numberOfChannels);

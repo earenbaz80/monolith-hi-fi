@@ -133,6 +133,8 @@ export class HiFiAudioEngine {
   private autoGainEnabled = true;
   private lowPowerMode = false;
   private crossfadeSeconds = DEFAULT_CROSSFADE_SECONDS;
+  /** Rate the next context must be created at (null = device default). */
+  private pendingSampleRate: number | null = null;
 
   private activeTrackId: string | null = null;
   private hasTrackLoudnessMetadata = false;
@@ -146,12 +148,56 @@ export class HiFiAudioEngine {
   private frequencyData = new Uint8Array(128);
   private timeDomainData = new Uint8Array(128);
 
+  private static isPlayableRate(rate: number | undefined): boolean {
+    return typeof rate === 'number' && Number.isFinite(rate) && rate >= 8000 && rate <= 192000;
+  }
+
+  /**
+   * Runs the graph at the file's own rate. Nodes and decks belong to the context
+   * they were created in (a media element cannot be routed into two of them), so
+   * adopting another rate starts from a clean context with the same settings and
+   * the caller starts the track right after. Returns true when a rebuild happened.
+   */
+  private adoptSampleRate(rate: number | undefined): boolean {
+    if (!HiFiAudioEngine.isPlayableRate(rate) || rate === undefined) return false;
+    if (!this.ctx) {
+      this.pendingSampleRate = rate;
+      return false;
+    }
+    if (this.ctx.sampleRate === rate) return false;
+
+    const previous = this.ctx;
+    this.stopAllDecks();
+    this.stopAgcMonitor();
+    this.ctx = null;
+    this.inputBus = null;
+    this.warmthLowShelf = null;
+    this.warmthHighShelf = null;
+    this.eqFilters = [];
+    this.preAutoGainAnalyser = null;
+    this.autoGainNode = null;
+    this.masterGain = null;
+    this.compressor = null;
+    this.analyser = null;
+    this.decks = [createEmptyDeck(), createEmptyDeck()];
+    this.activeDeckIndex = 0;
+    this.hasActiveAudio = false;
+    this.pendingCrossfade = null;
+    this.pendingSampleRate = rate;
+    void previous.close().catch(() => {});
+    return true;
+  }
+
   private ensureContext(): AudioContext {
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioCtx();
+      const options: AudioContextOptions = {};
+      if (HiFiAudioEngine.isPlayableRate(this.pendingSampleRate ?? undefined)) {
+        options.sampleRate = this.pendingSampleRate as number;
+      }
+      this.ctx = new AudioCtx(options);
 
       this.inputBus = this.ctx.createGain();
       this.inputBus.gain.value = 1.0;
@@ -260,6 +306,9 @@ export class HiFiAudioEngine {
    */
   public preloadNextTrack(track: Track | null | undefined): void {
     if (!this.ctx || !track || track.sourceType !== 'file' || !track.objectUrl) return;
+    // A deck lives in the current context: a file with another rate loads when
+    // the graph adopts that rate instead of being buffered to be resampled.
+    if (track.sourceSampleRate && this.ctx.sampleRate !== track.sourceSampleRate) return;
     // Nothing to do when a deck already holds these bytes: repeating the load
     // would only re-buffer the same file (or add a spare for nothing).
     if (this.decks.some((deck) => deck.preloadedUrl === track.objectUrl && deck.audioEl)) return;
@@ -463,6 +512,11 @@ export class HiFiAudioEngine {
     onTimeUpdate?: (time: number, duration: number) => void,
     crossfade = false
   ): void {
+    // Opening the graph at the file's own rate keeps the extra bandwidth a
+    // hi-res file carries: a 96 kHz file decoded into a 48 kHz context loses
+    // half of it before the first sample reaches the DAC.
+    const rateChanged = this.adoptSampleRate(track.sourceSampleRate);
+    if (rateChanged) crossfade = false;
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
     this.syncTrackLoudness(track, true);

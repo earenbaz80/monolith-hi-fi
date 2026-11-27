@@ -28,6 +28,11 @@ import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
 import { persistCoverBlob } from '../services/coverStore';
 import {
+  formatBitDepthLabel,
+  formatSampleRateLabel,
+  readAudioFormat,
+} from '../utils/audioFormat';
+import {
   extractAudioMetadata,
   parseFilenameArtistTitle,
   stripLrcTimestamps,
@@ -417,7 +422,6 @@ export function useLocalLibrary({
             const tempAudio = new Audio(objectUrl);
 
             const parsedName = parseFilenameArtistTitle(file.name);
-            const format = detectAudioFormat(file.name);
             const fileStem = normalizeFileStem(file.name);
             const scannedPath = options?.relativePaths?.get(file);
             const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
@@ -473,8 +477,15 @@ export function useLocalLibrary({
               tempAudio.src = '';
               const newId = `local-${Date.now()}-${offset}-${Math.random().toString(36).slice(2, 6)}`;
 
-              void extractAudioMetadata(file)
-                .then((meta) => {
+              void Promise.all([extractAudioMetadata(file), readAudioFormat(file)])
+                .then(([meta, formatInfo]) => {
+                  // The header is the only source of truth for the rate and depth:
+                  // the decoder below reports the device rate, not the file's.
+                  const format = formatInfo?.format ?? detectAudioFormat(file.name);
+                  const nativeRate = formatInfo?.sampleRate ?? null;
+                  const sampleRateLabel =
+                    formatSampleRateLabel(nativeRate) ?? `${Math.round(sampleRate / 1000)} kHz`;
+                  const bitDepthLabel = formatBitDepthLabel(formatInfo);
                   const title = (meta.title || parsedName.title).toUpperCase();
                   const artist = (meta.artist || parsedName.artist || 'ARCHIVO LOCAL').toUpperCase();
                   const album = (meta.album || options?.folderName || 'MEMORIA ANDROID').toUpperCase();
@@ -510,8 +521,9 @@ export function useLocalLibrary({
                     album,
                     duration: dur,
                     format,
-                    sampleRate: `${Math.round(sampleRate / 1000)} kHz`,
-                    bitDepth: '32-bit',
+                    sampleRate: sampleRateLabel,
+                    bitDepth: bitDepthLabel,
+                    sourceSampleRate: nativeRate ?? undefined,
                     genre: 'Local Hi-Res',
                     notes: `Archivo local importado (${file.name}). Procesado en tiempo real a través de la cadena Biquad DSP y limitador suave.`,
                     coverSource,
@@ -575,7 +587,7 @@ export function useLocalLibrary({
                     void fetchCoverForTrack(addedTrack);
                   }
 
-                  void measureAudioFileLoudness(file).then((analysis) => {
+                  void measureAudioFileLoudness(file, nativeRate ?? undefined).then((analysis) => {
                     if (!analysis) return;
                     // The decoder knows the file's real rate; until now the track was
                     // labelled with the device output rate, which is misleading in a

@@ -22,6 +22,8 @@ export interface Track {
   format: string;
   sampleRate: string;
   bitDepth: string;
+  /** Native rate in Hz when the source's header was read (imported files only). */
+  sourceSampleRate?: number;
   genre: string;
   notes: string;
   coverUrl?: string;
