@@ -24,6 +24,13 @@ const CURVE_STEPS = 32;
 /** Longest a crossfade waits for the incoming deck before starting anyway. */
 const INCOMING_READY_TIMEOUT_MS = 1200;
 
+/**
+ * A rate change closes the graph and builds another one, so no node survives to
+ * carry a crossfade across the seam. These short ramps replace the cut.
+ */
+const RATE_CHANGE_FADE_OUT_SECONDS = 0.12;
+const RATE_CHANGE_FADE_IN_SECONDS = 0.18;
+
 /** How often the synth scheduler looks ahead (ms). */
 const SYNTH_TICK_MS = 25;
 /** Steps are queued this far ahead of the audio clock (seconds). */
@@ -140,6 +147,13 @@ export class HiFiAudioEngine {
    * refuses the request and keeps reporting another rate.
    */
   private requestedSampleRate: number | null = null;
+  /** Bumped by every transport command; a pending rate-change fade checks it. */
+  private rateChangeTransitionId = 0;
+  /** Output device chosen by the user, or null for the system default. */
+  private sinkId: string | null = null;
+  private sampleRateListeners = new Set<(rate: number, requested: number | null) => void>();
+  /** Fade that will rebuild the graph, while it is still fading out. */
+  private pendingRateChangeTimer: number | null = null;
 
   private activeTrackId: string | null = null;
   private hasTrackLoudnessMetadata = false;
@@ -194,6 +208,11 @@ export class HiFiAudioEngine {
       this.ctx = new AudioCtx(
         isSupportedPcmRate(this.requestedSampleRate) ? { sampleRate: this.requestedSampleRate } : undefined
       );
+
+      // Every rate change builds a fresh context, and the device choice does not
+      // survive that, so the chosen sink is applied again here.
+      if (this.sinkId) void this.applySinkId(this.ctx);
+      this.notifySampleRate();
 
       this.inputBus = this.ctx.createGain();
       this.inputBus.gain.value = 1.0;
@@ -344,6 +363,65 @@ export class HiFiAudioEngine {
 
   public getActualSampleRate(): number {
     return this.ctx ? this.ctx.sampleRate : 48000;
+  }
+
+  /** Rate the graph was asked to run at; the UI compares it with `getActualSampleRate()`. */
+  public getRequestedSampleRate(): number | null {
+    return this.requestedSampleRate;
+  }
+
+  /** Device the graph is routed to, or null when it follows the system default. */
+  public getOutputDeviceId(): string | null {
+    return this.sinkId;
+  }
+
+  /**
+   * Routes the graph to another output device. The page can only ask: the
+   * browser decides whether the device exists and whether it may be used, so
+   * the result says whether the switch actually happened.
+   */
+  public async setOutputDevice(deviceId: string | null): Promise<boolean> {
+    this.sinkId = deviceId && deviceId.length > 0 ? deviceId : null;
+    if (!this.ctx) return true;
+    const applied = await this.applySinkId(this.ctx);
+    // A sink can renegotiate the rate it wants from the graph.
+    this.notifySampleRate();
+    return applied;
+  }
+
+  /** True while a rate-change fade is still waiting to rebuild the graph. */
+  public hasPendingRateChange(): boolean {
+    return this.pendingRateChangeTimer !== null;
+  }
+
+  /**
+   * Reports the rate of the graph whenever a context is built or rebuilt. A
+   * start that has to wait for a fade-out builds its context later, so the UI
+   * cannot read the rate right after `startTrack` returns.
+   */
+  public onSampleRateChange(listener: (rate: number, requested: number | null) => void): () => void {
+    this.sampleRateListeners.add(listener);
+    return () => {
+      this.sampleRateListeners.delete(listener);
+    };
+  }
+
+  private notifySampleRate(): void {
+    if (!this.ctx) return;
+    const rate = this.ctx.sampleRate;
+    this.sampleRateListeners.forEach((listener) => listener(rate, this.requestedSampleRate));
+  }
+
+  private async applySinkId(ctx: AudioContext): Promise<boolean> {
+    const sink = ctx as AudioContext & { setSinkId?: (deviceId: string) => Promise<void> };
+    if (typeof sink.setSinkId !== 'function') return false;
+    try {
+      // An empty id is the system default device.
+      await sink.setSinkId(this.sinkId ?? '');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   public setVolume(vol: number): void {
@@ -512,6 +590,64 @@ export class HiFiAudioEngine {
     onTimeUpdate?: (time: number, duration: number) => void,
     crossfade = false
   ): void {
+    // Any newer transport command supersedes a fade still waiting to restart.
+    this.cancelRateChangeTransition();
+
+    // A rate change tears the graph down before the new deck exists, so there is
+    // nothing left to crossfade. Fading the outgoing deck first turns the seam
+    // into one short ramp instead of a cut to silence.
+    if (this.willRebuildContext(track.sourceSampleRate) && this.hasActiveAudio) {
+      const outgoingGain = this.decks[this.activeDeckIndex].gainNode?.gain;
+      const ctx = this.ctx;
+      if (outgoingGain && ctx) {
+        const now = ctx.currentTime;
+        const from = Math.max(0.01, outgoingGain.value);
+        outgoingGain.cancelScheduledValues(now);
+        outgoingGain.setValueAtTime(from, now);
+        outgoingGain.linearRampToValueAtTime(0.0001, now + RATE_CHANGE_FADE_OUT_SECONDS);
+      }
+
+      // The fade is the last sound this deck makes; the AGC must not chase it.
+      this.hasActiveAudio = false;
+      this.stopAgcMonitor();
+      // A crossfade still waiting on a buffer has no decks to run on any more.
+      this.flushPendingCrossfade();
+
+      const transitionId = ++this.rateChangeTransitionId;
+      this.pendingRateChangeTimer = window.setTimeout(() => {
+        if (transitionId !== this.rateChangeTransitionId) return;
+        this.pendingRateChangeTimer = null;
+        this.startTrackNow(track, seekSeconds, onEnded, onTimeUpdate, false, RATE_CHANGE_FADE_IN_SECONDS);
+      }, RATE_CHANGE_FADE_OUT_SECONDS * 1000 + 20);
+      return;
+    }
+
+    this.startTrackNow(track, seekSeconds, onEnded, onTimeUpdate, crossfade);
+  }
+
+  /** True when starting a file at `rate` would close the graph and build another. */
+  private willRebuildContext(rate: number | undefined): boolean {
+    if (!this.ctx || !isSupportedPcmRate(rate)) return false;
+    return this.ctx.sampleRate !== rate;
+  }
+
+  /** Drops any rate-change fade that has not restarted playback yet. */
+  private cancelRateChangeTransition(): void {
+    this.rateChangeTransitionId++;
+    if (this.pendingRateChangeTimer !== null) {
+      window.clearTimeout(this.pendingRateChangeTimer);
+      this.pendingRateChangeTimer = null;
+    }
+  }
+
+  private startTrackNow(
+    track: Track,
+    seekSeconds: number,
+    onEnded: (() => void) | undefined,
+    onTimeUpdate: ((time: number, duration: number) => void) | undefined,
+    crossfade: boolean,
+    fadeInSeconds = 0
+  ): void {
     // Opening the graph at the file's own rate keeps the extra bandwidth a
     // hi-res file carries: a 96 kHz file decoded into a 48 kHz context loses
     // half of it before the first sample reaches the DAC.
@@ -559,8 +695,16 @@ export class HiFiAudioEngine {
     this.stopAllDecks();
     const activeDeck = this.decks[this.activeDeckIndex];
     if (activeDeck.gainNode) {
-      activeDeck.gainNode.gain.cancelScheduledValues(now);
-      activeDeck.gainNode.gain.setValueAtTime(1.0, now);
+      const gain = activeDeck.gainNode.gain;
+      gain.cancelScheduledValues(now);
+      if (fadeInSeconds > 0) {
+        // Coming out of a rebuilt graph: ramp up instead of dropping a full-level
+        // deck onto silence, which is the click the same cut used to make.
+        gain.setValueAtTime(0.0001, now);
+        gain.linearRampToValueAtTime(1.0, now + fadeInSeconds);
+      } else {
+        gain.setValueAtTime(1.0, now);
+      }
     }
 
     this.beginPlaybackOnDeck(activeDeck, track, seekSeconds, onEnded, onTimeUpdate);
@@ -697,6 +841,8 @@ export class HiFiAudioEngine {
   }
 
   public pause(): void {
+    // A rate-change fade waiting on its timer must not resume playback later.
+    this.cancelRateChangeTransition();
     // Stop every background deck (a fading one or a spare) and pause the active one
     this.decks.forEach((deck, index) => {
       if (index === this.activeDeckIndex) return;

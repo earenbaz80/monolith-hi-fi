@@ -1,0 +1,57 @@
+import type { Track } from '../types/audio';
+
+/** What the deck can actually prove about the rate it is playing at. */
+export type PlaybackRateStatus = 'NATIVE' | 'RESAMPLED' | 'SYNTH' | 'UNKNOWN';
+
+export interface RateReadout {
+  status: PlaybackRateStatus;
+  /** Compact tag for the OLED line: "NATIVE 96kHz" / "RESAMP 96→48kHz". */
+  tag: string;
+  /** Long form for the tooltip: what is, and is not, guaranteed. */
+  title: string;
+}
+
+const kHz = (rate: number) => `${Math.round(rate / 1000)}kHz`;
+
+/**
+ * The browser exposes the rate of its own graph, never the rate of the hardware
+ * behind it, so the only claims the UI may make are: the file ran without
+ * resampling, the browser refused the requested rate, or there was no file.
+ * Anything else ("DAC 96kHz") asserts something the page cannot see.
+ */
+export function describePlaybackRate(
+  track: Pick<Track, 'sourceType' | 'sourceSampleRate'>,
+  engineRate: number,
+  requestedRate: number | null
+): RateReadout {
+  if (track.sourceType === 'synth') {
+    return {
+      status: 'SYNTH',
+      tag: `SYNTH ${kHz(engineRate)}`,
+      title: 'Synthesised inside the Web Audio graph: there is no source file rate.',
+    };
+  }
+
+  if (!track.sourceSampleRate) {
+    return {
+      status: 'UNKNOWN',
+      tag: `ENGINE ${kHz(engineRate)}`,
+      title: 'The file header could not be read, so only the graph rate is known.',
+    };
+  }
+
+  if (engineRate === track.sourceSampleRate) {
+    return {
+      status: 'NATIVE',
+      tag: `NATIVE ${kHz(engineRate)}`,
+      title: `Running at the file's own ${kHz(engineRate)}: no resampling inside the page.`,
+    };
+  }
+
+  const wanted = requestedRate ?? track.sourceSampleRate;
+  return {
+    status: 'RESAMPLED',
+    tag: `RESAMP ${kHz(wanted)}→${kHz(engineRate)}`,
+    title: `The browser refused ${kHz(wanted)} and resampled to ${kHz(engineRate)}; the output device decides the rest.`,
+  };
+}
