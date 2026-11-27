@@ -547,7 +547,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 {t.deck.vol}
               </span>
               <span
-                className={`font-display text-[25px] font-bold leading-none tabular-nums mt-0.5 transition-colors duration-100 ${
+                className={`font-orbitron text-[25px] font-bold leading-none tabular-nums mt-0.5 transition-colors duration-100 ${
                   isFlickering ? `text-[#FFD7C2] ${flickerClass}` : 'text-white'
                 }`}
               >
