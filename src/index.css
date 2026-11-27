@@ -399,3 +399,77 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   content-visibility: auto;
   contain-intrinsic-size: auto 76px;
 }
+
+/*
+ * Height-fit layout. The console is the tallest column, so it is capped to the
+ * viewport and its panel scrolls inside instead of pushing the page down; the
+ * 85px is the header (65) plus the main padding (20).
+ */
+@media (min-width: 1024px) {
+  .app-main {
+    padding-block: 10px;
+  }
+
+  .console-card {
+    max-height: min(800px, calc(100dvh - 85px));
+  }
+
+  /* `overflow-y: auto` computes a visible x axis to `auto` too, which would add
+     a horizontal scrollbar; `clip` keeps it strict. Nothing inside is supposed
+     to overflow any more: AmbientGlow uses inset-0 instead of bleeding 4px. */
+  .console-panel {
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+}
+
+/*
+ * Compact height: on screens that are not tall enough the deck also shrinks.
+ * Only spacing and the OLED stage change; the buttons, the dial and both nav
+ * strips keep their current sizes.
+ */
+@media (min-width: 1024px) and (max-height: 980px) {
+  .deck-shell {
+    padding-block: 4px 8px;
+  }
+
+  .oled-bay {
+    min-height: 0;
+    padding-block: 10px 12px;
+  }
+
+  /* No reserved height: the stage is the 96px carousel track plus the 27px
+     queue row under it, and every extra pixel here only padded the OLED. */
+  .oled-stage {
+    min-height: 0;
+    margin-block: 4px;
+  }
+
+  .oled-track {
+    height: 96px;
+  }
+
+  .oled-cover {
+    width: 90px;
+    height: 90px;
+  }
+
+  .oled-cover-hero {
+    width: 96px;
+    height: 96px;
+  }
+
+  /* At 90px the cover leaves 70px for the album strip while "MONOLITH
+     SESSIONS" needs ~99px, so it printed as "MONOLITH SESSIO…". The album is
+     already written under the title in the deck, and hiding the strip is the
+     only option that does not widen the covers past the stage. */
+  .oled-cover-label {
+    display: none;
+  }
+
+  /* The knob row keeps its 206px: the dial is 204px tall and may not shrink, so
+     a shorter row only makes the wheel bleed over the transport buttons. */
+  .knob-row {
+    margin-bottom: 6px;
+  }
+}

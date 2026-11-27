@@ -83,7 +83,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               active={autoGain}
               pulse={autoGain}
               intensity="subtle"
-              className="-inset-1 rounded-xl"
+              className="rounded-xl"
             />
             <button
               type="button"
@@ -104,7 +104,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               active={pureDirect}
               pulse={pureDirect}
               intensity="subtle"
-              className="-inset-1 rounded-xl"
+              className="rounded-xl"
             />
             <button
               type="button"
@@ -124,7 +124,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               active={analogWarmth && !pureDirect}
               pulse={analogWarmth && !pureDirect}
               intensity="subtle"
-              className="-inset-1 rounded-xl"
+              className="rounded-xl"
             />
             <button
               type="button"
@@ -162,7 +162,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               <AmbientGlow
                 active={isActive}
                 intensity="subtle"
-                className="-inset-1 rounded-xl"
+                className="rounded-xl"
               />
               <button
                 type="button"
@@ -186,7 +186,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
           active={!pureDirect}
           pulse={!pureDirect}
           intensity="medium"
-          className="-inset-1 rounded-2xl"
+          className="rounded-2xl"
         />
         <div className="relative z-10 bg-[#090A0C] rounded-xl p-3 overflow-hidden">
           <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-20 block">

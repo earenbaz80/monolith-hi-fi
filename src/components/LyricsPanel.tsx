@@ -200,7 +200,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           active={isPlaying && (syncedLines.length > 0 || Boolean(plainText))}
           pulse
           intensity="subtle"
-          className="-inset-1 rounded-2xl"
+          className="rounded-2xl"
         />
         <div className="relative z-10 flex-1 min-h-0 rounded-2xl bg-[#090A0C] text-white border border-white/10 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] p-5 overflow-y-auto hw-scroll">
           {lyricsLoading ? (

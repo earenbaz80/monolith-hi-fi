@@ -422,7 +422,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
               active={autoGain}
               pulse={autoGain && isPlaying}
               intensity="subtle"
-              className="-inset-1 rounded-xl"
+              className="rounded-xl"
             />
             <button
               type="button"
@@ -450,7 +450,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
           pulse
           intensity="medium"
           tone="orange"
-          className="-inset-1 rounded-2xl"
+          className="rounded-2xl"
         />
         <div
           data-crt
@@ -479,7 +479,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
           pulse
           intensity="medium"
           tone={palette === 'phosphor' ? 'emerald' : 'orange'}
-          className="-inset-1 rounded-2xl"
+          className="rounded-2xl"
         />
         <div
           className={`relative z-10 rounded-2xl p-3.5 border border-white/5 transition-colors ${
@@ -502,7 +502,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                     active={palette === 'amber'}
                     intensity="subtle"
                     tone="orange"
-                    className="-inset-1 rounded-lg"
+                    className="rounded-lg"
                   />
                   <button
                     type="button"
@@ -521,7 +521,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                     active={palette === 'phosphor'}
                     intensity="subtle"
                     tone="emerald"
-                    className="-inset-1 rounded-lg"
+                    className="rounded-lg"
                   />
                   <button
                     type="button"
@@ -543,7 +543,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                   pulse={isFrozen}
                   intensity="subtle"
                   tone="orange"
-                  className="-inset-1 rounded-lg"
+                  className="rounded-lg"
                 />
                 <button
                   type="button"

@@ -17,7 +17,7 @@ export const AmbientGlow: React.FC<AmbientGlowProps> = ({
   tone = 'orange',
   intensity = 'subtle',
   as = 'div',
-  className = '-inset-1 rounded-xl',
+  className = 'rounded-xl',
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const { active: deepOledActive } = useDeepOled();
@@ -58,7 +58,12 @@ export const AmbientGlow: React.FC<AmbientGlowProps> = ({
           ease: [0.16, 1, 0.3, 1] as const,
         };
 
-  const sharedClass = `pointer-events-none absolute z-0 blur-md ${className}`;
+  // `inset-0`, not `-inset-1`: a glow grown 4px past its card counts as
+  // scrollable overflow of whichever box scrolls (the console panel), where it
+  // showed up as a phantom scrollbar at the bottom of the list. The blur still
+  // paints the halo outside the box, because filter output never adds to the
+  // scrollable overflow area.
+  const sharedClass = `pointer-events-none absolute inset-0 z-0 blur-md ${className}`;
 
   if (as === 'span') {
     return (

@@ -400,7 +400,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           />
         </svg>
 
-        <div className="relative z-10 px-5 sm:px-6 pt-5 pb-6 flex flex-col justify-between min-h-[364px]">
+        <div className="oled-bay relative z-10 px-5 sm:px-6 pt-5 pb-6 flex flex-col justify-between min-h-[364px]">
           {/* Top Row: Geometric Day/Codec Marker + Live Sample Rate */}
           <div className="flex items-start justify-between gap-2.5">
             <div>
@@ -589,14 +589,14 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           ) : carousel3D ? (
             /* Center Hero: Interactive 3D CoverFlow Carousel (Swipe or Tap Side Covers) */
-            <div className="my-2 flex flex-col justify-between min-h-[196px]">
+            <div className="oled-stage my-2 flex flex-col justify-between min-h-[196px]">
               <div
                 onPointerDown={handleCoverPointerDown}
                 onPointerMove={handleCoverPointerMove}
                 onPointerUp={finishCoverDrag}
                 onPointerCancel={finishCoverDrag}
                 aria-label={t.oled.carouselEnable}
-                className={`relative h-[162px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
+                className={`oled-track relative h-[162px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
                   isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
@@ -698,7 +698,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         )}
 
                         {/* Subtle bottom scrim + album label on center & adjacent cards */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/85 to-transparent flex items-end px-2.5 pb-1.5">
+                        <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/85 to-transparent flex items-end px-2.5 pb-1.5">
                           <AutoScrollText
                             text={item.album}
                             className="w-full"
@@ -742,7 +742,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           zIndex,
                           transformStyle: 'preserve-3d',
                         }}
-                        className="absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] select-none"
+                        className="oled-cover absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] select-none"
                       >
                         {cardBody}
                       </motion.div>
@@ -776,7 +776,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
+                      className="oled-cover absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>
@@ -870,7 +870,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     : { type: 'spring', stiffness: 360, damping: 28 }
                 }
                 style={{ perspective: deepOledActive ? 'none' : 700 }}
-                className={`relative w-[150px] h-[150px] sm:w-[162px] sm:h-[162px] shrink-0 touch-pan-y ${
+                className={`oled-cover-hero relative w-[150px] h-[150px] sm:w-[162px] sm:h-[162px] shrink-0 touch-pan-y ${
                   deepOledActive ? '' : 'drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]'
                 } ${isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'}`}
               >
@@ -955,7 +955,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   </AnimatePresence>
 
                   {/* Subtle bottom scrim + album label */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/80 to-transparent flex items-end px-2.5 pb-1.5">
+                  <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/80 to-transparent flex items-end px-2.5 pb-1.5">
                     <AutoScrollText
                       text={track.album}
                       className="w-full"

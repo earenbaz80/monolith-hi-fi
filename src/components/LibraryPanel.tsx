@@ -423,7 +423,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <AmbientGlow
             active={activePlaylistId === 'all'}
             intensity="subtle"
-            className="-inset-1 rounded-xl"
+            className="rounded-xl"
           />
           <button
             type="button"
@@ -448,7 +448,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <AmbientGlow
                 active={isActive}
                 intensity="subtle"
-                className="-inset-1 rounded-xl"
+                className="rounded-xl"
               />
               <button
                 type="button"

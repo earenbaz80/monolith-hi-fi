@@ -300,7 +300,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   return (
     <div
       dir="ltr"
-      className="relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-4 select-none transition-colors duration-200"
+      className="deck-shell relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-4 select-none transition-colors duration-200"
       style={{ overflowX: 'clip' }}
     >
       {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
@@ -394,7 +394,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP */}
-      <div className="relative flex items-center min-h-[206px] mb-3 pr-4 sm:pr-5">
+      <div className="knob-row relative flex items-center min-h-[206px] mb-3 pr-4 sm:pr-5">
         {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
         <div className="relative w-[82px] h-[204px] shrink-0">
           {/* Deep recessed pocket shadow cast onto the deck surface */}

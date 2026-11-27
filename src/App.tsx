@@ -825,7 +825,7 @@ function MonolithApp() {
           </header>
 
           {/* Main Responsive Workspace */}
-          <main className="flex-1 w-full max-w-7xl mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
+          <main className="app-main flex-1 w-full max-w-7xl mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
             {/* LEFT COLUMN: Sculpted Android Hi-Fi Hardware Chassis */}
             <section
               aria-label={t.app.playerAria}
@@ -1068,7 +1068,7 @@ function MonolithApp() {
                                   active={isTabActive}
                                   pulse={isTabActive && isPlaying}
                                   intensity="subtle"
-                                  className="-inset-1 rounded-xl"
+                                  className="rounded-xl"
                                 />
                                 <button
                                   type="button"
@@ -1112,7 +1112,7 @@ function MonolithApp() {
             <section
               aria-label={t.app.consoleAria}
               dir={dir}
-              className="hidden lg:flex flex-1 2xl:max-w-[800px] flex-col bg-[#F2F3F5] dark:bg-[#181A20] rounded-[32px] p-6 shadow-[0_28px_64px_rgba(17,19,23,0.16),0_8px_20px_rgba(17,19,23,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_rgba(0,0,0,0.62),0_8px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)] border border-white/80 dark:border-white/10 min-h-[690px] transition-colors duration-200"
+              className="console-card hidden lg:flex flex-1 2xl:max-w-[800px] flex-col bg-[#F2F3F5] dark:bg-[#181A20] rounded-[32px] p-6 shadow-[0_28px_64px_rgba(17,19,23,0.16),0_8px_20px_rgba(17,19,23,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_rgba(0,0,0,0.62),0_8px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)] border border-white/80 dark:border-white/10 min-h-[690px] transition-colors duration-200"
             >
               {/* Console Top Strip */}
               <div className="flex items-center justify-between gap-4 mb-5">
@@ -1132,7 +1132,7 @@ function MonolithApp() {
                           active={isTabActive}
                           pulse={isTabActive && isPlaying}
                           intensity="subtle"
-                          className="-inset-1 rounded-xl"
+                          className="rounded-xl"
                         />
                         <button
                           type="button"
@@ -1170,7 +1170,7 @@ function MonolithApp() {
                 </div>
               </div>
 
-              <div className="flex-1 min-h-0 flex flex-col">
+              <div className="console-panel flex-1 min-h-0 flex flex-col">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={desktopConsoleTab}
