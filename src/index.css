@@ -83,16 +83,27 @@ html[data-theme="amber"] body {
 }
 
 /* The chamber becomes a monochrome tube: grayscale keeps the luminance
-   hierarchy of the artwork and the readouts, sepia + hue rotate tints it. */
-:root[data-theme="phosphor"] [data-oled-crt],
-:root[data-theme="amber"] [data-oled-crt] {
-  filter: grayscale(1) sepia(1) hue-rotate(var(--crt-hue)) saturate(6) brightness(1.08)
-    contrast(1.08);
+   hierarchy of the artwork and the readouts, sepia + hue rotate tints it.
+   [data-crt] marks a glass surface (the OLED, the scope panel);
+   [data-crt-tint] takes the tint but no raster: bare readouts and the
+   spectrogram, where a raster would eat into the data. */
+:root[data-theme="phosphor"] :is([data-oled-crt], [data-crt], [data-crt-tint]),
+:root[data-theme="amber"] :is([data-oled-crt], [data-crt], [data-crt-tint]) {
+  filter: grayscale(1) sepia(1) hue-rotate(var(--crt-hue)) saturate(2.8) brightness(1.02)
+    contrast(1.06);
+}
+
+/* A glass surface keeps the raster to itself: the pseudo layers paint at a
+   high z-index, so the surface needs its own painting context and clipping. */
+:root[data-theme="phosphor"] [data-crt],
+:root[data-theme="amber"] [data-crt] {
+  isolation: isolate;
+  overflow: hidden;
 }
 
 /* Scanlines, a slow sweep band and a subtle flicker on top of the tube. */
-:root[data-theme="phosphor"] [data-oled-crt]::after,
-:root[data-theme="amber"] [data-oled-crt]::after {
+:root[data-theme="phosphor"] :is([data-oled-crt], [data-crt])::after,
+:root[data-theme="amber"] :is([data-oled-crt], [data-crt])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -100,16 +111,16 @@ html[data-theme="amber"] body {
   pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(0, 0, 0, 0.36) 0,
-    rgba(0, 0, 0, 0.36) 1px,
+    rgba(0, 0, 0, 0.22) 0,
+    rgba(0, 0, 0, 0.22) 1px,
     rgba(0, 0, 0, 0) 1px,
     rgba(0, 0, 0, 0) 3px
   );
   animation: crt-flicker 4.5s steps(48, end) infinite;
 }
 
-:root[data-theme="phosphor"] [data-oled-crt]::before,
-:root[data-theme="amber"] [data-oled-crt]::before {
+:root[data-theme="phosphor"] :is([data-oled-crt], [data-crt])::before,
+:root[data-theme="amber"] :is([data-oled-crt], [data-crt])::before {
   content: "";
   position: absolute;
   left: 0;
@@ -154,10 +165,10 @@ html[data-theme="amber"] body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme="phosphor"] [data-oled-crt]::after,
-  :root[data-theme="amber"] [data-oled-crt]::after,
-  :root[data-theme="phosphor"] [data-oled-crt]::before,
-  :root[data-theme="amber"] [data-oled-crt]::before {
+  :root[data-theme="phosphor"] :is([data-oled-crt], [data-crt])::after,
+  :root[data-theme="amber"] :is([data-oled-crt], [data-crt])::after,
+  :root[data-theme="phosphor"] :is([data-oled-crt], [data-crt])::before,
+  :root[data-theme="amber"] :is([data-oled-crt], [data-crt])::before {
     animation: none;
   }
 }

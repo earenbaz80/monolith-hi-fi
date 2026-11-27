@@ -337,7 +337,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             }`}
           />
           <span>AGC</span>
-          <span className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}>
+          <span
+            data-crt-tint
+            className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}
+          >
             {autoGain
               ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
               : t.deck.off}
@@ -545,7 +548,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             </svg>
 
             {/* Digital Readout tucked flush against the left screen edge inside the dark wheel core */}
-            <div className="pointer-events-none absolute inset-y-0 left-[132px] flex flex-col items-start justify-center text-left drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+            <div
+              data-crt-tint
+              className="pointer-events-none absolute inset-y-0 left-[132px] flex flex-col items-start justify-center text-left drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+            >
               <span className="font-mono text-[8px] uppercase tracking-widest text-neutral-400">
                 {t.deck.vol}
               </span>

@@ -453,6 +453,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
           className="-inset-1 rounded-2xl"
         />
         <div
+          data-crt
           className={`relative z-10 rounded-2xl p-3.5 transition-colors ${
             deepOledActive ? 'bg-black border border-white/10' : 'bg-[#090A0C] shadow-inner'
           }`}
@@ -562,7 +563,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
             </div>
           </div>
 
-        <div className="flex items-stretch gap-2">
+        <div data-crt-tint className="flex items-stretch gap-2">
           <div className="flex-1 min-w-0">
             <canvas
               ref={waterfallCanvasRef}
