@@ -20,6 +20,8 @@ const GAIN_MULTIPLIER: Record<GainMode, number> = {
 
 const DEFAULT_CROSSFADE_SECONDS = 2.0;
 const CURVE_STEPS = 32;
+/** Longest a crossfade waits for the incoming deck before starting anyway. */
+const INCOMING_READY_TIMEOUT_MS = 1200;
 
 /** How often the synth scheduler looks ahead (ms). */
 const SYNTH_TICK_MS = 25;
@@ -112,9 +114,16 @@ export class HiFiAudioEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private analyser: AnalyserNode | null = null;
 
-  private decks: [DeckSlot, DeckSlot] = [createEmptyDeck(), createEmptyDeck()];
-  private activeDeckIndex: 0 | 1 = 0;
+  /**
+   * Two decks cover the normal crossfade. A spare is added when a third track
+   * interrupts a crossfade that is still running, so the fading deck can finish
+   * its curve instead of being cut off.
+   */
+  private decks: DeckSlot[] = [createEmptyDeck(), createEmptyDeck()];
+  private activeDeckIndex = 0;
   private hasActiveAudio = false;
+  /** Crossfade waiting for the incoming deck's audio to be ready. */
+  private pendingCrossfade: (() => void) | null = null;
 
   private volume = 0.75;
   private gainMode: GainMode = 'HIGH';
@@ -251,9 +260,16 @@ export class HiFiAudioEngine {
    */
   public preloadNextTrack(track: Track | null | undefined): void {
     if (!this.ctx || !track || track.sourceType !== 'file' || !track.objectUrl) return;
-    const standbyIdx: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
-    const standbyDeck = this.decks[standbyIdx];
-    if (standbyDeck.fadeCleanupTimer !== null) return;
+    // Nothing to do when a deck already holds these bytes: repeating the load
+    // would only re-buffer the same file (or add a spare for nothing).
+    if (this.decks.some((deck) => deck.preloadedUrl === track.objectUrl && deck.audioEl)) return;
+    // Any deck that is not playing and not fading can take the buffer. When all
+    // of them are busy a spare is added, so an interrupt still finds a deck
+    // with the next track already decoded instead of starting from scratch.
+    const standbyIdx = this.decks.findIndex(
+      (deck, index) => index !== this.activeDeckIndex && !this.isDeckBusy(deck)
+    );
+    const standbyDeck = standbyIdx === -1 ? this.addSpareDeck() : this.decks[standbyIdx];
     if (
       standbyDeck.preloadedTrackId === track.id &&
       standbyDeck.preloadedUrl === track.objectUrl &&
@@ -450,13 +466,18 @@ export class HiFiAudioEngine {
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
     this.syncTrackLoudness(track, true);
+    // A crossfade held back by a slow buffer must not resurrect over this one.
+    this.flushPendingCrossfade();
 
     if (crossfade && this.hasActiveAudio && this.crossfadeSeconds > 0) {
       const fadeDur = this.crossfadeSeconds;
-      const outgoingIdx = this.activeDeckIndex;
-      const incomingIdx: 0 | 1 = outgoingIdx === 0 ? 1 : 0;
-      const outgoingDeck = this.decks[outgoingIdx];
-      const incomingDeck = this.decks[incomingIdx];
+      const outgoingDeck = this.decks[this.activeDeckIndex];
+
+      // Never take the deck that is still fading the previous track: stopping
+      // it mid-fade drops its whole remaining level in one sample, which is the
+      // dip heard when a third track interrupts a crossfade. A spare deck takes
+      // the new track instead and the fading one reaches silence on its own.
+      const { index: incomingIdx, deck: incomingDeck } = this.acquireIncomingDeck(track);
 
       // Clear any previous fade cleanup on incoming deck and stop it cleanly before starting new track
       this.clearFadeTimer(incomingDeck);
@@ -469,35 +490,12 @@ export class HiFiAudioEngine {
       }
       this.clearFadeTimer(outgoingDeck);
 
-      // Schedule equal-power fade-out on outgoing deck, from the level it is
-      // already attenuating to (a fade started over an unfinished one).
-      if (outgoingDeck.gainNode) {
-        const currentVal = Math.max(0.01, outgoingDeck.gainNode.gain.value);
-        scheduleFadeCurve(
-          outgoingDeck.gainNode.gain,
-          createEqualPowerFadeOutCurve(currentVal),
-          now,
-          fadeDur
-        );
-      }
-
-      outgoingDeck.fadeCleanupTimer = window.setTimeout(() => {
-        outgoingDeck.fadeCleanupTimer = null;
-        this.stopDeckPlayback(outgoingDeck);
-      }, fadeDur * 1000 + 60);
-
-      // Switch active deck and schedule equal-power fade-in
+      // Switch active deck, then run the equal-power pair once the incoming
+      // deck can actually produce sound.
       this.activeDeckIndex = incomingIdx;
-      if (incomingDeck.gainNode) {
-        scheduleFadeCurve(
-          incomingDeck.gainNode.gain,
-          createEqualPowerFadeInCurve(),
-          now,
-          fadeDur
-        );
-      }
-
       this.beginPlaybackOnDeck(incomingDeck, track, seekSeconds, onEnded, onTimeUpdate);
+      this.scheduleCrossfade(outgoingDeck, incomingDeck, fadeDur);
+
       this.hasActiveAudio = true;
       this.startAgcMonitor();
       return;
@@ -516,6 +514,75 @@ export class HiFiAudioEngine {
     this.startAgcMonitor();
   }
 
+  /**
+   * Starts the crossfade as soon as both decks can sound. A deck whose element
+   * still has to buffer (a spare taking a third track) would otherwise spend the
+   * first part of its fade-in muted, which is heard as a hole in the mix, so the
+   * outgoing deck keeps its level until then instead of fading into silence.
+   */
+  private scheduleCrossfade(outgoingDeck: DeckSlot, incomingDeck: DeckSlot, fadeDur: number): void {
+    this.flushPendingCrossfade();
+    const el = incomingDeck.audioEl;
+    const canSound = !el || el.readyState >= 2 || incomingDeck.synthRunning;
+    if (canSound) {
+      this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
+      return;
+    }
+
+    let fired = false;
+    const run = () => {
+      if (fired) return;
+      fired = true;
+      el.removeEventListener('loadeddata', run);
+      el.removeEventListener('canplay', run);
+      window.clearTimeout(timer);
+      if (this.pendingCrossfade === run) this.pendingCrossfade = null;
+      this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
+    };
+    const timer = window.setTimeout(run, INCOMING_READY_TIMEOUT_MS);
+    el.addEventListener('loadeddata', run);
+    el.addEventListener('canplay', run);
+    this.pendingCrossfade = run;
+  }
+
+  /** Runs a crossfade that was waiting on the incoming deck, if there is one. */
+  private flushPendingCrossfade(): void {
+    const pending = this.pendingCrossfade;
+    this.pendingCrossfade = null;
+    pending?.();
+  }
+
+  private runCrossfade(outgoingDeck: DeckSlot, incomingDeck: DeckSlot, fadeDur: number): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Equal-power fade-out from the level the deck is already attenuating to
+    // (a fade started over an unfinished one).
+    if (outgoingDeck.gainNode) {
+      const currentVal = Math.max(0.01, outgoingDeck.gainNode.gain.value);
+      scheduleFadeCurve(
+        outgoingDeck.gainNode.gain,
+        createEqualPowerFadeOutCurve(currentVal),
+        now,
+        fadeDur
+      );
+    }
+
+    outgoingDeck.fadeCleanupTimer = window.setTimeout(() => {
+      outgoingDeck.fadeCleanupTimer = null;
+      this.stopDeckPlayback(outgoingDeck);
+    }, fadeDur * 1000 + 60);
+
+    if (incomingDeck.gainNode) {
+      scheduleFadeCurve(
+        incomingDeck.gainNode.gain,
+        createEqualPowerFadeInCurve(),
+        now,
+        fadeDur
+      );
+    }
+  }
+
   private beginPlaybackOnDeck(
     deck: DeckSlot,
     track: Track,
@@ -526,10 +593,14 @@ export class HiFiAudioEngine {
     if (track.sourceType === 'file' && track.objectUrl) {
       const el = this.ensureDeckAudioElement(deck);
       el.preload = 'auto';
-      const alreadyLoaded = el.src === track.objectUrl && el.readyState >= 1;
-      if (!alreadyLoaded) {
+      const sameSource = el.src === track.objectUrl;
+      // Re-assigning the same URL restarts the buffering of a deck that is still
+      // loading (the spare preloaded for this track), so only change the source
+      // when it is actually a different file.
+      if (!sameSource) {
         el.src = track.objectUrl;
       }
+      const alreadyLoaded = sameSource && el.readyState >= 1;
       deck.preloadedTrackId = track.id;
       deck.preloadedUrl = track.objectUrl;
 
@@ -569,10 +640,12 @@ export class HiFiAudioEngine {
   }
 
   public pause(): void {
-    // Stop any fading background deck immediately and pause active deck
-    const otherIdx: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
-    this.clearFadeTimer(this.decks[otherIdx]);
-    this.stopDeckPlayback(this.decks[otherIdx]);
+    // Stop every background deck (a fading one or a spare) and pause the active one
+    this.decks.forEach((deck, index) => {
+      if (index === this.activeDeckIndex) return;
+      this.clearFadeTimer(deck);
+      this.stopDeckPlayback(deck);
+    });
 
     const activeDeck = this.decks[this.activeDeckIndex];
     this.clearFadeTimer(activeDeck);
@@ -639,6 +712,72 @@ export class HiFiAudioEngine {
     }
   }
 
+  /**
+   * True while the deck still owes sound to a scheduled fade-out. Such a deck
+   * is in use until its cleanup timer stops it, even if it is no longer active.
+   */
+  private isDeckBusy(deck: DeckSlot): boolean {
+    if (deck.fadeCleanupTimer !== null) return true;
+    if (deck.audioEl && !deck.audioEl.paused) return true;
+    return deck.synthRunning;
+  }
+
+  /**
+   * Returns a deck that can take the incoming track without cutting anything
+   * audible. When every other deck is still busy the pool grows by one, which
+   * is what keeps a third-track interrupt from silencing a running fade.
+   */
+  private acquireIncomingDeck(track: Track): { index: number; deck: DeckSlot } {
+    const idle: { index: number; deck: DeckSlot }[] = [];
+    for (let index = 0; index < this.decks.length; index++) {
+      if (index === this.activeDeckIndex) continue;
+      const deck = this.decks[index];
+      if (!this.isDeckBusy(deck)) idle.push({ index, deck });
+    }
+
+    // Prefer the deck that already buffered this track: starting on a deck whose
+    // element must still load would run the fade-in while it is silent.
+    const ready = idle.find(({ deck }) => deck.preloadedUrl === track.objectUrl && deck.audioEl);
+    if (ready) return ready;
+    if (idle.length > 0) return idle[0];
+
+    const deck = this.addSpareDeck();
+    return { index: this.decks.length - 1, deck };
+  }
+
+  /** Appends a deck wired into the mix bus at silence and returns it. */
+  private addSpareDeck(): DeckSlot {
+    const deck = createEmptyDeck();
+    this.decks.push(deck);
+    this.attachDeckBus(deck);
+    return deck;
+  }
+
+  /** Wires a freshly added deck into the mix bus at silence. */
+  private attachDeckBus(deck: DeckSlot): void {
+    if (!this.ctx || !this.inputBus || deck.gainNode) return;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(this.inputBus);
+    deck.gainNode = gain;
+  }
+
+  /** Drops the spare decks once nothing is playing, so they do not pile up. */
+  private releaseSpareDecks(): void {
+    for (let index = this.decks.length - 1; index >= 2; index--) {
+      if (index === this.activeDeckIndex) continue;
+      const deck = this.decks[index];
+      this.clearFadeTimer(deck);
+      this.stopDeckPlayback(deck);
+      deck.mediaSource?.disconnect();
+      deck.gainNode?.disconnect();
+      deck.mediaSource = null;
+      deck.gainNode = null;
+      this.decks.splice(index, 1);
+      if (index < this.activeDeckIndex) this.activeDeckIndex -= 1;
+    }
+  }
+
   private stopDeckPlayback(deck: DeckSlot): void {
     if (deck.audioEl) {
       deck.audioEl.pause();
@@ -655,6 +794,7 @@ export class HiFiAudioEngine {
       this.clearFadeTimer(deck);
       this.stopDeckPlayback(deck);
     });
+    this.releaseSpareDecks();
   }
 
   private stopDeckSynthLoop(deck: DeckSlot): void {
