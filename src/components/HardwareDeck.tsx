@@ -104,6 +104,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   const [isFlickering, setIsFlickering] = useState(false);
   const [wheelHaptic, setWheelHaptic] = useState(false);
   const [activeHapticBtn, setActiveHapticBtn] = useState<string | null>(null);
+  const [pressedDock, setPressedDock] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hapticEnabled) {
@@ -258,6 +259,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
     }, 300);
   };
 
+  // The dock sinks on press. Pointer state instead of :active, which browsers do
+  // not fire for touch; dragging off the item releases it, like a native button.
+  const dockPress = (id: string) => ({
+    onPointerDown: () => setPressedDock(id),
+    onPointerUp: () => setPressedDock(null),
+    onPointerCancel: () => setPressedDock(null),
+    onPointerLeave: () =>
+      setPressedDock((current) => (current === id ? null : current)),
+  });
+
   const dockItems: {
     id: ActiveTab | 'settings';
     label: string;
@@ -269,28 +280,28 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
     {
       id: 'library',
       label: t.app.tracksShort,
-      icon: <ListMusic className="w-6 h-6" />,
+      icon: <ListMusic className="w-7 h-7" />,
       onClick: () => onSelectTab('library'),
       active: activeTab === 'library',
     },
     {
       id: 'eq',
       label: t.app.eqShort,
-      icon: <SlidersHorizontal className="w-6 h-6" />,
+      icon: <SlidersHorizontal className="w-7 h-7" />,
       onClick: () => onSelectTab('eq'),
       active: activeTab === 'eq',
     },
     {
       id: 'spectrum',
       label: t.app.dacShort,
-      icon: <Activity className="w-6 h-6" />,
+      icon: <Activity className="w-7 h-7" />,
       onClick: () => onSelectTab('spectrum'),
       active: activeTab === 'spectrum',
     },
     {
       id: 'settings',
       label: t.settings.shortLabel,
-      icon: <Cpu className="w-6 h-6 text-[var(--signal)]" />,
+      icon: <Cpu className="w-7 h-7 text-[var(--signal)]" />,
       onClick: onOpenSettings,
       active: false,
       badge: updateAvailable,
@@ -749,16 +760,19 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Bottom Monochrome Android Function Dock */}
-      <div className="mx-4 sm:mx-5 pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1">
+      <div className="mx-4 sm:mx-5 pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
         {dockItems.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={item.onClick}
-            className="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl"
+            {...dockPress(item.id)}
+            className={`dock-item flex flex-col items-center justify-center px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
+              pressedDock === item.id ? 'scale-90 translate-y-[1px]' : ''
+            }`}
           >
             <span
-              className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-150 ${
+              className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-150 ${
                 dockFloatingBevels
                   ? item.active
                     ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'

@@ -382,8 +382,13 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   backdrop-filter: none !important;
 }
 
+/*
+ * Depth mode lifts the controls off the board. The dock keeps its own, flatter
+ * treatment: the lift painted a 56x75 rounded block around four bare icons and
+ * read as four elongated empty pills.
+ */
 .oled-depth-active .haptic-btn,
-.oled-depth-active button:not(.haptic-btn):not([role="switch"]):not([aria-pressed]),
+.oled-depth-active button:not(.haptic-btn):not(.dock-item):not([role="switch"]):not([aria-pressed]),
 .oled-depth-active section > div {
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(255, 77, 0, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.24) !important;
   border-radius: 20px !important;
