@@ -78,16 +78,30 @@ export function useNativeMediaSession({
     };
   }, [available]);
 
-  // The system extrapolates the position while playing, so only track changes,
-  // play/pause and the duration need to be pushed; a seek lands here through
-  // the isPlaying/currentTime pair when playback state actually changes.
+  // The system extrapolates the position while playing, so a tick does not need
+  // to reach it. A paused deck never ticks: a seek there would otherwise leave
+  // the lock screen on the old position until playback resumed.
+  const pausedPosition = isPlaying ? -1 : Math.round(currentTime * 10);
+
   useEffect(() => {
     if (!available) return;
     updateNativeMediaSession(track, isPlaying, currentTime, duration);
-    // currentTime is intentionally not a dependency: it ticks four times a
-    // second and the notification has no progress bar to keep in sync. A seek
-    // is pushed because the deck pauses the timer while the user drags.
-  }, [available, track.id, track.title, track.artist, track.album, isPlaying, duration]);
+    // currentTime is not a dependency while playing: it ticks four times a
+    // second. `pausedPosition` is the same value quantised to a tenth of a
+    // second, and it only moves when a paused deck is seeked.
+  }, [
+    available,
+    track.id,
+    track.title,
+    track.artist,
+    track.album,
+    // A local file's cover is resolved after the track is selected, so the art
+    // arrives in a later render and has to reach the notification too.
+    track.coverUrl,
+    isPlaying,
+    duration,
+    pausedPosition,
+  ]);
 
   useEffect(
     () => () => {

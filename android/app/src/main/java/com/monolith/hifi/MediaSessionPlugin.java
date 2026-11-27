@@ -44,9 +44,10 @@ public class MediaSessionPlugin extends Plugin {
     boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
     long positionMs = secondsToMillis(call.getDouble("position", 0.0));
     long durationMs = secondsToMillis(call.getDouble("duration", 0.0));
+    String artwork = call.getString("artwork", null);
 
     MediaPlaybackService.update(
-        getContext(), title, artist, album, playing, positionMs, durationMs);
+        getContext(), title, artist, album, playing, positionMs, durationMs, artwork);
     call.resolve();
   }
 

@@ -162,7 +162,12 @@ export function useMediaSession({
 
     const now = performance.now();
     const isInitialOrReset = currentTime === 0;
-    if (!isInitialOrReset && now - lastPositionSyncAtRef.current < 900) return;
+    // While playing the position ticks four times a second, so it is throttled.
+    // A paused deck does not tick: a seek there must land at once, or the
+    // scrub bar keeps showing the old position.
+    const throttled =
+      isPlaying && !isInitialOrReset && now - lastPositionSyncAtRef.current < 900;
+    if (throttled) return;
     lastPositionSyncAtRef.current = now;
 
     try {

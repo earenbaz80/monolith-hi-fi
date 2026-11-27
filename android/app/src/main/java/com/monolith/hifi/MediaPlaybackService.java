@@ -8,12 +8,15 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Base64;
 
 /**
  * Foreground media session for the packaged Android app.
@@ -35,6 +38,8 @@ public class MediaPlaybackService extends Service {
   private static final String CHANNEL_ID = "monolith-playback";
   private static final int NOTIFICATION_ID = 0x4D48; // "MH"
   private static final long NO_SEEK = -1L;
+  /** The web layer sends a 320px thumbnail; this only guards a bigger payload. */
+  private static final int ARTWORK_MAX_PX = 512;
 
   static final String ACTION_UPDATE = "com.monolith.hifi.media.UPDATE";
   static final String ACTION_TOGGLE = "com.monolith.hifi.media.TOGGLE";
@@ -47,6 +52,7 @@ public class MediaPlaybackService extends Service {
   private static final String EXTRA_PLAYING = "playing";
   private static final String EXTRA_POSITION = "position";
   private static final String EXTRA_DURATION = "duration";
+  private static final String EXTRA_ARTWORK = "artwork";
 
   private static volatile ActionListener actionListener;
 
@@ -57,6 +63,7 @@ public class MediaPlaybackService extends Service {
   private boolean playing;
   private long positionMs;
   private long durationMs;
+  private Bitmap artwork;
 
   /** The plugin installs its listener here; a null listener just drops commands. */
   public static void setActionListener(ActionListener listener) {
@@ -71,7 +78,8 @@ public class MediaPlaybackService extends Service {
       String album,
       boolean playing,
       long positionMs,
-      long durationMs) {
+      long durationMs,
+      String artworkDataUrl) {
     Intent intent = new Intent(context, MediaPlaybackService.class);
     intent.setAction(ACTION_UPDATE);
     intent.putExtra(EXTRA_TITLE, title == null ? "" : title);
@@ -80,6 +88,7 @@ public class MediaPlaybackService extends Service {
     intent.putExtra(EXTRA_PLAYING, playing);
     intent.putExtra(EXTRA_POSITION, positionMs);
     intent.putExtra(EXTRA_DURATION, durationMs);
+    intent.putExtra(EXTRA_ARTWORK, artworkDataUrl);
     start(context, intent);
   }
 
@@ -180,6 +189,7 @@ public class MediaPlaybackService extends Service {
       playing = intent.getBooleanExtra(EXTRA_PLAYING, false);
       positionMs = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, 0L));
       durationMs = Math.max(0L, intent.getLongExtra(EXTRA_DURATION, 0L));
+      artwork = decodeArtwork(intent.getStringExtra(EXTRA_ARTWORK));
       applyState();
     }
 
@@ -191,13 +201,19 @@ public class MediaPlaybackService extends Service {
   }
 
   private void applyState() {
-    session.setMetadata(
+    MediaMetadata.Builder metadata =
         new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
             .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs)
-            .build());
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs);
+    if (artwork != null) {
+      // The lock screen reads ART for the current image and ALBUM_ART for the
+      // players that fall back to the album's own cover.
+      metadata.putBitmap(MediaMetadata.METADATA_KEY_ART, artwork);
+      metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
+    }
+    session.setMetadata(metadata.build());
 
     long actions =
         PlaybackState.ACTION_PLAY
@@ -255,6 +271,9 @@ public class MediaPlaybackService extends Service {
                 ACTION_NEXT,
                 getString(R.string.media_action_next)));
 
+    if (artwork != null) {
+      builder.setLargeIcon(artwork);
+    }
     builder.setStyle(
         new Notification.MediaStyle()
             .setMediaSession(session.getSessionToken())
@@ -346,6 +365,44 @@ public class MediaPlaybackService extends Service {
   @Override
   public IBinder onBind(Intent intent) {
     return null;
+  }
+
+  /**
+   * Decodes the JPEG thumbnail the web layer produced.
+   *
+   * A data URL is the only way a `blob:` cover can cross the bridge (Java cannot
+   * resolve one) and it is already downscaled there, so this only guards against
+   * a bigger image or a corrupt payload.
+   */
+  private static Bitmap decodeArtwork(String dataUrl) {
+    if (dataUrl == null || dataUrl.isEmpty()) {
+      return null;
+    }
+    int comma = dataUrl.indexOf(',');
+    if (comma < 0) {
+      return null;
+    }
+    try {
+      byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+      BitmapFactory.Options bounds = new BitmapFactory.Options();
+      bounds.inJustDecodeBounds = true;
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+      BitmapFactory.Options options = new BitmapFactory.Options();
+      options.inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight);
+      return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    } catch (IllegalArgumentException malformed) {
+      return null;
+    }
+  }
+
+  /** Largest power-of-two subsample that keeps the image within the cap. */
+  private static int sampleSizeFor(int width, int height) {
+    int largest = Math.max(width, height);
+    int sample = 1;
+    while (largest > 0 && largest / sample > ARTWORK_MAX_PX) {
+      sample *= 2;
+    }
+    return sample;
   }
 
   private static String valueOrEmpty(String value) {
