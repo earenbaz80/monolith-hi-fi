@@ -467,6 +467,14 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     display: none;
   }
 
+  /* Cheapest 24px left in the OLED: the waveform is 40px plus a 10px margin
+     and only loses vertical detail, while the time capsule below is the main
+     readout and its scrubber is a control that may not shrink. */
+  .oled-wave {
+    height: 20px;
+    margin-bottom: 6px;
+  }
+
   /* The knob row keeps its 206px: the dial is 204px tall and may not shrink, so
      a shorter row only makes the wheel bleed over the transport buttons. */
   .knob-row {

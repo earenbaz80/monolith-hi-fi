@@ -1008,7 +1008,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           )}
 
           {/* Live Web Audio Spectrum Analyzer */}
-          <div className="w-full h-10 mb-2.5 px-1">
+          <div className="oled-wave w-full h-10 mb-2.5 px-1">
             <canvas ref={canvasRef} className="w-full h-full block" />
           </div>
 
