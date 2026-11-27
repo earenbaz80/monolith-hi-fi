@@ -86,6 +86,7 @@ const fr: Translations = {
       fullLibrary: 'Bibliothèque complète',
       downloading: 'Téléchargement...',
       completeCovers: 'Compléter pochettes',
+      completeLyrics: 'Compléter les paroles',
       importAudio: 'Importer Audio',
       all: 'Toutes',
       newPlaylist: 'Nouvelle liste',

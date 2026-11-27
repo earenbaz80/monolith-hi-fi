@@ -86,6 +86,7 @@ const hi: Translations = {
       fullLibrary: 'पूरी लाइब्रेरी',
       downloading: 'डाउनलोड हो रहा...',
       completeCovers: 'कवर डाउनलोड करें',
+      completeLyrics: 'बोल डाउनलोड करें',
       importAudio: 'ऑडियो आयात करें',
       all: 'सभी',
       newPlaylist: 'नई सूची',

@@ -86,6 +86,7 @@ const ja: Translations = {
       fullLibrary: '全ライブラリ',
       downloading: '取得中...',
       completeCovers: '不足カバー取得',
+      completeLyrics: '不足歌詞を取得',
       importAudio: '音声インポート',
       all: 'すべて',
       newPlaylist: '新規リスト',

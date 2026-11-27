@@ -86,6 +86,7 @@ const ar: Translations = {
       fullLibrary: 'المكتبة الكاملة',
       downloading: 'جاري التنزيل...',
       completeCovers: 'إكمال الأغلفة',
+      completeLyrics: 'إكمال الكلمات',
       importAudio: 'استيراد صوت',
       all: 'الكل',
       newPlaylist: 'قائمة جديدة',

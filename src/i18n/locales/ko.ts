@@ -86,6 +86,7 @@ const ko: Translations = {
       fullLibrary: '전체 라이브러리',
       downloading: '다운로드 중...',
       completeCovers: '커버 일괄 받기',
+      completeLyrics: '가사 일괄 받기',
       importAudio: '오디오 가져오기',
       all: '전체',
       newPlaylist: '새 목록',

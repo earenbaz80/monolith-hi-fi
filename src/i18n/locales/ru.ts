@@ -86,6 +86,7 @@ const ru: Translations = {
       fullLibrary: 'Вся медиатека',
       downloading: 'Загрузка...',
       completeCovers: 'Найти обложки',
+      completeLyrics: 'Найти тексты',
       importAudio: 'Импорт аудио',
       all: 'Все',
       newPlaylist: 'Новый список',

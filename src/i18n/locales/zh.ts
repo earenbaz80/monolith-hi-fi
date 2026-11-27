@@ -86,6 +86,7 @@ const zh: Translations = {
       fullLibrary: '全部曲库',
       downloading: '下载中...',
       completeCovers: '补全封面',
+      completeLyrics: '补全歌词',
       importAudio: '导入音频',
       all: '全部',
       newPlaylist: '新建列表',

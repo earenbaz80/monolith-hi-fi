@@ -86,6 +86,7 @@ const de: Translations = {
       fullLibrary: 'Gesamte Mediathek',
       downloading: 'Lädt...',
       completeCovers: 'Fehlende Cover laden',
+      completeLyrics: 'Fehlende Songtexte laden',
       importAudio: 'Audio importieren',
       all: 'Alle',
       newPlaylist: 'Neue Liste',

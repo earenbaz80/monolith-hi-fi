@@ -120,6 +120,7 @@ export interface Translations {
     fullLibrary: string;
     downloading: string;
     completeCovers: string;
+    completeLyrics: string;
     importAudio: string;
     all: string;
     newPlaylist: string;

@@ -339,6 +339,8 @@ function MonolithApp() {
     lyricsErrors,
     autoSearchedLyricsIdsRef,
     fetchLyricsForTrack,
+    isBatchDownloadingLyrics,
+    handleDownloadAllMissingLyrics,
   } = library;
 
   const handleOpenTrackLyrics = useCallback(
@@ -984,6 +986,7 @@ function MonolithApp() {
                                 isPlaying={isPlaying}
                                 downloadingCoverIds={downloadingCoverIds}
                                 isBatchDownloadingCovers={isBatchDownloadingCovers}
+                                isBatchDownloadingLyrics={isBatchDownloadingLyrics}
                                 onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                                 onSelectRecentTrack={(id, resumeAt) =>
                                   playTrackById(id, resumeAt, isPlaying)
@@ -1000,6 +1003,9 @@ function MonolithApp() {
                                 onDownloadTrackCover={handleDownloadTrackCover}
                                 onDownloadAllMissingCovers={() =>
                                   void handleDownloadAllMissingCovers()
+                                }
+                                onDownloadAllMissingLyrics={() =>
+                                  void handleDownloadAllMissingLyrics()
                                 }
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 pendingSourceCount={pendingSourceCount}
@@ -1186,6 +1192,7 @@ function MonolithApp() {
                         isPlaying={isPlaying}
                         downloadingCoverIds={downloadingCoverIds}
                         isBatchDownloadingCovers={isBatchDownloadingCovers}
+                        isBatchDownloadingLyrics={isBatchDownloadingLyrics}
                         onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                         onSelectRecentTrack={(id, resumeAt) =>
                           playTrackById(id, resumeAt, isPlaying)
@@ -1201,6 +1208,7 @@ function MonolithApp() {
                         onRemoveTrack={handleRemoveTrack}
                         onDownloadTrackCover={handleDownloadTrackCover}
                         onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
+                        onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
                         onOpenTrackLyrics={handleOpenTrackLyrics}
                         pendingSourceCount={pendingSourceCount}
                         onRelinkSources={() => relinkSourcesRef.current?.()}

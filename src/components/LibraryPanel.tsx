@@ -46,6 +46,7 @@ interface LibraryPanelProps {
   isPlaying: boolean;
   downloadingCoverIds: Set<string>;
   isBatchDownloadingCovers: boolean;
+  isBatchDownloadingLyrics: boolean;
   onSelectTrack: (trackId: string) => void;
   onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
   onClearRecentHistory: () => void;
@@ -63,6 +64,7 @@ interface LibraryPanelProps {
   onRemoveTrack: (trackId: string) => void;
   onDownloadTrackCover: (trackId: string) => void;
   onDownloadAllMissingCovers: () => void;
+  onDownloadAllMissingLyrics: () => void;
   onOpenTrackLyrics: (trackId: string) => void;
   /** Local tracks whose folder permission expired and need a rescan. */
   pendingSourceCount: number;
@@ -126,6 +128,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   isPlaying,
   downloadingCoverIds,
   isBatchDownloadingCovers,
+  isBatchDownloadingLyrics,
   onSelectTrack,
   onSelectRecentTrack,
   onClearRecentHistory,
@@ -139,6 +142,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onRemoveTrack,
   onDownloadTrackCover,
   onDownloadAllMissingCovers,
+  onDownloadAllMissingLyrics,
   onOpenTrackLyrics,
   pendingSourceCount,
   onRelinkSources,
@@ -264,6 +268,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       : 0;
 
   const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
+  const missingLyricsCount = displayedTracks.filter((t) => !t.lyrics && !t.syncedLyrics).length;
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -369,6 +374,26 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 {isBatchDownloadingCovers
                   ? t.lib.downloading
                   : `${t.lib.completeCovers} (${missingCoversCount})`}
+              </span>
+            </button>
+          )}
+
+          {missingLyricsCount > 0 && (
+            <button
+              type="button"
+              onClick={onDownloadAllMissingLyrics}
+              disabled={isBatchDownloadingLyrics}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-[#111317] dark:text-[#F3F4F6] border border-black/15 dark:border-white/15 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+            >
+              {isBatchDownloadingLyrics ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileText className="w-3.5 h-3.5 text-[#FF4D00]" />
+              )}
+              <span>
+                {isBatchDownloadingLyrics
+                  ? t.lib.downloading
+                  : `${t.lib.completeLyrics} (${missingLyricsCount})`}
               </span>
             </button>
           )}

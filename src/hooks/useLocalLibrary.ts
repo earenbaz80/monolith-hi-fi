@@ -158,8 +158,15 @@ export function useLocalLibrary({
     handleDownloadAllMissingCovers,
   } = useCoverArt({ tracks, setTracks });
 
-  const { lyricsLoadingIds, lyricsErrors, autoSearchedLyricsIdsRef, fetchLyricsForTrack } =
-    useLyrics({ setTracks });
+  const {
+    lyricsLoadingIds,
+    lyricsErrors,
+    autoSearchedLyricsIdsRef,
+    fetchLyricsForTrack,
+    enqueueLyricsPrefetch,
+    isBatchDownloadingLyrics,
+    handleDownloadAllMissingLyrics,
+  } = useLyrics({ tracks, setTracks });
 
   // Settings persist in effects, so the toggles stay pure updaters.
   useEffect(() => {
@@ -549,6 +556,11 @@ export function useLocalLibrary({
                     if (!persisted) {
                       knownFileSignaturesRef.current.delete(sig);
                     }
+                    // Queue the lyrics only after the record exists: the lookup
+                    // writes them straight into that record for offline use.
+                    if (autoFetchMetadataRef.current && !lyrics && !syncedLyrics) {
+                      enqueueLyricsPrefetch([addedTrack]);
+                    }
                   });
 
                   if (activePlaylistId !== 'all') {
@@ -605,6 +617,7 @@ export function useLocalLibrary({
       activePlaylistId,
       currentTrackIdRef,
       engineRef,
+      enqueueLyricsPrefetch,
       fetchCoverForTrack,
       sampleRate,
       setPlaylists,
@@ -906,5 +919,8 @@ export function useLocalLibrary({
     lyricsErrors,
     autoSearchedLyricsIdsRef,
     fetchLyricsForTrack,
+    enqueueLyricsPrefetch,
+    isBatchDownloadingLyrics,
+    handleDownloadAllMissingLyrics,
   };
 }
