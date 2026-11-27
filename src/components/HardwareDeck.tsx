@@ -547,9 +547,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 {t.deck.vol}
               </span>
               <span
-                className={`font-orbitron text-[25px] font-bold leading-none tabular-nums mt-0.5 transition-colors duration-100 ${
-                  isFlickering ? `text-[#FFD7C2] ${flickerClass}` : 'text-white'
-                }`}
+                className={`font-orbitron font-bold leading-none tabular-nums mt-0.5 transition-colors duration-100 ${
+                  // Three Orbitron digits at 25px run past the dark core and into the
+                  // gauge arc; at max volume they drop to 20px and stay inside the disc.
+                  volPercent >= 100 ? 'text-[20px]' : 'text-[25px]'
+                } ${isFlickering ? `text-[#FFD7C2] ${flickerClass}` : 'text-white'}`}
               >
                 {volPercent}
               </span>
