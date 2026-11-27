@@ -26,7 +26,7 @@ const SYNTH_TICK_MS = 25;
 /** Steps are queued this far ahead of the audio clock (seconds). */
 const SYNTH_LOOKAHEAD_SECONDS = 0.12;
 
-function createEqualPowerFadeInCurve(): Float32Array {
+export function createEqualPowerFadeInCurve(): Float32Array {
   const curve = new Float32Array(CURVE_STEPS);
   for (let i = 0; i < CURVE_STEPS; i++) {
     const t = i / (CURVE_STEPS - 1);
@@ -35,13 +35,32 @@ function createEqualPowerFadeInCurve(): Float32Array {
   return curve;
 }
 
-function createEqualPowerFadeOutCurve(startGain = 1.0): Float32Array {
+export function createEqualPowerFadeOutCurve(startGain = 1.0): Float32Array {
   const curve = new Float32Array(CURVE_STEPS);
   for (let i = 0; i < CURVE_STEPS; i++) {
     const t = i / (CURVE_STEPS - 1);
     curve[i] = startGain * Math.cos(t * Math.PI * 0.5);
   }
   return curve;
+}
+
+/**
+ * Replaces whatever the parameter was doing with a single equal-power curve.
+ *
+ * The curve's first sample is the level it starts from, so no `setValueAtTime`
+ * goes with it: a value event at the curve's own start time is exactly what
+ * makes Chrome throw `NotSupportedError` ("setValueCurveAtTime overlaps
+ * setValueAtTime") and abort the fade mid-crossfade. `cancelScheduledValues`
+ * first clears every event from `now` on, which is what the curve needs.
+ */
+export function scheduleFadeCurve(
+  param: AudioParam,
+  curve: Float32Array,
+  now: number,
+  duration: number
+): void {
+  param.cancelScheduledValues(now);
+  param.setValueCurveAtTime(curve, now, duration);
 }
 
 interface DeckSlot {
@@ -450,14 +469,13 @@ export class HiFiAudioEngine {
       }
       this.clearFadeTimer(outgoingDeck);
 
-      // Schedule equal-power fade-out on outgoing deck
+      // Schedule equal-power fade-out on outgoing deck, from the level it is
+      // already attenuating to (a fade started over an unfinished one).
       if (outgoingDeck.gainNode) {
-        const g = outgoingDeck.gainNode.gain;
-        const currentVal = g.value;
-        g.cancelScheduledValues(now);
-        g.setValueAtTime(currentVal, now);
-        g.setValueCurveAtTime(
-          createEqualPowerFadeOutCurve(Math.max(0.01, currentVal)),
+        const currentVal = Math.max(0.01, outgoingDeck.gainNode.gain.value);
+        scheduleFadeCurve(
+          outgoingDeck.gainNode.gain,
+          createEqualPowerFadeOutCurve(currentVal),
           now,
           fadeDur
         );
@@ -471,10 +489,12 @@ export class HiFiAudioEngine {
       // Switch active deck and schedule equal-power fade-in
       this.activeDeckIndex = incomingIdx;
       if (incomingDeck.gainNode) {
-        const g = incomingDeck.gainNode.gain;
-        g.cancelScheduledValues(now);
-        g.setValueAtTime(0, now);
-        g.setValueCurveAtTime(createEqualPowerFadeInCurve(), now, fadeDur);
+        scheduleFadeCurve(
+          incomingDeck.gainNode.gain,
+          createEqualPowerFadeInCurve(),
+          now,
+          fadeDur
+        );
       }
 
       this.beginPlaybackOnDeck(incomingDeck, track, seekSeconds, onEnded, onTimeUpdate);
