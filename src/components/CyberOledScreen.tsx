@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Box,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CloudDownload,
@@ -16,7 +17,11 @@ import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
 import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
+import { fitCanvas, watchCanvasSize } from '../utils/canvasSurface';
+import { formatTime } from '../utils/formatTime';
+import { describePlaybackRate } from '../utils/rateStatus';
 import { themeSignal } from '../utils/theme';
+import { useLyricsFollow } from '../hooks/useLyricsFollow';
 import { AutoScrollText } from './AutoScrollText';
 
 interface CyberOledScreenProps {
@@ -31,6 +36,12 @@ interface CyberOledScreenProps {
   autoGain: boolean;
   autoGainTrimDb: number;
   actualSampleRate: number;
+  /** Rate the browser was asked for; differs from `actualSampleRate` when it refused. */
+  requestedSampleRate: number | null;
+  /** Output device label, or null when this browser cannot choose one. */
+  outputLabel: string | null;
+  /** True while the graph is being rebuilt at another rate. */
+  rateChangePending: boolean;
   showLyrics: boolean;
   lyricsLoading: boolean;
   lyricsError: string | null;
@@ -43,13 +54,6 @@ interface CyberOledScreenProps {
   onSearchLyrics: (artist: string, title: string) => void;
   onSelectTrack: (trackId: string) => void;
   onStepTrack: (delta: -1 | 1) => void;
-}
-
-function formatTime(sec: number): string {
-  if (!isFinite(sec) || sec < 0) return '00:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 const CAROUSEL_3D_STORAGE_KEY = 'monolith-carousel-3d-v1';
@@ -66,6 +70,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   autoGain,
   autoGainTrimDb,
   actualSampleRate,
+  requestedSampleRate,
+  outputLabel,
+  rateChangePending,
   showLyrics,
   lyricsLoading,
   lyricsError,
@@ -81,7 +88,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<number[]>(new Array(36).fill(0));
-  const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const [failedCoverKeys, setFailedCoverKeys] = useState<Set<string>>(() => new Set());
   const [manualArtist, setManualArtist] = useState(
     track.artist === 'ARCHIVO LOCAL' ? '' : track.artist
@@ -124,6 +130,20 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     cyclePreference: cycleDeepOled,
   } = useDeepOled();
   const { t } = useI18n();
+  // Honest rate label: the page only knows its own graph, never the DAC behind it.
+  const computedRate = describePlaybackRate(track, actualSampleRate, requestedSampleRate);
+  // While the graph is fading out to be rebuilt at another rate, the numbers on
+  // screen still belong to the old graph: keep showing them instead of calling
+  // the newcomer resampled before it has even been asked for its rate.
+  const lastRateRef = useRef(computedRate);
+  if (!rateChangePending) lastRateRef.current = computedRate;
+  const rateReadout = rateChangePending ? lastRateRef.current : computedRate;
+  // Position printed under the clock. The deck owns the only seek control, so
+  // this is a readout: a hairline of ink, no rail, no thumb, no hit area.
+  const progressPct =
+    isFinite(duration) && duration > 0
+      ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
+      : 0;
   const lastSpectrumDrawRef = useRef<number>(0);
   // A swipe starts on the carousel container and ends with a click on whichever
   // card is under the finger; without this guard that click also changes track.
@@ -143,11 +163,64 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   }, [track.id, track.artist, track.title]);
 
   useEffect(() => {
-    let rafId = 0;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    let rafId = 0;
+
+    // One frame at the canvas' own CSS box and device pixel ratio. The bitmap is
+    // measured here, not once at mount, so the bars stay crisp when the compact
+    // height shrinks the strip, the panel changes width or the window moves to a
+    // display with another pixel ratio.
+    const drawFrame = () => {
+      const box = fitCanvas(canvas, deepOledActive ? 1 : window.devicePixelRatio || 1);
+      if (!box) return;
+      const { width, height, dpr } = box;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const data = getSpectrumData();
+      const barCount = 36;
+      const gap = 3;
+      const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
+      // Canvas cannot resolve CSS variables, so the scheme accent comes resolved.
+      const accentColor = themeSignal();
+
+      for (let i = 0; i < barCount; i++) {
+        const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / barCount, 1.35) * 64));
+        const raw = isPlaying ? data[binIndex] / 255 : 0.04;
+        const barH = Math.max(2, raw * (height - 6));
+
+        if (deepOledActive) {
+          const x = i * (barWidth + gap);
+          const y = height - barH;
+          ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.36)';
+          ctx.fillRect(x, y, barWidth, barH);
+        } else {
+          if (barH > peaksRef.current[i]) {
+            peaksRef.current[i] = barH;
+          } else {
+            peaksRef.current[i] = Math.max(2, peaksRef.current[i] - 0.55);
+          }
+
+          const x = i * (barWidth + gap);
+          const y = height - barH;
+
+          ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.85)';
+          ctx.fillRect(x, y, barWidth, barH);
+
+          const peakY = Math.max(1, height - peaksRef.current[i] - 2);
+          ctx.fillStyle = accentColor;
+          ctx.fillRect(x, peakY, barWidth, 1.5);
+        }
+      }
+
+      ctx.restore();
+    };
 
     const render = (now: number) => {
       if (deepOledActive && isPlaying && now - lastSpectrumDrawRef.current < 165) {
@@ -156,57 +229,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
       }
       lastSpectrumDrawRef.current = now;
 
-      const dpr = deepOledActive ? 1 : window.devicePixelRatio || 1;
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      if (width > 0 && height > 0) {
-        if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-          canvas.width = Math.round(width * dpr);
-          canvas.height = Math.round(height * dpr);
-        }
-
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, width, height);
-
-        const data = getSpectrumData();
-        const barCount = 36;
-        const gap = 3;
-        const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
-        // Canvas cannot resolve CSS variables, so the scheme accent comes resolved.
-        const accentColor = themeSignal();
-
-        for (let i = 0; i < barCount; i++) {
-          const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / barCount, 1.35) * 64));
-          const raw = isPlaying ? data[binIndex] / 255 : 0.04;
-          const barH = Math.max(2, raw * (height - 6));
-
-          if (deepOledActive) {
-            const x = i * (barWidth + gap);
-            const y = height - barH;
-            ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.36)';
-            ctx.fillRect(x, y, barWidth, barH);
-          } else {
-            if (barH > peaksRef.current[i]) {
-              peaksRef.current[i] = barH;
-            } else {
-              peaksRef.current[i] = Math.max(2, peaksRef.current[i] - 0.55);
-            }
-
-            const x = i * (barWidth + gap);
-            const y = height - barH;
-
-            ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.85)';
-            ctx.fillRect(x, y, barWidth, barH);
-
-            const peakY = Math.max(1, height - peaksRef.current[i] - 2);
-            ctx.fillStyle = accentColor;
-            ctx.fillRect(x, peakY, barWidth, 1.5);
-          }
-        }
-
-        ctx.restore();
-      }
+      drawFrame();
 
       // A paused analyser redraws the same static frame, so stop the loop and
       // let the isPlaying dependency restart it. Keeping 60 fps alive while
@@ -217,9 +240,20 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
       rafId = window.requestAnimationFrame(render);
     };
 
+    // The compact height, the panel width and the pixel ratio all change the
+    // bitmap without touching this effect's deps, and a paused track never
+    // repaints: watch the surface and repaint on change.
+    const stopWatchingSize = watchCanvasSize(canvas, drawFrame);
+
     lastSpectrumDrawRef.current = 0;
+    // Paint the first frame synchronously so the default 300x150 bitmap never
+    // reaches the screen even when the first animation frame is delayed.
+    drawFrame();
     rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      stopWatchingSize();
+    };
   }, [deepOledActive, getSpectrumData, isPlaying]);
 
   const syncedLines = useMemo(() => {
@@ -240,14 +274,19 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     return idx;
   }, [currentTime, syncedLines]);
 
-  useEffect(() => {
-    if (showLyrics && isPlaying && activeLineIndex >= 0 && activeLyricRef.current) {
-      activeLyricRef.current.scrollIntoView({
-        behavior: shouldReduceMotion ? 'auto' : 'smooth',
-        block: 'center',
-      });
-    }
-  }, [activeLineIndex, isPlaying, shouldReduceMotion, showLyrics]);
+  // The reader scrolls its own list (never the page) and lets go as soon as the
+  // user scrolls by hand; the pill below re-arms it.
+  const {
+    listProps: lyricsListProps,
+    activeRef: activeLyricRef,
+    following: lyricsFollowing,
+    resume: resumeLyricsFollow,
+  } = useLyricsFollow({
+    activeIndex: activeLineIndex,
+    isPlaying: isPlaying && showLyrics,
+    reducedMotion: Boolean(shouldReduceMotion),
+    resetKey: track.id,
+  });
 
   const plainLyrics = useMemo(() => {
     if (track.lyrics) return track.lyrics;
@@ -255,9 +294,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     return '';
   }, [track.lyrics, track.syncedLyrics]);
 
-  const now = new Date();
-  const dayStr = t.oled.days[now.getDay()];
-  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const currentCoverKey = `${track.id}::${track.coverUrl ?? ''}`;
   const showCover = Boolean(track.coverUrl) && !failedCoverKeys.has(currentCoverKey);
 
@@ -277,6 +313,52 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
       : deepOledPreference === 'off'
         ? t.oled.deepOledOff
         : t.oled.deepOledAuto;
+
+  // The two mode switches print at the free right end of each view's strip, not
+  // in the audio readout row: together they took ~110px of that line and pushed
+  // the readout into a third row, which the carousel then had to pay for.
+  const oledToggles = (
+    <>
+      {cycleDeepOled && (
+        <button
+          type="button"
+          onClick={cycleDeepOled}
+          title={deepOledTitle}
+          aria-label={deepOledTitle}
+          aria-pressed={deepOledActive}
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
+            deepOledActive
+              ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
+              : deepOledPreference === 'off'
+                ? 'bg-black/40 border-white/10 text-neutral-500 hover:text-neutral-300'
+                : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
+          }`}
+        >
+          <MoonStar className="w-3 h-3 shrink-0" />
+          <span>OLED</span>
+        </button>
+      )}
+
+      {!showLyrics && (
+        <button
+          type="button"
+          onClick={() => setCarousel3D((prev) => !prev)}
+          aria-pressed={carousel3D}
+          aria-label={carousel3D ? t.oled.carouselDisable : t.oled.carouselEnable}
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
+            carousel3D
+              ? deepOledActive
+                ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
+                : 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
+              : 'bg-white/10 border-white/15 text-neutral-200 hover:bg-white/15'
+          }`}
+        >
+          <Box className="w-3 h-3 shrink-0" />
+          <span>3D</span>
+        </button>
+      )}
+    </>
+  );
 
   const carouselQueue = queueTracks.length > 0 ? queueTracks : [track];
   const currentQueueIdx = Math.max(
@@ -400,86 +482,46 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           />
         </svg>
 
-        <div className="oled-bay relative z-10 px-5 sm:px-6 pt-5 pb-6 flex flex-col justify-between min-h-[364px]">
-          {/* Top Row: Geometric Day/Codec Marker + Live Sample Rate */}
-          <div className="flex items-start justify-between gap-2.5">
-            <div>
-              <div className="w-7 h-[3px] bg-[var(--signal)] mb-1.5" />
-              <div className="font-display text-xl font-bold tracking-[0.14em] leading-none text-white flex items-center gap-2">
-                <span>{dayStr}</span>
-                <span className="text-xs font-mono font-medium tracking-normal text-neutral-400">
-                  {track.format}
+        <div className="oled-bay relative z-10 px-5 sm:px-6 pt-3 pb-4 sm:pt-5 sm:pb-6 flex flex-col justify-between min-h-0 sm:min-h-[364px]">
+          {/* Top Row: the audio readout keeps the whole line for itself. It used
+              to share it with the OLED/3D switches, which cost it ~110px and a
+              third row; two rows is its cap now and the height it gives back
+              belongs to the carousel. */}
+          <div className="flex w-full flex-col gap-0.5 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight text-neutral-400 tabular-nums">
+            <div className="flex min-w-0 items-center gap-x-1.5">
+              <span className="text-white font-medium whitespace-nowrap">
+                {track.bitDepth} / {track.sampleRate}
+                <span className="text-neutral-600 ml-1.5" aria-hidden="true">
+                  ·
                 </span>
-              </div>
+              </span>
+              <span className="min-w-0 truncate" title={rateReadout.title}>
+                {deepOledActive ? (
+                  <span className="text-[var(--signal)]/90">
+                    {isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}
+                    {deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''}
+                  </span>
+                ) : (
+                  <>
+                    {rateReadout.tag} · {gainMode}
+                    {autoGain
+                      ? ` · AGC ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
+                      : ''}
+                  </>
+                )}
+              </span>
             </div>
-
-            <div className="flex items-start gap-2">
-              <div className="bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] rounded-xl px-3 py-1.5 text-right font-mono text-[10px] leading-tight text-neutral-400 tabular-nums">
-                <div className="text-white font-medium">
-                  {track.bitDepth} / {track.sampleRate}
-                </div>
-                <div className="text-neutral-400 mt-0.5">
-                  {deepOledActive ? (
-                    <span className="text-[var(--signal)]/90">
-                      {isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}
-                      {deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''}
-                    </span>
-                  ) : (
-                    <>
-                      DAC {Math.round(actualSampleRate / 1000)}kHz · {gainMode}
-                      {autoGain
-                        ? ` · AGC ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
-                        : ''}
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {cycleDeepOled && (
-                <button
-                  type="button"
-                  onClick={cycleDeepOled}
-                  title={deepOledTitle}
-                  aria-label={deepOledTitle}
-                  aria-pressed={deepOledActive}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
-                    deepOledActive
-                      ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
-                      : deepOledPreference === 'off'
-                        ? 'bg-black/40 border-white/10 text-neutral-500 hover:text-neutral-300'
-                        : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
-                  }`}
-                >
-                  <MoonStar className="w-3 h-3 shrink-0" />
-                  <span>OLED</span>
-                </button>
-              )}
-
-              {!showLyrics && (
-                <button
-                  type="button"
-                  onClick={() => setCarousel3D((prev) => !prev)}
-                  aria-pressed={carousel3D}
-                  aria-label={carousel3D ? t.oled.carouselDisable : t.oled.carouselEnable}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
-                    carousel3D
-                      ? deepOledActive
-                        ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
-                        : 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
-                      : 'bg-white/10 border-white/15 text-neutral-200 hover:bg-white/15'
-                  }`}
-                >
-                  <Box className="w-3 h-3 shrink-0" />
-                  <span>3D</span>
-                </button>
-              )}
-            </div>
+            {outputLabel && (
+              <span className="min-w-0 truncate text-neutral-500" title={outputLabel}>
+                OUT {outputLabel}
+              </span>
+            )}
           </div>
 
           {/* Center Chamber: Toggle smoothly between Album Cover Art and OLED Lyrics Reader */}
           {showLyrics ? (
             <div
-              className={`my-2.5 flex-1 flex flex-col min-h-[208px] max-h-[222px] rounded-xl border border-white/12 p-3 ${
+              className={`oled-lyrics relative my-2.5 flex-1 flex flex-col min-h-[208px] max-h-[222px] rounded-xl border border-white/12 p-3 ${
                 deepOledActive ? 'bg-black' : 'bg-[#0D0F14]/90'
               }`}
             >
@@ -495,19 +537,22 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         : t.oled.lyricsSearching}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={onToggleLyrics}
-                  aria-label={t.oled.backToCover}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[10px] font-medium text-neutral-200 transition-colors cursor-pointer shrink-0"
-                >
-                  <X className="w-3 h-3" />
-                  <span>{t.oled.coverShort}</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {oledToggles}
+                  <button
+                    type="button"
+                    onClick={onToggleLyrics}
+                    aria-label={t.oled.backToCover}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[10px] font-medium text-neutral-200 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>{t.oled.coverShort}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Scrollable Lyrics Content */}
-              <div className="flex-1 overflow-y-auto hw-scroll pr-1 select-text">
+              <div {...lyricsListProps} className="flex-1 overflow-y-auto hw-scroll pr-1 select-text">
                 {lyricsLoading ? (
                   <div className="h-full min-h-[140px] flex flex-col items-center justify-center gap-2 text-center">
                     <Loader2 className="w-5 h-5 text-[var(--signal)] animate-spin" />
@@ -586,17 +631,28 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   </form>
                 )}
               </div>
+
+              {!lyricsFollowing && syncedLines.length > 0 && (
+                <button
+                  type="button"
+                  onClick={resumeLyricsFollow}
+                  className="absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[9px] font-mono font-semibold tracking-wider text-[var(--signal)] shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:bg-[var(--signal)] hover:text-white transition-colors cursor-pointer"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                  <span>{t.oled.followLive}</span>
+                </button>
+              )}
             </div>
           ) : carousel3D ? (
             /* Center Hero: Interactive 3D CoverFlow Carousel (Swipe or Tap Side Covers) */
-            <div className="oled-stage my-2 flex flex-col justify-between min-h-[196px]">
+            <div className="oled-stage my-1 sm:my-2 flex flex-col justify-between min-h-[196px]">
               <div
                 onPointerDown={handleCoverPointerDown}
                 onPointerMove={handleCoverPointerMove}
                 onPointerUp={finishCoverDrag}
                 onPointerCancel={finishCoverDrag}
                 aria-label={t.oled.carouselEnable}
-                className={`oled-track relative h-[162px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
+                className={`oled-track relative h-[192px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
                   isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
@@ -742,7 +798,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           zIndex,
                           transformStyle: 'preserve-3d',
                         }}
-                        className="oled-cover absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] select-none"
+                        className="oled-cover absolute w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] select-none"
                       >
                         {cardBody}
                       </motion.div>
@@ -776,7 +832,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="oled-cover absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
+                      className="oled-cover absolute w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>
@@ -821,30 +877,34 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   </span>
                 </div>
 
-                {carouselQueue.length > 1 && (
-                  <div className="flex items-center gap-1" aria-hidden="true">
-                    {carouselQueue.slice(0, 7).map((qTrack) => {
-                      const active = qTrack.id === track.id;
-                      return (
-                        <span
-                          key={qTrack.id}
-                          className={`h-1 rounded-full transition-all duration-200 ${
-                            active ? 'w-3.5 bg-[var(--signal)]' : 'w-1 bg-white/25'
-                          }`}
-                        />
-                      );
-                    })}
-                    {carouselQueue.length > 7 && (
-                      <span className="font-mono text-[9px] text-neutral-400 tabular-nums ml-0.5">
-                        +{carouselQueue.length - 7}
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {carouselQueue.length > 1 && (
+                    <div className="flex items-center gap-1" aria-hidden="true">
+                      {carouselQueue.slice(0, 7).map((qTrack) => {
+                        const active = qTrack.id === track.id;
+                        return (
+                          <span
+                            key={qTrack.id}
+                            className={`h-1 rounded-full transition-all duration-200 ${
+                              active ? 'w-3.5 bg-[var(--signal)]' : 'w-1 bg-white/25'
+                            }`}
+                          />
+                        );
+                      })}
+                      {carouselQueue.length > 7 && (
+                        <span className="font-mono text-[9px] text-neutral-400 tabular-nums ml-0.5">
+                          +{carouselQueue.length - 7}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                <span className="font-mono text-[9px] text-neutral-400 tabular-nums whitespace-nowrap">
-                  {currentQueueIdx + 1}/{carouselQueue.length} · {t.oled.swipeHint}
-                </span>
+                  <span className="font-mono text-[9px] text-neutral-400 tabular-nums whitespace-nowrap">
+                    {currentQueueIdx + 1}/{carouselQueue.length}
+                  </span>
+
+                  <div className="flex items-center gap-1.5">{oledToggles}</div>
+                </div>
               </div>
             </div>
           ) : (
@@ -870,7 +930,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     : { type: 'spring', stiffness: 360, damping: 28 }
                 }
                 style={{ perspective: deepOledActive ? 'none' : 700 }}
-                className={`oled-cover-hero relative w-[150px] h-[150px] sm:w-[162px] sm:h-[162px] shrink-0 touch-pan-y ${
+                className={`oled-cover-hero relative w-[164px] h-[164px] sm:w-[176px] sm:h-[176px] shrink-0 touch-pan-y ${
                   deepOledActive ? '' : 'drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]'
                 } ${isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'}`}
               >
@@ -991,6 +1051,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   </div>
                 </div>
 
+                <div className="flex items-center gap-1.5">{oledToggles}</div>
+
                 <div className="pt-2 border-t border-white/10">
                   <p className="text-[10px] leading-[1.38] text-neutral-300 font-normal line-clamp-3">
                     {track.notes}
@@ -1008,49 +1070,29 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           )}
 
           {/* Live Web Audio Spectrum Analyzer */}
-          <div className="oled-wave w-full h-10 mb-2.5 px-1">
+          <div className="oled-wave w-full h-8 sm:h-10 mb-1.5 sm:mb-2.5 px-1">
             <canvas ref={canvasRef} className="w-full h-full block" />
           </div>
 
-          {/* Safety Orange Central Timecode Capsule + Interactive Scrubber */}
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex items-center justify-center gap-3 w-full">
-              <span className="font-mono text-[10px] text-neutral-400 tabular-nums w-10 text-right">
-                {formatTime(currentTime)}
-              </span>
-
-              <div
-                className={`px-5 py-1 rounded-lg font-display text-base sm:text-lg font-bold tracking-[0.12em] leading-none tabular-nums ${
-                  deepOledActive
-                    ? 'bg-[#CC3D00] text-white shadow-none'
-                    : 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-white shadow-[0_6px_22px_rgba(var(--signal-rgb),0.48),inset_0_1px_0_rgba(255,255,255,0.35)]'
-                }`}
-              >
-                {formatTime(currentTime)} / {formatTime(duration)}
-              </div>
-
-              <span className="font-mono text-[10px] text-neutral-400 tabular-nums w-10">
-                -{formatTime(Math.max(0, duration - currentTime))}
+          {/* Timecode readout only: the seek slider moved under the transport
+              buttons in the deck, so the screen reports state and the deck owns
+              the single control. The rule under the clock is that state drawn:
+              one hairline of ink, square ends, no thumb, nothing to grab. */}
+          <div className="oled-clock relative flex items-end justify-end w-full px-1 pb-[3px] h-5">
+            <div className="font-display text-[15px] font-bold leading-none tabular-nums text-white">
+              {formatTime(currentTime)}
+              <span className="ml-1 font-mono text-[11px] font-medium text-neutral-500">
+                / {formatTime(duration)}
               </span>
             </div>
-
-            {/* Interactive precision scrub track */}
-            <div className="w-full px-1 relative flex items-center h-5 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
-              <div className="w-full h-[3px] bg-white/15 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[var(--signal)] transition-[width] duration-100"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <input
-                type="range"
-                aria-label={t.oled.seekAria}
-                min={0}
-                max={Math.max(1, duration)}
-                step={0.1}
-                value={currentTime}
-                onChange={(e) => onSeek(Number(e.target.value))}
-                className="hifi-slider absolute inset-0 w-full opacity-0 cursor-pointer"
+            {/* Pinned out of flow so the clock can never squeeze it away. */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-1 bottom-px h-px overflow-hidden bg-white/[0.14]"
+            >
+              <span
+                className="absolute inset-y-0 left-0 bg-[var(--signal)] transition-[width] duration-150 ease-linear"
+                style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>

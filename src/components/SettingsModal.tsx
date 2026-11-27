@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Settings,
   Sliders,
+  Speaker,
   Trash2,
   X,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import { LanguageCode } from '../i18n/translations';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
+import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
@@ -71,6 +73,13 @@ interface SettingsModalProps {
   onToggleAutoGain: () => void;
   crossfadeDuration: number;
   onChangeCrossfadeDuration: (seconds: number) => void;
+  /** False on browsers whose AudioContext has no `setSinkId`. */
+  outputSupported: boolean;
+  outputDevices: OutputDevice[];
+  outputDeviceId: string | null;
+  onSelectOutputDevice: (deviceId: string) => void;
+  onRefreshOutputDevices: () => void;
+  outputError: boolean;
   libraryFolders: LibraryFolderRecord[];
   localTracksCount: number;
   isScanningLibrary: boolean;
@@ -118,6 +127,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAutoGain,
   crossfadeDuration,
   onChangeCrossfadeDuration,
+  outputSupported,
+  outputDevices,
+  outputDeviceId,
+  onSelectOutputDevice,
+  onRefreshOutputDevices,
+  outputError,
   libraryFolders,
   localTracksCount,
   isScanningLibrary,
@@ -158,6 +173,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showFeedConfig, setShowFeedConfig] = useState(false);
   const [pathDraft, setPathDraft] = useState('');
   const crossfadeId = useId();
+  const outputSelectId = useId();
   const langSelectId = useId();
   const customPathId = useId();
 
@@ -686,6 +702,58 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     10s
                   </span>
                 </div>
+              </div>
+
+              {/* Output device */}
+              <div className="py-3.5 space-y-2">
+                <label htmlFor={outputSelectId} className="flex items-center gap-2 text-xs font-semibold">
+                  <Speaker
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      outputSupported ? 'text-[var(--signal)]' : 'text-neutral-400 dark:text-neutral-500'
+                    }`}
+                  />
+                  <span>{t.settings.outputLabel}</span>
+                  <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
+                    {t.settings.outputDesc}
+                  </span>
+                </label>
+
+                {outputSupported ? (
+                  <div className="flex items-center gap-2">
+                    <select
+                      id={outputSelectId}
+                      value={outputDeviceId ?? ''}
+                      onChange={(e) => onSelectOutputDevice(e.target.value)}
+                      className="h-9 px-3 min-w-0 flex-1 truncate rounded-lg bg-white dark:bg-[#23262F] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] border border-black/10 dark:border-white/12 focus:outline-none focus:ring-1 focus:ring-[var(--signal)] cursor-pointer"
+                    >
+                      <option value="">{t.settings.outputDefault}</option>
+                      {outputDevices.map((device, index) => (
+                        <option key={device.deviceId || `output-${index}`} value={device.deviceId}>
+                          {device.label || `#${index + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={onRefreshOutputDevices}
+                      title={t.settings.outputRefresh}
+                      aria-label={t.settings.outputRefresh}
+                      className="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border border-black/10 dark:border-white/12 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.outputUnsupported}
+                  </p>
+                )}
+
+                {outputSupported && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {outputError ? t.settings.outputError : t.settings.outputPermission}
+                  </p>
+                )}
               </div>
 
               {/* Gain Stage */}

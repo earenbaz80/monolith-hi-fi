@@ -28,6 +28,13 @@ import {
   UpdateStatus,
 } from './services/updateChecker';
 import { ActiveTab, Playlist, RecentPlaybackEntry } from './types/audio';
+import {
+  isOutputSelectionSupported,
+  listOutputDevices,
+  loadStoredOutputDevice,
+  OutputDevice,
+  storeOutputDevice,
+} from './utils/outputDevices';
 import { isNativeShell } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 
@@ -178,6 +185,13 @@ function MonolithApp() {
   const playbackRef = useRef<ReturnType<typeof usePlaybackQueue> | null>(null);
 
   const [sampleRate, setSampleRate] = useState<number>(48000);
+  /** Rate the browser was asked for, to tell a native graph from a resampled one. */
+  const [requestedSampleRate, setRequestedSampleRate] = useState<number | null>(null);
+  /** Output device the graph plays into; null follows the system default. */
+  const [outputDeviceId, setOutputDeviceId] = useState<string | null>(() => loadStoredOutputDevice());
+  const [outputDevices, setOutputDevices] = useState<OutputDevice[]>([]);
+  const [outputDeviceError, setOutputDeviceError] = useState<boolean>(false);
+  const outputSelectionSupported = isOutputSelectionSupported();
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
   const [desktopConsoleTab, setDesktopConsoleTab] = useState<
     'library' | 'eq' | 'spectrum' | 'lyrics'
@@ -187,6 +201,82 @@ function MonolithApp() {
   // Stable identity so the EQ hook keeps its callbacks between renders.
   const getEngineInstance = useCallback(() => engineRef.current, []);
 
+  const refreshOutputDevices = useCallback(async () => {
+    if (!isOutputSelectionSupported()) return;
+    try {
+      setOutputDevices(await listOutputDevices());
+    } catch {
+      setOutputDevices([]);
+    }
+  }, []);
+
+  const handleSelectOutputDevice = useCallback(
+    async (deviceId: string) => {
+      const previous = outputDeviceId;
+      const next = deviceId ? deviceId : null;
+      const engine = engineRef.current;
+
+      // Nothing is playing yet: the engine is built later and takes the id then.
+      if (!engine) {
+        setOutputDeviceId(next);
+        storeOutputDevice(next);
+        return;
+      }
+
+      const applied = await engine.setOutputDevice(next);
+      // A device the browser refuses must not stay selected: the deck would
+      // name an output the signal never reaches.
+      if (!applied) {
+        void engine.setOutputDevice(previous);
+        setOutputDeviceError(true);
+        return;
+      }
+      setOutputDeviceId(next);
+      storeOutputDevice(next);
+      setOutputDeviceError(false);
+    },
+    [outputDeviceId]
+  );
+
+  const outputDeviceLabel = useMemo(() => {
+    if (!outputSelectionSupported) return null;
+    if (!outputDeviceId) return t.settings.outputDefault;
+    const index = outputDevices.findIndex((device) => device.deviceId === outputDeviceId);
+    if (index >= 0) return outputDevices[index].label || `#${index + 1}`;
+    // The saved device is gone (unplugged) or the browser still hides its name.
+    return `#${outputDeviceId.slice(0, 4)}`;
+  }, [outputSelectionSupported, outputDeviceId, outputDevices, t.settings.outputDefault]);
+
+  // Names only appear once the browser grants a permission, and devices come
+  // and go (a USB DAC plugged in, Bluetooth connected), so the list is read on
+  // mount and again whenever the browser says the device set changed.
+  useEffect(() => {
+    void (async () => {
+      if (!isOutputSelectionSupported()) return;
+      let devices: OutputDevice[] = [];
+      try {
+        devices = await listOutputDevices();
+      } catch {
+        devices = [];
+      }
+      setOutputDevices(devices);
+
+      // A device saved in an earlier session may be gone: the deck must not keep
+      // naming an output the signal will never reach. An empty list means the
+      // browser is still hiding the devices, so the choice is left alone.
+      const stored = loadStoredOutputDevice();
+      if (stored && devices.length > 0 && !devices.some((device) => device.deviceId === stored)) {
+        setOutputDeviceId(null);
+        storeOutputDevice(null);
+      }
+    })();
+
+    const media = navigator.mediaDevices;
+    if (!media?.addEventListener) return;
+    const onDeviceChange = () => void refreshOutputDevices();
+    media.addEventListener('devicechange', onDeviceChange);
+    return () => media.removeEventListener('devicechange', onDeviceChange);
+  }, [refreshOutputDevices]);
   const {
     eqGains,
     activePresetId,
@@ -260,6 +350,8 @@ function MonolithApp() {
     analogWarmth,
     sampleRate,
     setSampleRate,
+    setRequestedSampleRate,
+    outputDeviceId,
     setRecentHistory,
     relinkSourcesRef,
     onToggleLyrics: handleToggleLyrics,
@@ -825,7 +917,7 @@ function MonolithApp() {
           </header>
 
           {/* Main Responsive Workspace */}
-          <main className="app-main flex-1 w-full max-w-7xl mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
+          <main className="app-main flex-1 w-full max-w-7xl 2xl:max-w-[1760px] mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
             {/* LEFT COLUMN: Sculpted Android Hi-Fi Hardware Chassis */}
             <section
               aria-label={t.app.playerAria}
@@ -844,7 +936,7 @@ function MonolithApp() {
                 </div>
 
                 {/* Inner Screen Container */}
-                <div className="w-full min-h-dvh sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                <div className="w-full min-h-[calc(100dvh-2px)] sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div className={activeTab === 'player' ? '' : 'hidden lg:block'}>
                     <CyberOledScreen
@@ -859,6 +951,9 @@ function MonolithApp() {
                       autoGain={autoGain}
                       autoGainTrimDb={autoGainTrimDb}
                       actualSampleRate={sampleRate}
+                      requestedSampleRate={requestedSampleRate}
+                      outputLabel={outputDeviceLabel}
+                      rateChangePending={engineRef.current?.hasPendingRateChange() ?? false}
                       showLyrics={showLyrics}
                       lyricsLoading={lyricsLoadingIds.has(currentTrack.id)}
                       lyricsError={lyricsErrors[currentTrack.id] ?? null}
@@ -877,6 +972,9 @@ function MonolithApp() {
                     <HardwareDeck
                       track={currentTrack}
                       isPlaying={isPlaying}
+                      currentTime={currentTime}
+                      duration={duration}
+                      onSeek={handleSeek}
                       volume={volume}
                       gainMode={gainMode}
                       pureDirect={pureDirect}
@@ -1294,6 +1392,12 @@ function MonolithApp() {
             onToggleAutoGain={handleToggleAutoGain}
             crossfadeDuration={crossfadeDuration}
             onChangeCrossfadeDuration={handleChangeCrossfadeDuration}
+            outputSupported={outputSelectionSupported}
+            outputDevices={outputDevices}
+            outputDeviceId={outputDeviceId}
+            onSelectOutputDevice={(deviceId) => void handleSelectOutputDevice(deviceId)}
+            onRefreshOutputDevices={() => void refreshOutputDevices()}
+            outputError={outputDeviceError}
             libraryFolders={libraryFolders}
             localTracksCount={tracks.filter((trk) => trk.sourceType === 'file').length}
             isScanningLibrary={isScanningLibrary}

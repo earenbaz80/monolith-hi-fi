@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import {
+  ChevronDown,
   CloudDownload,
   Disc3,
   FileText,
@@ -13,6 +14,7 @@ import {
 import { Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
+import { useLyricsFollow } from '../hooks/useLyricsFollow';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
 
@@ -45,7 +47,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
     track.artist === 'ARCHIVO LOCAL' ? '' : track.artist
   );
   const [queryTitle, setQueryTitle] = useState(track.title);
-  const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setQueryArtist(track.artist === 'ARCHIVO LOCAL' ? '' : track.artist);
@@ -70,14 +71,19 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
     return idx;
   }, [currentTime, syncedLines]);
 
-  useEffect(() => {
-    if (isPlaying && activeLineIndex >= 0 && activeLineRef.current) {
-      activeLineRef.current.scrollIntoView({
-        behavior: shouldReduceMotion ? 'auto' : 'smooth',
-        block: 'center',
-      });
-    }
-  }, [activeLineIndex, isPlaying, shouldReduceMotion]);
+  // Same follow as the OLED reader: it scrolls this list only, and releases as
+  // soon as the reader scrolls by hand.
+  const {
+    listProps: lyricsListProps,
+    activeRef: activeLineRef,
+    following: lyricsFollowing,
+    resume: resumeLyricsFollow,
+  } = useLyricsFollow({
+    activeIndex: activeLineIndex,
+    isPlaying,
+    reducedMotion: Boolean(shouldReduceMotion),
+    resetKey: track.id,
+  });
 
   const plainText = useMemo(() => {
     if (track.lyrics) return track.lyrics;
@@ -202,7 +208,10 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           intensity="subtle"
           className="rounded-2xl"
         />
-        <div className="relative z-10 flex-1 min-h-0 rounded-2xl bg-[#090A0C] text-white border border-white/10 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] p-5 overflow-y-auto hw-scroll">
+        <div
+          {...lyricsListProps}
+          className="relative z-10 flex-1 min-h-0 rounded-2xl bg-[#090A0C] text-white border border-white/10 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] p-5 overflow-y-auto hw-scroll"
+        >
           {lyricsLoading ? (
             <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center gap-3 text-neutral-400">
               <Loader2 className="w-7 h-7 text-[var(--signal)] animate-spin" />
@@ -268,6 +277,17 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             </div>
           )}
         </div>
+
+        {!lyricsFollowing && syncedLines.length > 0 && (
+          <button
+            type="button"
+            onClick={resumeLyricsFollow}
+            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[10px] font-semibold tracking-wide text-[var(--signal)] shadow-[0_8px_20px_rgba(0,0,0,0.55)] hover:bg-[var(--signal)] hover:text-white transition-colors cursor-pointer"
+          >
+            <ChevronDown className="w-3.5 h-3.5" />
+            <span>{t.oled.followLive}</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -18,10 +18,14 @@ import {
 import { ActiveTab, GainMode, RepeatMode, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import { AutoScrollText } from './AutoScrollText';
+import { formatTime } from '../utils/formatTime';
 
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  onSeek: (seconds: number) => void;
   volume: number; // 0..1
   gainMode: GainMode;
   pureDirect: boolean;
@@ -54,6 +58,9 @@ interface HardwareDeckProps {
 export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   track,
   isPlaying,
+  currentTime,
+  duration,
+  onSeek,
   volume,
   gainMode,
   pureDirect,
@@ -189,6 +196,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   }, []);
 
   const volPercent = Math.round(volume * 100);
+  const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+  const railInk = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 19, 23, 0.18)';
   const dbReadout = volume <= 0.01 ? '-∞ dB' : `${(20 * Math.log10(volume)).toFixed(1)} dB`;
   const flickerClass = isFlickering
     ? flickerPhase === 'a'
@@ -311,11 +320,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   return (
     <div
       dir="ltr"
-      className="deck-shell relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-4 select-none transition-colors duration-200"
+      className="deck-shell relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-3 sm:pb-4 select-none transition-colors duration-200"
       style={{ overflowX: 'clip' }}
     >
       {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
-      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 mb-2.5 -mt-3 relative z-20">
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 mb-1.5 sm:mb-2.5 -mt-3 relative z-20">
         <div
           className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-3 py-1 flex items-center gap-2 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
           style={{
@@ -405,7 +414,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP */}
-      <div className="knob-row relative flex items-center min-h-[206px] mb-3 pr-4 sm:pr-5">
+      <div className="knob-row relative flex items-center min-h-[206px] mb-2 sm:mb-3 pr-4 sm:pr-5">
         {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
         <div className="relative w-[82px] h-[204px] shrink-0">
           {/* Deep recessed pocket shadow cast onto the deck surface */}
@@ -681,8 +690,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         </div>
       </div>
 
-      {/* Full-Width Centered Primary Transport Controls Row */}
-      <div className="flex items-center justify-center gap-3.5 px-4 sm:px-5 mb-3.5">
+      {/* Full-Width Centered Primary Transport Controls Row. */}
+      <div className="relative flex items-center justify-center gap-3.5 px-4 sm:px-5 mb-1.5 sm:mb-2">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
@@ -757,10 +766,62 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             <Repeat className="w-5 h-5 relative z-10" />
           )}
         </button>
+
+      </div>
+
+      {/* Seek ladder: played part solid signal, the rest dashed rail ticks, glowing
+          playhead on top. The clock rides the ends of this 16px row: pinned over
+          the transport it used to print on top of shuffle and repeat as soon as
+          the card narrowed, and a row of its own would cost the carousel air. */}
+      <div className="px-4 sm:px-5 mb-2 sm:mb-3 flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-500 dark:text-neutral-400"
+        >
+          {formatTime(currentTime)}
+        </span>
+        <div className="relative flex-1 min-w-0 flex items-center h-4 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
+          <div
+            aria-hidden="true"
+            className="w-full h-[6px] overflow-hidden rounded-full"
+            style={{
+              backgroundImage: `repeating-linear-gradient(90deg, ${railInk} 0px, ${railInk} 3px, transparent 3px, transparent 6px)`,
+            }}
+          >
+            <div
+              className="h-full rounded-r-full bg-gradient-to-r from-[var(--signal-lo)] to-[var(--signal-hi)] transition-[width] duration-100"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 h-[11px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-1 ring-black/30 shadow-[0_0_8px_rgba(var(--signal-rgb),0.85)] transition-[left] duration-100 dark:ring-white/30"
+            style={{ left: `${progressPct}%` }}
+          />
+          <input
+            type="range"
+            aria-label={t.deck.seekAria}
+            aria-valuetext={t.deck.seekValue
+              .replace('{current}', formatTime(currentTime))
+              .replace('{total}', formatTime(duration))}
+            min={0}
+            max={Math.max(1, duration)}
+            step={0.1}
+            value={currentTime}
+            onChange={(e) => onSeek(Number(e.target.value))}
+            className="hifi-slider absolute inset-0 w-full opacity-0 cursor-pointer"
+          />
+        </div>
+        <span
+          aria-hidden="true"
+          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-500 dark:text-neutral-400"
+        >
+          -{formatTime(Math.max(0, duration - currentTime))}
+        </span>
       </div>
 
       {/* Bottom Monochrome Android Function Dock */}
-      <div className="mx-4 sm:mx-5 pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
+      <div className="mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
         {dockItems.map((item) => (
           <button
             key={item.id}

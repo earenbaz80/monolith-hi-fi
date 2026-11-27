@@ -3,6 +3,7 @@ import { MoonStar, Pause, Play } from 'lucide-react';
 import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
+import { CanvasBox, fitCanvas, paintWhenLaid, watchCanvasSize } from '../utils/canvasSurface';
 import { themeSignal, themeSignalAlpha } from '../utils/theme';
 import { AmbientGlow } from './AmbientGlow';
 
@@ -22,6 +23,9 @@ interface SpectrumConsoleProps {
 }
 
 type WaterfallPalette = 'amber' | 'phosphor';
+
+/** Sample styles for the top display: the flat trace, or the wireframe ridge. */
+type SpectrumDisplay = 'vector' | 'mesh';
 
 function interpolateStops(
   t: number,
@@ -85,6 +89,138 @@ const FREQ_TICKS = [
   { hz: 16000, label: '16kHz' },
 ];
 
+interface SpectrumFrame {
+  freq: Uint8Array;
+  width: number;
+  height: number;
+  playing: boolean;
+  deepOled: boolean;
+}
+
+interface VectorFrame extends SpectrumFrame {
+  wave: Uint8Array;
+}
+
+/** Points of the MESH ridge across the canvas. */
+const MESH_POINTS = 48;
+
+/**
+ * Ridge heights for one frame. The gamma keeps the bass from turning the left
+ * third into a solid wall that hides every layer. Computed once and shared by
+ * the sheets, the wireframe and the facets instead of three times per point.
+ */
+function meshHeights({ freq, playing }: SpectrumFrame): Float32Array {
+  const heights = new Float32Array(MESH_POINTS + 1);
+  for (let i = 0; i <= MESH_POINTS; i++) {
+    const bin = Math.min(freq.length - 1, Math.floor(Math.pow(i / MESH_POINTS, 1.7) * 90));
+    const raw = playing ? freq[bin] / 255 : 0.03;
+    heights[i] = Math.pow(Math.min(1, raw), 1.55);
+  }
+  return heights;
+}
+
+/** MESH: the spectrum repeated as translucent sheets in perspective. */
+function drawSpectrumMesh(ctx: CanvasRenderingContext2D, frame: SpectrumFrame): void {
+  const { width: w, height: h, deepOled } = frame;
+  const layers = deepOled ? 3 : 4;
+  const stepY = deepOled ? 10 : 13;
+  const frontBase = h - 5;
+  const amp = h * 0.62;
+  const heights = meshHeights(frame);
+  const xAt = (i: number) => (i / MESH_POINTS) * w;
+  const yAt = (i: number, k: number) => frontBase - k * stepY - heights[i] * amp * (1 - k * 0.14);
+
+  // Sheets first, so no stroke is ever buried under a later fill.
+  for (let k = layers; k >= 0; k--) {
+    const baseY = frontBase - k * stepY;
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    for (let i = 0; i <= MESH_POINTS; i++) ctx.lineTo(xAt(i), yAt(i, k));
+    ctx.lineTo(w, baseY);
+    ctx.closePath();
+    // Only a whisper of ink under each crest: at 0.2 the front sheet flooded
+    // the whole stack and the five layers read as one solid block.
+    ctx.fillStyle = themeSignalAlpha(k === 0 ? (deepOled ? 0.02 : 0.04) : 0.022);
+    ctx.fill();
+  }
+
+  // Then the wireframe, back to front.
+  for (let k = layers; k >= 0; k--) {
+    const isFront = k === 0;
+    ctx.beginPath();
+    for (let i = 0; i <= MESH_POINTS; i++) {
+      if (i === 0) ctx.moveTo(xAt(i), yAt(i, k));
+      else ctx.lineTo(xAt(i), yAt(i, k));
+    }
+    // A real ladder of depth: at 0.18 the back crests read as dust above the
+    // front one, so the stack looked like a single line with a halo.
+    ctx.strokeStyle = isFront ? themeSignal() : themeSignalAlpha(0.26 + (layers - k) * 0.1);
+    ctx.lineWidth = isFront ? (deepOled ? 1.5 : 2) : 1;
+    if (isFront && !deepOled) {
+      // A hot leading edge, not a bloom: 14px of blur over a 112px strip ate
+      // the layers behind it and turned the ridge into a haze.
+      ctx.shadowColor = themeSignalAlpha(0.28);
+      ctx.shadowBlur = 9;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Sparse facets: every sixth point wires two layers, which keeps the grid
+  // readable without turning the floor into a hatch.
+  ctx.strokeStyle = themeSignalAlpha(0.12);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = layers; k > 0; k--) {
+    for (let i = 0; i <= MESH_POINTS; i += 6) {
+      ctx.moveTo(xAt(i), yAt(i, k));
+      ctx.lineTo(xAt(i), yAt(i, k - 1));
+    }
+  }
+  ctx.stroke();
+}
+
+/** VECTOR: flat trace, the FFT bars behind the live oscilloscope line. */
+function drawSpectrumVector(ctx: CanvasRenderingContext2D, frame: VectorFrame): void {
+  const { freq, wave, width: w, height: h, playing, deepOled } = frame;
+
+  // Subtle reference grid
+  ctx.strokeStyle = deepOled ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  // Background FFT bars (omitted in Deep OLED to reduce pixel power)
+  if (!deepOled) {
+    const bars = 48;
+    const barWidth = w / bars;
+    const hotBar = themeSignalAlpha(0.35);
+    for (let i = 0; i < bars; i++) {
+      const idx = Math.min(freq.length - 1, Math.floor((i / bars) * 90));
+      const val = playing ? freq[idx] / 255 : 0.03;
+      const barHeight = val * (h * 0.72);
+      ctx.fillStyle = val > 0.7 ? hotBar : 'rgba(255, 255, 255, 0.1)';
+      ctx.fillRect(i * barWidth + 1, h - barHeight, Math.max(1, barWidth - 2), barHeight);
+    }
+  }
+
+  // Live Oscilloscope trace
+  ctx.beginPath();
+  ctx.strokeStyle = deepOled && !playing ? themeSignalAlpha(0.45) : themeSignal();
+  ctx.lineWidth = deepOled ? 1.5 : 2;
+  const slice = w / wave.length;
+  for (let i = 0; i < wave.length; i++) {
+    const v = playing ? wave[i] / 128.0 : 1.0;
+    const y = (v * h) / 2;
+    if (i === 0) ctx.moveTo(0, y);
+    else ctx.lineTo(i * slice, y);
+  }
+  ctx.stroke();
+}
+
+
 export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
   track,
   isPlaying,
@@ -105,6 +241,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
   const peakHzRef = useRef<HTMLSpanElement | null>(null);
 
   const [palette, setPalette] = useState<WaterfallPalette>('amber');
+  const [display, setDisplay] = useState<SpectrumDisplay>('vector');
   const [isFrozen, setIsFrozen] = useState<boolean>(false);
   const {
     active: deepOledActive,
@@ -126,66 +263,54 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Measuring is its own step: the observer and the window resize put the
+    // bitmap right without the loop taking part, and the loop only asks for
+    // frames.
+    const measure = () => fitCanvas(canvas, deepOledActive ? 1 : window.devicePixelRatio || 1);
+
+    const paint = (box: CanvasBox) => {
+      const { width: w, height: h, dpr } = box;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const freq = getSpectrumData();
+      if (display === 'mesh') {
+        drawSpectrumMesh(ctx, {
+          freq,
+          width: w,
+          height: h,
+          playing: isPlaying,
+          deepOled: deepOledActive,
+        });
+      } else {
+        drawSpectrumVector(ctx, {
+          freq,
+          wave: getWaveformData(),
+          width: w,
+          height: h,
+          playing: isPlaying,
+          deepOled: deepOledActive,
+        });
+      }
+
+      ctx.restore();
+    };
+
+    const repaint = () => {
+      const box = measure();
+      if (!box) return;
+      paint(box);
+    };
+
     const draw = (now: number) => {
       if (deepOledActive && isPlaying && now - lastWaveDrawRef.current < 200) {
         rafId = window.requestAnimationFrame(draw);
         return;
       }
       lastWaveDrawRef.current = now;
-
-      const dpr = deepOledActive ? 1 : window.devicePixelRatio || 1;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (w > 0 && h > 0 && (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr))) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-
-      if (w > 0 && h > 0) {
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, w, h);
-
-        // Subtle reference grid
-        ctx.strokeStyle = deepOledActive ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.07)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, h / 2);
-        ctx.lineTo(w, h / 2);
-        ctx.stroke();
-
-        const freq = getSpectrumData();
-        const wave = getWaveformData();
-
-        // Background FFT bars (omitted in Deep OLED to reduce pixel power)
-        if (!deepOledActive) {
-          const bars = 48;
-          const bw = w / bars;
-          for (let i = 0; i < bars; i++) {
-            const idx = Math.min(freq.length - 1, Math.floor((i / bars) * 90));
-            const val = isPlaying ? freq[idx] / 255 : 0.03;
-            const bh = val * (h * 0.72);
-            ctx.fillStyle = val > 0.7 ? themeSignalAlpha(0.35) : 'rgba(255, 255, 255, 0.1)';
-            ctx.fillRect(i * bw + 1, h - bh, Math.max(1, bw - 2), bh);
-          }
-        }
-
-        // Live Oscilloscope trace
-        ctx.beginPath();
-        ctx.strokeStyle = deepOledActive && !isPlaying ? themeSignalAlpha(0.45) : themeSignal();
-        ctx.lineWidth = deepOledActive ? 1.5 : 2;
-        const slice = w / wave.length;
-        for (let i = 0; i < wave.length; i++) {
-          const v = isPlaying ? wave[i] / 128.0 : 1.0;
-          const y = (v * h) / 2;
-          if (i === 0) ctx.moveTo(0, y);
-          else ctx.lineTo(i * slice, y);
-        }
-        ctx.stroke();
-
-        ctx.restore();
-      }
-
+      repaint();
       // Static frame while paused: stop the loop (restarted by the isPlaying dependency).
       if (!isPlaying) {
         return;
@@ -193,10 +318,17 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
       rafId = window.requestAnimationFrame(draw);
     };
 
+    const stopWatchingSize = watchCanvasSize(canvas, repaint);
+    // First frame as soon as there is a box, without waiting for the loop.
+    const stopFirstFrame = paintWhenLaid(measure, paint);
     lastWaveDrawRef.current = 0;
     rafId = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [deepOledActive, getSpectrumData, getWaveformData, isPlaying]);
+    return () => {
+      stopFirstFrame();
+      window.cancelAnimationFrame(rafId);
+      stopWatchingSize();
+    };
+  }, [deepOledActive, display, getSpectrumData, getWaveformData, isPlaying]);
 
   // Waterfall Spectrogram live canvas (cascading top -> bottom with logarithmic frequency mapping)
   useEffect(() => {
@@ -235,12 +367,16 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
     let rafId = 0;
     let frameCounter = 0;
 
-    const renderWaterfall = (now: number) => {
-      if (deepOledActive && isPlaying && now - lastWaterfallDrawRef.current < 330) {
-        rafId = window.requestAnimationFrame(renderWaterfall);
-        return;
-      }
-      lastWaterfallDrawRef.current = now;
+    // Same split as the oscilloscope: the box is measured and the bitmap set
+    // before any of the row work, so a resize lands immediately instead of
+    // waiting behind a full repaint.
+    const measure = () => fitCanvas(displayCanvas, deepOledActive ? 1 : window.devicePixelRatio || 1);
+
+    const paintWaterfall = (advance: boolean) => {
+      const box = measure();
+      if (!box) return;
+      const { width: w, height: h, dpr } = box;
+
       frameCounter++;
       const freq = getSpectrumData();
       const nyquist = actualSampleRate / 2;
@@ -269,7 +405,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
         }
       }
 
-      const shouldAdvance = !isFrozen && (!reducedMotion || frameCounter % 6 === 0);
+      const shouldAdvance = advance && !isFrozen && (!reducedMotion || frameCounter % 6 === 0);
 
       if (shouldAdvance) {
         // Shift existing waterfall history downward by ROW_STEP pixels
@@ -311,44 +447,42 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
         bctx.putImageData(rowImg, 0, 0);
       }
 
-      // Draw scaled buffer onto visible Hi-DPI canvas with subtle analog graticule overlay
-      const dpr = deepOledActive ? 1 : window.devicePixelRatio || 1;
-      const w = displayCanvas.clientWidth;
-      const h = displayCanvas.clientHeight;
-      if (w > 0 && h > 0 && (displayCanvas.width !== Math.round(w * dpr) || displayCanvas.height !== Math.round(h * dpr))) {
-        displayCanvas.width = Math.round(w * dpr);
-        displayCanvas.height = Math.round(h * dpr);
-      }
+      // Draw the scaled buffer onto the visible canvas at its own box and ratio.
+      displayCtx.save();
+      displayCtx.scale(dpr, dpr);
+      displayCtx.imageSmoothingEnabled = !deepOledActive;
+      displayCtx.drawImage(buffer, 0, 0, w, h);
 
-      if (w > 0 && h > 0) {
-        displayCtx.save();
-        displayCtx.scale(dpr, dpr);
-        displayCtx.imageSmoothingEnabled = !deepOledActive;
-        displayCtx.drawImage(buffer, 0, 0, w, h);
-
-        if (!deepOledActive) {
-          // Subtle CRT vertical frequency graticules
-          displayCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-          displayCtx.lineWidth = 1;
-          for (const tick of FREQ_TICKS) {
-            const tx = ((Math.log10(tick.hz) - logMin) / (logMax - logMin)) * w;
-            if (tx > 6 && tx < w - 6) {
-              displayCtx.beginPath();
-              displayCtx.moveTo(Math.round(tx) + 0.5, 0);
-              displayCtx.lineTo(Math.round(tx) + 0.5, h);
-              displayCtx.stroke();
-            }
+      if (!deepOledActive) {
+        // Subtle CRT vertical frequency graticules
+        displayCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        displayCtx.lineWidth = 1;
+        for (const tick of FREQ_TICKS) {
+          const tx = ((Math.log10(tick.hz) - logMin) / (logMax - logMin)) * w;
+          if (tx > 6 && tx < w - 6) {
+            displayCtx.beginPath();
+            displayCtx.moveTo(Math.round(tx) + 0.5, 0);
+            displayCtx.lineTo(Math.round(tx) + 0.5, h);
+            displayCtx.stroke();
           }
-
-          // Top glowing scanline highlight along newest spectral frame
-          displayCtx.fillStyle =
-            palette === 'amber' ? 'rgba(255, 130, 60, 0.22)' : 'rgba(130, 245, 165, 0.2)';
-          displayCtx.fillRect(0, 0, w, 1.5);
         }
 
-        displayCtx.restore();
+        // Top glowing scanline highlight along newest spectral frame
+        displayCtx.fillStyle =
+          palette === 'amber' ? 'rgba(255, 130, 60, 0.22)' : 'rgba(130, 245, 165, 0.2)';
+        displayCtx.fillRect(0, 0, w, 1.5);
       }
 
+      displayCtx.restore();
+    };
+
+    const renderWaterfall = (now: number) => {
+      if (deepOledActive && isPlaying && now - lastWaterfallDrawRef.current < 330) {
+        rafId = window.requestAnimationFrame(renderWaterfall);
+        return;
+      }
+      lastWaterfallDrawRef.current = now;
+      paintWaterfall(true);
       // Static frame while paused: stop the loop (restarted by the isPlaying dependency).
       if (!isPlaying) {
         return;
@@ -356,9 +490,20 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
       rafId = window.requestAnimationFrame(renderWaterfall);
     };
 
+    // A resize repaints the history at the new size without advancing it.
+    const handleResize = () => paintWaterfall(false);
+    const stopWatchingSize = watchCanvasSize(displayCanvas, handleResize);
+    // Same as the oscilloscope: a repaint once the box exists, without advancing
+    // the history.
+    const stopFirstFrame = paintWhenLaid(measure, () => paintWaterfall(false));
     lastWaterfallDrawRef.current = 0;
+    paintWaterfall(true);
     rafId = window.requestAnimationFrame(renderWaterfall);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      stopFirstFrame();
+      window.cancelAnimationFrame(rafId);
+      stopWatchingSize();
+    };
   }, [actualSampleRate, colorLut, deepOledActive, getSpectrumData, isFrozen, isPlaying, palette, t.spec.idle]);
 
   const deepOledReasonText =
@@ -458,8 +603,28 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
             deepOledActive ? 'bg-black border border-white/10' : 'bg-[#090A0C] shadow-inner'
           }`}
         >
-          <div className="flex items-center justify-between mb-1.5 font-mono text-[10px] text-neutral-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 font-mono text-[10px] text-neutral-400">
             <span>{t.spec.oscTitle}</span>
+
+            {/* Sample style: same live data, two instruments. */}
+            <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-white/[0.04] border border-white/10">
+              {(['vector', 'mesh'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setDisplay(mode)}
+                  aria-pressed={display === mode}
+                  className={`px-1.5 py-0.5 rounded font-mono text-[9px] tracking-wider transition-colors cursor-pointer ${
+                    display === mode
+                      ? 'bg-[var(--signal)] text-white'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {mode.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
             <span className="text-[var(--signal)] tabular-nums">
               {deepOledActive
                 ? isPlaying

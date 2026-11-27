@@ -800,7 +800,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   {t.lib.noRecentSessions}
                 </p>
               ) : (
-                <div className="pt-2 pb-1 flex items-stretch gap-2 overflow-x-auto hw-scroll px-1 -mx-1">
+                /* `contain: inline-size` keeps this strip's width out of its
+                   ancestors' min-content: seven 224px cards add up to 1624px and
+                   that number climbed through every block up to the console card,
+                   pushing the deck 346px off screen. */
+                <div className="pt-2 pb-1 flex items-stretch gap-2 overflow-x-auto hw-scroll px-1 -mx-1 [contain:inline-size]">
                   {resolvedRecentSessions.map(({ entry, track, containerName }) => {
                     const isCurrent = track.id === currentTrackId;
                     const canResume = entry.resumeAt > 5 && entry.resumeAt < track.duration - 5;

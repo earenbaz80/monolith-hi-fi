@@ -128,6 +128,10 @@ export interface PlaybackQueueOptions {
   analogWarmth: boolean;
   sampleRate: number;
   setSampleRate: Dispatch<SetStateAction<number>>;
+  /** Rate last requested from the browser (null when nothing asked for one). */
+  setRequestedSampleRate: Dispatch<SetStateAction<number | null>>;
+  /** Output device picked in settings; null follows the system default. */
+  outputDeviceId: string | null;
   setRecentHistory: Dispatch<SetStateAction<RecentPlaybackEntry[]>>;
   relinkSourcesRef: MutableRefObject<(() => void) | null>;
   /** Keyboard shortcut for the lyrics panel (L). */
@@ -151,6 +155,8 @@ export function usePlaybackQueue({
   analogWarmth,
   sampleRate,
   setSampleRate,
+  setRequestedSampleRate,
+  outputDeviceId,
   setRecentHistory,
   relinkSourcesRef,
   onToggleLyrics,
@@ -358,6 +364,15 @@ export function usePlaybackQueue({
       engineRef.current.setCrossfadeDuration(crossfadeDuration);
       engineRef.current.setAutoGainEnabled(autoGain);
       engineRef.current.setLowPowerMode(deepOled.active);
+      // The engine is built lazily, on the first play: the saved output device
+      // has to be handed to it here, before it opens its first context.
+      void engineRef.current.setOutputDevice(outputDeviceId);
+      // The graph may be built later (a rate change fades out first), so the
+      // rate shown in the UI comes from the engine, not from a read after start.
+      engineRef.current.onSampleRateChange((rate, requested) => {
+        setSampleRate(rate);
+        setRequestedSampleRate(requested);
+      });
       engineRef.current.setOnAutoGainChange((trimDb, lufs) => {
         setAutoGainTrimDb(trimDb);
         setPerceivedLufs(lufs);
@@ -374,6 +389,7 @@ export function usePlaybackQueue({
     engineRef,
     eqGains,
     gainMode,
+    outputDeviceId,
     pureDirect,
     volume,
   ]);
@@ -448,7 +464,6 @@ export function usePlaybackQueue({
         },
         crossfade && crossfadeDuration > 0
       );
-      setSampleRate(engine.getActualSampleRate());
     },
     [
       activePlaylistId,
@@ -459,7 +474,6 @@ export function usePlaybackQueue({
       getEngine,
       recordRecentPlayback,
       relinkSourcesRef,
-      setSampleRate,
       tracks,
       updateRecentResumePosition,
     ]
@@ -615,16 +629,8 @@ export function usePlaybackQueue({
       engine.resume(currentTrack, currentTime, onEnded, onTimeUpdate);
     }
     setIsPlaying(true);
-    setSampleRate(engine.getActualSampleRate());
     recordRecentPlayback(currentTrack.id, currentTime, activePlaylistId);
-  }, [
-    activePlaylistId,
-    currentTime,
-    currentTrack,
-    getEngine,
-    recordRecentPlayback,
-    setSampleRate,
-  ]);
+  }, [activePlaylistId, currentTime, currentTrack, getEngine, recordRecentPlayback]);
 
   const pauseCurrent = useCallback(() => {
     const engine = getEngine();

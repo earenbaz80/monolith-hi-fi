@@ -74,11 +74,13 @@ export interface Translations {
     pause: string;
     next: string;
     repeatAria: string;
+    seekAria: string;
+    /** Spoken position of the scrubber: `{current}` and `{total}` as mm:ss. */
+    seekValue: string;
     upload: string;
     off: string;
   };
   oled: {
-    days: [string, string, string, string, string, string, string];
     carouselEnable: string;
     carouselDisable: string;
     deepOledAuto: string;
@@ -107,7 +109,7 @@ export interface Translations {
     carouselPrev: string;
     carouselNext: string;
     switchToTrack: string;
-    seekAria: string;
+    followLive: string;
     directBypass: string;
     analogWarmth: string;
     tenBandDsp: string;
@@ -306,6 +308,13 @@ export interface Translations {
     audioTitle: string;
     autoGainDesc: string;
     gainStageLabel: string;
+    outputLabel: string;
+    outputDesc: string;
+    outputDefault: string;
+    outputUnsupported: string;
+    outputPermission: string;
+    outputRefresh: string;
+    outputError: string;
     dspModeLabel: string;
     libraryTitle: string;
     librarySummary: string;
