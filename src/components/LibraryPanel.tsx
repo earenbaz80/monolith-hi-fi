@@ -30,6 +30,11 @@ import { useI18n } from '../context/LanguageContext';
 import { Translations } from '../i18n/translations';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
+import { useVirtualRows, ROW_PITCH } from '../hooks/useVirtualRows';
+
+/** Above this many rows the list renders a window instead of every row. */
+const VIRTUALIZE_ABOVE = 80;
+const ROW_GAP_ABOVE = 6;
 
 interface LibraryPanelProps {
   tracks: Track[];
@@ -225,6 +230,38 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       })
     );
   }, [activePlaylist, addedOrder, searchQuery, sortKey, trackMap, tracks]);
+
+  // A 400-track list used to mount 400 rows at once, which blocked the main
+  // thread for seconds when the search was cleared. Short lists keep the full
+  // render (and its entry animations); long ones render just the window.
+  const virtualizeRows = displayedTracks.length > VIRTUALIZE_ABOVE;
+  const {
+    listRef: trackListRef,
+    start: firstVisibleRow,
+    end: lastVisibleRow,
+  } = useVirtualRows(displayedTracks.length, virtualizeRows);
+  // The range comes from a scroll measurement, so it can be stale for a frame
+  // while the list changes under it (clearing a search is the worst case).
+  // Clamping here guarantees a full window of rows no matter what the last
+  // measurement said, so the list can never render itself empty with a huge
+  // spacer in front.
+  const minWindow = Math.min(displayedTracks.length, 14);
+  const windowStart = virtualizeRows
+    ? Math.max(0, Math.min(firstVisibleRow, displayedTracks.length - minWindow))
+    : 0;
+  const windowEnd = virtualizeRows
+    ? Math.max(
+        windowStart,
+        Math.min(Math.max(lastVisibleRow, windowStart + minWindow), displayedTracks.length)
+      )
+    : displayedTracks.length;
+  const visibleTracks = displayedTracks.slice(windowStart, windowEnd);
+  const rowsAbovePad =
+    windowStart > 0 ? windowStart * ROW_PITCH - ROW_GAP_ABOVE : 0;
+  const rowsBelowPad =
+    windowEnd < displayedTracks.length
+      ? (displayedTracks.length - windowEnd) * ROW_PITCH - ROW_GAP_ABOVE
+      : 0;
 
   const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
 
@@ -900,7 +937,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )}
 
       {/* Track List */}
-      <div className="flex-1 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1">
+      <div
+        ref={trackListRef}
+        // Scroll anchoring would shift the page when rows above the viewport are
+        // replaced by the top spacer, and that shift made the window jump to the
+        // end of the list. The spacers already keep the height stable.
+        style={{ overflowAnchor: 'none' }}
+        className="flex-1 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1"
+      >
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#111317] dark:text-[#F3F4F6]">
@@ -923,8 +967,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             )}
           </div>
         ) : (
-          <AnimatePresence initial={false}>
-            {displayedTracks.map((trk, idx) => {
+          <>
+            {rowsAbovePad > 0 && (
+              <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsAbovePad }} />
+            )}
+            <AnimatePresence initial={false}>
+            {visibleTracks.map((trk, rowIndex) => {
+              const idx = virtualizeRows ? windowStart + rowIndex : rowIndex;
               const isCurrent = trk.id === currentTrackId;
               const isCoverDownloading = downloadingCoverIds.has(trk.id);
               const isAssigning = assigningTrackId === trk.id;
@@ -940,9 +989,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   }
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={
-                    shouldReduceMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: -6, scale: 0.98 }
+                    // A row leaving the window must not linger animating out.
+                    virtualizeRows
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -6, scale: 0.98 }
                   }
                   transition={{
                     duration: 0.18,
@@ -1241,7 +1293,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 </motion.div>
               );
             })}
-          </AnimatePresence>
+            </AnimatePresence>
+            {rowsBelowPad > 0 && (
+              <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsBelowPad }} />
+            )}
+          </>
         )}
       </div>
     </div>
