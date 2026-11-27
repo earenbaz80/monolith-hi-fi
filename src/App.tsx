@@ -1113,7 +1113,7 @@ function MonolithApp() {
             <section
               aria-label={t.app.consoleAria}
               dir={dir}
-              className="hidden lg:flex flex-1 flex-col bg-[#F2F3F5] dark:bg-[#181A20] rounded-[32px] p-6 shadow-[0_28px_64px_rgba(17,19,23,0.16),0_8px_20px_rgba(17,19,23,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_rgba(0,0,0,0.62),0_8px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)] border border-white/80 dark:border-white/10 min-h-[690px] transition-colors duration-200"
+              className="hidden lg:flex flex-1 2xl:max-w-[800px] flex-col bg-[#F2F3F5] dark:bg-[#181A20] rounded-[32px] p-6 shadow-[0_28px_64px_rgba(17,19,23,0.16),0_8px_20px_rgba(17,19,23,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_rgba(0,0,0,0.62),0_8px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)] border border-white/80 dark:border-white/10 min-h-[690px] transition-colors duration-200"
             >
               {/* Console Top Strip */}
               <div className="flex items-center justify-between gap-4 mb-5">
