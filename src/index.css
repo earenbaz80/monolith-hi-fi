@@ -36,6 +36,132 @@
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * Colour schemes
+ * Functional accents read --signal, so a scheme redefines the token
+ * instead of every component. light and dark keep the studio palette;
+ * phosphor and amber add a CRT display treatment below.
+ * ------------------------------------------------------------------ */
+:root {
+  --signal: #ff4d00;
+  --signal-rgb: 255, 77, 0;
+  --signal-hi: #ff611a;
+  --signal-lo: #e64500;
+  --signal-flash: #ff7538;
+  --crt-hue: 0deg;
+}
+
+:root[data-theme="phosphor"] {
+  --signal: #38ff9c;
+  --signal-rgb: 56, 255, 156;
+  --signal-hi: #7dffc0;
+  --signal-lo: #12c06b;
+  --signal-flash: #a6ffd4;
+  --crt-hue: 62deg;
+}
+
+:root[data-theme="amber"] {
+  --signal: #ffb437;
+  --signal-rgb: 255, 180, 55;
+  --signal-hi: #ffc866;
+  --signal-lo: #d08a00;
+  --signal-flash: #ffd18a;
+  --crt-hue: -18deg;
+}
+
+/* The CRT schemes sit on black glass instead of the studio grey. */
+html[data-theme="phosphor"],
+html[data-theme="phosphor"] body {
+  background-color: #04070a;
+  color: #d8ffe9;
+}
+
+html[data-theme="amber"],
+html[data-theme="amber"] body {
+  background-color: #0a0704;
+  color: #ffe9c9;
+}
+
+/* The chamber becomes a monochrome tube: grayscale keeps the luminance
+   hierarchy of the artwork and the readouts, sepia + hue rotate tints it. */
+:root[data-theme="phosphor"] [data-oled-crt],
+:root[data-theme="amber"] [data-oled-crt] {
+  filter: grayscale(1) sepia(1) hue-rotate(var(--crt-hue)) saturate(6) brightness(1.08)
+    contrast(1.08);
+}
+
+/* Scanlines, a slow sweep band and a subtle flicker on top of the tube. */
+:root[data-theme="phosphor"] [data-oled-crt]::after,
+:root[data-theme="amber"] [data-oled-crt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.36) 0,
+    rgba(0, 0, 0, 0.36) 1px,
+    rgba(0, 0, 0, 0) 1px,
+    rgba(0, 0, 0, 0) 3px
+  );
+  animation: crt-flicker 4.5s steps(48, end) infinite;
+}
+
+:root[data-theme="phosphor"] [data-oled-crt]::before,
+:root[data-theme="amber"] [data-oled-crt]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 26%;
+  z-index: 31;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.055) 45%,
+    rgba(255, 255, 255, 0.085) 50%,
+    rgba(255, 255, 255, 0.055) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: crt-sweep 6.5s linear infinite;
+}
+
+@keyframes crt-sweep {
+  from {
+    transform: translateY(-120%);
+  }
+  to {
+    transform: translateY(420%);
+  }
+}
+
+@keyframes crt-flicker {
+  0%,
+  49%,
+  51%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+  77% {
+    opacity: 0.94;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="phosphor"] [data-oled-crt]::after,
+  :root[data-theme="amber"] [data-oled-crt]::after,
+  :root[data-theme="phosphor"] [data-oled-crt]::before,
+  :root[data-theme="amber"] [data-oled-crt]::before {
+    animation: none;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

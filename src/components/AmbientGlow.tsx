@@ -30,7 +30,7 @@ export const AmbientGlow: React.FC<AmbientGlowProps> = ({
         }
       : {
           background:
-            'radial-gradient(circle at 50% 50%, rgba(255, 77, 0, 0.44) 0%, rgba(255, 77, 0, 0.15) 55%, rgba(255, 77, 0, 0) 80%)',
+            'radial-gradient(circle at 50% 50%, rgba(var(--signal-rgb), 0.44) 0%, rgba(var(--signal-rgb), 0.15) 55%, rgba(var(--signal-rgb), 0) 80%)',
         };
 
   const baseOpacity = intensity === 'medium' ? 0.62 : 0.46;

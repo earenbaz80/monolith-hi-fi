@@ -290,7 +290,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
     {
       id: 'settings',
       label: t.settings.shortLabel,
-      icon: <Cpu className="w-6 h-6 text-[#FF4D00]" />,
+      icon: <Cpu className="w-6 h-6 text-[var(--signal)]" />,
       onClick: onOpenSettings,
       active: false,
       badge: updateAvailable,
@@ -322,9 +322,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('autogain', onToggleAutoGain)}
           aria-pressed={autoGain}
           aria-label={`${t.deck.autoGainAria}: ${autoGain ? t.deck.active : t.deck.inactive}`}
-          className={`px-2.5 py-1 flex items-center gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`px-2.5 py-1 flex items-center gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             autoGain
-              ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[#FF4D00]/70'
+              ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
               : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
           }`}
           style={{
@@ -333,11 +333,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         >
           <span
             className={`w-1.5 h-1.5 rounded-full transition-colors ${
-              autoGain ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+              autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-500'
             }`}
           />
           <span>AGC</span>
-          <span className={autoGain ? 'text-[#FF4D00] tabular-nums' : 'text-neutral-500'}>
+          <span className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}>
             {autoGain
               ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
               : t.deck.off}
@@ -349,7 +349,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           type="button"
           onClick={onCycleGainMode}
           aria-label={`${t.deck.gainStageAria}: ${gainMode}`}
-          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[#FF4D00] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
+          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
           style={{
             clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 18px 100%, 0 65%)',
           }}
@@ -358,17 +358,17 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             <div className="flex items-center gap-1">
               <span
                 className={`w-2 h-2 rounded-full transition-colors ${
-                  gainMode === 'LOW' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                  gainMode === 'LOW' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
                 className={`w-2 h-2 rounded-full transition-colors ${
-                  gainMode === 'HIGH' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                  gainMode === 'HIGH' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
                 className={`w-2 h-2 rounded-full transition-colors ${
-                  gainMode === 'TURBO' ? 'bg-[#FF4D00]' : 'bg-neutral-500'
+                  gainMode === 'TURBO' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
             </div>
@@ -384,7 +384,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
             <div className="flex flex-col gap-1 ml-0.5">
               <span className="w-3 h-[2px] bg-white/85 rounded-full" />
-              <span className="w-2 h-[2px] bg-[#FF4D00] rounded-full" />
+              <span className="w-2 h-[2px] bg-[var(--signal)] rounded-full" />
             </div>
           </div>
         </button>
@@ -430,7 +430,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               }
             }}
             title={t.deck.volumeHint}
-            className={`haptic-wheel absolute -left-[128px] top-0 w-[204px] h-[204px] rounded-full cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-[#FF4D00] shadow-[16px_12px_34px_rgba(0,0,0,0.46),6px_4px_12px_rgba(0,0,0,0.32)] ${
+            className={`haptic-wheel absolute -left-[128px] top-0 w-[204px] h-[204px] rounded-full cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-[var(--signal)] shadow-[16px_12px_34px_rgba(0,0,0,0.46),6px_4px_12px_rgba(0,0,0,0.32)] ${
               wheelHaptic ? 'is-haptic-active' : ''
             }`}
           >
@@ -472,7 +472,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     y1={tick.y1}
                     x2={tick.x2}
                     y2={tick.y2}
-                    stroke={tick.idx % 4 === 0 ? 'rgba(255,77,0,0.75)' : 'rgba(255,255,255,0.3)'}
+                    style={{
+                      stroke:
+                        tick.idx % 4 === 0 ? 'rgba(var(--signal-rgb), 0.75)' : 'rgba(255,255,255,0.3)',
+                    }}
                     strokeWidth={tick.idx % 4 === 0 ? '2' : '1.4'}
                     strokeLinecap="round"
                   />
@@ -492,7 +495,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               <path
                 d="M 136.17 178.74 A 84 84 0 0 0 136.17 25.26"
                 fill="none"
-                stroke={isFlickering ? '#FF7538' : '#FF4D00'}
+                style={{ stroke: isFlickering ? 'var(--signal-flash)' : 'var(--signal)' }}
                 strokeWidth={isFlickering ? '6' : '5.5'}
                 strokeLinecap="round"
                 strokeDasharray={arcLength}
@@ -526,7 +529,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                   cx={indicatorX}
                   cy={indicatorY}
                   r="6.8"
-                  fill="rgba(255, 77, 0, 0.28)"
+                  style={{ fill: 'rgba(var(--signal-rgb), 0.28)' }}
                   className={flickerClass}
                 />
               )}
@@ -536,7 +539,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 cx={indicatorX}
                 cy={indicatorY}
                 r={isFlickering ? '3.9' : '3.4'}
-                fill={isFlickering ? '#FF8243' : '#FF4D00'}
+                style={{ fill: isFlickering ? 'var(--signal-flash)' : 'var(--signal)' }}
                 className={flickerClass}
               />
             </svg>
@@ -555,7 +558,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               >
                 {volPercent}
               </span>
-              <span className="font-mono text-[8px] text-[#FF4D00] mt-0.5 tabular-nums whitespace-nowrap">
+              <span className="font-mono text-[8px] text-[var(--signal)] mt-0.5 tabular-nums whitespace-nowrap">
                 {dbReadout}
               </span>
             </div>
@@ -568,7 +571,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
               <AutoScrollText text={track.title} className="w-full" />
             </h1>
-            <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[#FF4D00] leading-tight mt-0.5">
+            <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal)] leading-tight mt-0.5">
               <AutoScrollText text={track.artist} className="w-full" />
             </p>
             <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
@@ -587,7 +590,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[#FF4D00]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#FF4D00] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
@@ -595,7 +598,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 viewBox="0 0 48 48"
                 className={`w-6 h-6 shrink-0 transition-colors duration-200 ${
                   pureDirect
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : analogWarmth
                       ? 'text-[#111317] dark:text-white'
                       : 'text-neutral-600 dark:text-neutral-400'
@@ -633,13 +636,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               onClick={onToggleLyrics}
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
-              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
-                  ? 'bg-gradient-to-b from-[#FF611A] to-[#E64500] border-[#FF4D00] text-white shadow-[0_6px_14px_rgba(255,77,0,0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                  ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-white shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
                   : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
               }`}
             >
-              <FileText className={`w-4 h-4 shrink-0 ${showLyrics ? 'text-white' : 'text-[#FF4D00]'}`} />
+              <FileText className={`w-4 h-4 shrink-0 ${showLyrics ? 'text-white' : 'text-[var(--signal)]'}`} />
               <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
                 {t.deck.lyricsBtn}
               </span>
@@ -649,10 +652,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={onToggleDark}
               aria-label={isDark ? t.app.toLight : t.app.toDark}
-              className="flex items-center justify-center rounded-xl bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] hover:from-[#2E323C] hover:to-[#1B1E24] text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+              className="flex items-center justify-center rounded-xl bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] hover:from-[#2E323C] hover:to-[#1B1E24] text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-[#FF4D00]" />
+                <Sun className="w-4 h-4 text-[var(--signal)]" />
               ) : (
                 <Moon className="w-4 h-4 text-neutral-300" />
               )}
@@ -668,11 +671,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
           aria-label={t.deck.shuffle}
           aria-pressed={shuffle}
-          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
           } ${
             shuffle
-              ? 'bg-[#FF4D00]/15 text-[#FF4D00] shadow-inner'
+              ? 'bg-[var(--signal)]/15 text-[var(--signal)] shadow-inner'
               : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
           }`}
         >
@@ -684,7 +687,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[#FF4D00] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[var(--signal)] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'prev' ? 'is-haptic-active' : ''
           }`}
         >
@@ -696,7 +699,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('play', onTogglePlay)}
           aria-label={isPlaying ? t.deck.pause : t.deck.play}
           aria-keyshortcuts="Space k"
-          className={`haptic-btn w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#1A1D24] to-[#060709] dark:from-[#161920] dark:to-[#040507] hover:from-[#222630] hover:to-[#0B0C10] text-[#FF4D00] border border-black/40 dark:border-white/15 flex items-center justify-center shadow-[0_16px_32px_rgba(9,10,12,0.52),0_6px_14px_rgba(0,0,0,0.36),inset_0_1px_1px_rgba(255,255,255,0.2)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`haptic-btn w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#1A1D24] to-[#060709] dark:from-[#161920] dark:to-[#040507] hover:from-[#222630] hover:to-[#0B0C10] text-[var(--signal)] border border-black/40 dark:border-white/15 flex items-center justify-center shadow-[0_16px_32px_rgba(9,10,12,0.52),0_6px_14px_rgba(0,0,0,0.36),inset_0_1px_1px_rgba(255,255,255,0.2)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'play' ? 'is-haptic-active' : ''
           }`}
         >
@@ -712,7 +715,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[#FF4D00] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[var(--signal)] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'next' ? 'is-haptic-active' : ''
           }`}
         >
@@ -723,11 +726,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           type="button"
           onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
           aria-label={`${t.deck.repeatAria}: ${repeat}`}
-          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
           } ${
             repeat !== 'off'
-              ? 'bg-[#FF4D00]/15 text-[#FF4D00] shadow-inner'
+              ? 'bg-[var(--signal)]/15 text-[var(--signal)] shadow-inner'
               : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
           }`}
         >
@@ -746,16 +749,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             key={item.id}
             type="button"
             onClick={item.onClick}
-            className="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] rounded-xl"
+            className="flex flex-col items-center justify-center min-w-[48px] min-h-[44px] group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl"
           >
             <span
               className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-150 ${
                 dockFloatingBevels
                   ? item.active
-                    ? 'text-[#FF4D00] drop-shadow-[0_14px_24px_rgba(255,77,0,0.95)] scale-110'
+                    ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
                   : item.active
-                    ? 'bg-gradient-to-b from-[#FF611A] to-[#E64500] text-white shadow-[0_12px_24px_rgba(255,77,0,0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
+                    ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-white shadow-[0_12px_24px_rgba(var(--signal-rgb),0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
                     : 'bg-gradient-to-b from-[#262A34] to-[#15171D] dark:from-[#2C303B] dark:to-[#1B1E26] text-white shadow-[0_10px_22px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.16)] group-hover:from-[#323744] group-hover:to-[#1E212A]'
               }`}
             >
@@ -763,13 +766,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               {item.badge && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[#FF4D00] ring-2 ring-[#F2F3F5] dark:ring-[#191B22]"
+                  className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--signal)] ring-2 ring-[#F2F3F5] dark:ring-[#191B22]"
                 />
               )}
             </span>
             <span
               className={`mt-1 text-[10px] font-semibold tracking-tight whitespace-nowrap ${
-                item.active ? 'text-[#FF4D00]' : 'text-neutral-600 dark:text-neutral-400'
+                item.active ? 'text-[var(--signal)]' : 'text-neutral-600 dark:text-neutral-400'
               }`}
             >
               {item.label}

@@ -363,7 +363,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               type="button"
               onClick={onDownloadAllMissingCovers}
               disabled={isBatchDownloadingCovers}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
             >
               {isBatchDownloadingCovers ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -388,7 +388,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               {isBatchDownloadingLyrics ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <FileText className="w-3.5 h-3.5 text-[#FF4D00]" />
+                <FileText className="w-3.5 h-3.5 text-[var(--signal)]" />
               )}
               <span>
                 {isBatchDownloadingLyrics
@@ -399,7 +399,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           )}
 
           <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0">
-            <FolderPlus className="w-4 h-4 text-[#FF4D00]" />
+            <FolderPlus className="w-4 h-4 text-[var(--signal)]" />
             <span>{t.lib.importAudio}</span>
             <input
               type="file"
@@ -430,7 +430,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             onClick={() => handleSelectContainer('all')}
             className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
               activePlaylistId === 'all'
-                ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                 : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
             }`}
           >
@@ -455,7 +455,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 onClick={() => handleSelectContainer(pl.id)}
                 className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                     : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
                 }`}
               >
@@ -474,8 +474,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           }}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-dashed transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
             isCreatingPlaylist
-              ? 'border-[#FF4D00] bg-[#FF4D00]/10 text-[#FF4D00]'
-              : 'border-black/20 dark:border-white/20 text-[#111317] dark:text-[#F3F4F6] hover:border-[#FF4D00] hover:text-[#FF4D00]'
+              ? 'border-[var(--signal)] bg-[var(--signal)]/10 text-[var(--signal)]'
+              : 'border-black/20 dark:border-white/20 text-[#111317] dark:text-[#F3F4F6] hover:border-[var(--signal)] hover:text-[var(--signal)]'
           }`}
         >
           <Plus className="w-3.5 h-3.5" />
@@ -509,13 +509,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 placeholder={t.lib.newContainerPlaceholder}
                 maxLength={48}
                 autoFocus
-                className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-medium text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-medium text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[var(--signal)]"
               />
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{t.lib.createAndSave}</span>
@@ -563,13 +563,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   placeholder={t.lib.renamePlaceholder}
                   maxLength={48}
                   autoFocus
-                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] focus:outline-none focus:ring-1 focus:ring-[var(--signal)]"
                 />
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="submit"
                     disabled={!renameDraft.trim()}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{t.lib.saveName}</span>
@@ -594,7 +594,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       {activePlaylist.name}
                     </span>
                     {savedPlaylistId === activePlaylist.id && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF4D00] shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--signal)] shrink-0">
                         <Check className="w-3 h-3" />
                         {t.lib.saved}
                       </span>
@@ -611,7 +611,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectTrack(displayedTracks[0].id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>{t.lib.play}</span>
@@ -623,7 +623,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     onClick={() => setIsOrganizingActivePlaylist((prev) => !prev)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0 ${
                       isOrganizingActivePlaylist
-                        ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white'
+                        ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
                         : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
                     }`}
                   >
@@ -645,7 +645,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     onClick={() => onSavePlaylist(activePlaylist.id)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
                   >
-                    <Save className="w-3 h-3 text-[#FF4D00]" />
+                    <Save className="w-3 h-3 text-[var(--signal)]" />
                     <span>{t.lib.save}</span>
                   </button>
 
@@ -703,7 +703,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsOrganizingActivePlaylist(false)}
-                        className="text-[11px] font-semibold text-[#FF4D00] hover:underline cursor-pointer whitespace-nowrap"
+                        className="text-[11px] font-semibold text-[var(--signal)] hover:underline cursor-pointer whitespace-nowrap"
                       >
                         {t.lib.done}
                       </button>
@@ -718,7 +718,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             onClick={() => onToggleTrackInPlaylist(activePlaylist.id, trk.id)}
                             className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
                               included
-                                ? 'bg-[#FF4D00]/12 text-[#111317] dark:text-white'
+                                ? 'bg-[var(--signal)]/12 text-[#111317] dark:text-white'
                                 : 'bg-[#EFF1F5]/70 dark:bg-[#171920]/70 text-neutral-600 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#1E212B]'
                             }`}
                           >
@@ -726,7 +726,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               <span
                                 className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
                                   included
-                                    ? 'bg-[#FF4D00] border-[#FF4D00] text-white'
+                                    ? 'bg-[var(--signal)] border-[var(--signal)] text-white'
                                     : 'border-neutral-400 dark:border-neutral-600'
                                 }`}
                               >
@@ -760,7 +760,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             onClick={() => setIsRecentExpanded((prev) => !prev)}
             className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
           >
-            <Clock3 className="w-3.5 h-3.5 text-[#FF4D00] shrink-0" />
+            <Clock3 className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
             <span className="font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
               {t.lib.recentlyPlayed}
             </span>
@@ -778,7 +778,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <button
               type="button"
               onClick={onClearRecentHistory}
-              className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {t.lib.clear}
             </button>
@@ -817,14 +817,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           onClick={() => onSelectRecentTrack(track.id, canResume ? entry.resumeAt : 0)}
                           className={`relative z-10 w-full h-full flex items-center gap-2.5 p-2 rounded-xl text-left transition-colors cursor-pointer ${
                             isCurrent
-                              ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[#FF4D00]/50'
+                              ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[var(--signal)]/50'
                               : 'bg-[#EFF1F5] dark:bg-[#171920] hover:bg-[#E2E5EC] dark:hover:bg-[#1E212B] text-[#111317] dark:text-[#F3F4F6]'
                           }`}
                         >
                           <span
                             className={`relative w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shrink-0 font-mono text-[11px] font-bold ${
                               isCurrent
-                                ? 'bg-[#FF4D00] text-white'
+                                ? 'bg-[var(--signal)] text-white'
                                 : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
                             }`}
                           >
@@ -839,9 +839,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                 {isCurrent && (
                                   <span className="absolute inset-0 bg-black/45 flex items-center justify-center">
                                     {isPlaying ? (
-                                      <AudioLines className="w-3.5 h-3.5 text-[#FF4D00]" />
+                                      <AudioLines className="w-3.5 h-3.5 text-[var(--signal)]" />
                                     ) : (
-                                      <Play className="w-3.5 h-3.5 fill-current text-[#FF4D00]" />
+                                      <Play className="w-3.5 h-3.5 fill-current text-[var(--signal)]" />
                                     )}
                                   </span>
                                 )}
@@ -870,7 +870,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             <span className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] tabular-nums">
                               <span
                                 className={
-                                  isCurrent ? 'text-[#FF4D00]' : 'text-neutral-500 dark:text-neutral-400'
+                                  isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
                                 }
                               >
                                 {isCurrent && isPlaying
@@ -882,7 +882,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                   <span aria-hidden="true" className="text-neutral-400">
                                     ·
                                   </span>
-                                  <span className="inline-flex items-center gap-0.5 text-[#FF4D00] font-semibold">
+                                  <span className="inline-flex items-center gap-0.5 text-[var(--signal)] font-semibold">
                                     <RotateCcw className="w-2.5 h-2.5" />
                                     {formatDuration(entry.resumeAt)}
                                   </span>
@@ -911,21 +911,21 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.lib.searchPlaceholder}
             aria-label={t.lib.searchPlaceholder}
-            className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] pl-9 pr-9 py-2 text-sm text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D00]/60 min-h-[40px]"
+            className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] pl-9 pr-9 py-2 text-sm text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signal)]/60 min-h-[40px]"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={t.lib.clearSearch}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           ) : null}
         </div>
         <label className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] px-2.5 min-h-[40px] shrink-0">
-          <ArrowUpDown className="w-3.5 h-3.5 text-[#FF4D00] shrink-0" />
+          <ArrowUpDown className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
           <span className="sr-only">{t.lib.sortLabel}</span>
           <select
             value={sortKey}
@@ -946,15 +946,15 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         <div
           className={`mb-2.5 rounded-xl border border-dashed px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
             isDragging
-              ? 'border-[#FF4D00] bg-[#FF4D00]/10'
+              ? 'border-[var(--signal)] bg-[var(--signal)]/10'
               : 'border-black/15 dark:border-white/15 bg-white/60 dark:bg-[#22252E]/60'
           }`}
         >
           <div className="flex items-center gap-2.5 text-xs text-neutral-600 dark:text-neutral-300">
-            <Upload className="w-4 h-4 text-[#FF4D00] shrink-0" />
+            <Upload className="w-4 h-4 text-[var(--signal)] shrink-0" />
             <span>
               {t.lib.dropHintBeforeIcon}{' '}
-              <ListPlus className="inline w-3.5 h-3.5 text-[#FF4D00] align-text-bottom" />
+              <ListPlus className="inline w-3.5 h-3.5 text-[var(--signal)] align-text-bottom" />
               {t.lib.dropHintAfterIcon ? ` ${t.lib.dropHintAfterIcon}` : '.'}
             </span>
           </div>
@@ -984,7 +984,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOrganizingActivePlaylist(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
               >
                 <ListPlus className="w-4 h-4" />
                 <span>{t.lib.organizeLibraryTracks}</span>
@@ -1041,7 +1041,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   <div
                     className={`relative z-10 group rounded-xl transition-colors ${
                       isCurrent
-                        ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[#FF4D00]/50'
+                        ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[var(--signal)]/50'
                         : 'bg-white dark:bg-[#23262F] hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] text-[#111317] dark:text-[#F3F4F6]'
                     }`}
                   >
@@ -1054,7 +1054,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       <div
                         className={`relative w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
                           isCurrent
-                            ? 'bg-[#FF4D00] text-white ring-2 ring-[#FF4D00]'
+                            ? 'bg-[var(--signal)] text-white ring-2 ring-[var(--signal)]'
                             : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300'
                         }`}
                       >
@@ -1069,9 +1069,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             {isCurrent && (
                               <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                                 {isPlaying ? (
-                                  <AudioLines className="w-4 h-4 text-[#FF4D00]" />
+                                  <AudioLines className="w-4 h-4 text-[var(--signal)]" />
                                 ) : (
-                                  <Play className="w-4 h-4 fill-current text-[#FF4D00]" />
+                                  <Play className="w-4 h-4 fill-current text-[var(--signal)]" />
                                 )}
                               </div>
                             )}
@@ -1118,8 +1118,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           aria-label={`${t.lib.downloadCoverInternet}: ${trk.title}`}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isCurrent
-                              ? 'text-[#FF4D00] hover:bg-white/10'
-                              : 'text-[#FF4D00] hover:bg-[#FF4D00]/10'
+                              ? 'text-[var(--signal)] hover:bg-white/10'
+                              : 'text-[var(--signal)] hover:bg-[var(--signal)]/10'
                           }`}
                         >
                           {isCoverDownloading ? (
@@ -1154,7 +1154,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         aria-label={`${t.lib.organizeInLists}: ${trk.title}`}
                         className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                           isAssigning
-                            ? 'bg-[#FF4D00] text-white'
+                            ? 'bg-[var(--signal)] text-white'
                             : isCurrent
                               ? 'text-neutral-300 hover:text-white hover:bg-white/10'
                               : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
@@ -1165,7 +1165,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
                       <span
                         className={`font-mono text-xs tabular-nums ml-0.5 ${
-                          isCurrent ? 'text-[#FF4D00]' : 'text-neutral-500 dark:text-neutral-400'
+                          isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
                         }`}
                       >
                         {formatDuration(trk.duration)}
@@ -1267,7 +1267,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                     onClick={() => onToggleTrackInPlaylist(pl.id, trk.id)}
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                       inList
-                                        ? 'bg-[#FF4D00] text-white'
+                                        ? 'bg-[var(--signal)] text-white'
                                         : isCurrent
                                           ? 'bg-white/10 text-neutral-200 hover:bg-white/20'
                                           : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
@@ -1295,7 +1295,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               onChange={(e) => setQuickListName(e.target.value)}
                               placeholder={t.lib.newListWithTrackPlaceholder}
                               maxLength={48}
-                              className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-[#FF4D00] ${
+                              className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] focus:outline-none focus:ring-1 focus:ring-[var(--signal)] ${
                                 isCurrent
                                   ? 'bg-white/10 text-white placeholder:text-neutral-400'
                                   : 'bg-[#EFF1F5] dark:bg-[#171920] text-[#111317] dark:text-[#F3F4F6] placeholder:text-neutral-400'
@@ -1304,7 +1304,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             <button
                               type="submit"
                               disabled={!quickListName.trim()}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-45 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
                             >
                               <Plus className="w-3 h-3" />
                               <span>{t.lib.create}</span>

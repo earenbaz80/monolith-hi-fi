@@ -91,7 +91,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               aria-pressed={autoGain}
               className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap tabular-nums ${
                 autoGain
-                  ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white'
+                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -111,7 +111,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               onClick={onTogglePureDirect}
               className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap ${
                 pureDirect
-                  ? 'bg-[#FF4D00] text-white'
+                  ? 'bg-[var(--signal)] text-white'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -132,7 +132,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               disabled={pureDirect}
               className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap disabled:opacity-40 ${
                 analogWarmth && !pureDirect
-                  ? 'bg-[#1C1E22] dark:bg-[#FF4D00]/20 dark:text-[#FF4D00] text-white'
+                  ? 'bg-[#1C1E22] dark:bg-[var(--signal)]/20 dark:text-[var(--signal)] text-white'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -169,7 +169,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
                 onClick={() => onSelectPreset(preset.id)}
                 className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white'
+                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
                     : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white border border-black/10 dark:border-white/10'
                 }`}
               >
@@ -202,7 +202,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
             <path
               d={pathD}
               fill="none"
-              stroke={pureDirect ? '#525866' : '#FF4D00'}
+              style={{ stroke: pureDirect ? '#525866' : 'var(--signal)' }}
               strokeWidth="2.5"
               strokeLinecap="round"
             />
@@ -213,14 +213,14 @@ export const EqPanel: React.FC<EqPanelProps> = ({
                 cy={pt.y}
                 r="3.2"
                 fill={pureDirect ? '#525866' : '#FFFFFF'}
-                stroke={pureDirect ? '#090A0C' : '#FF4D00'}
+                style={{ stroke: pureDirect ? '#090A0C' : 'var(--signal)' }}
                 strokeWidth="1.5"
               />
             ))}
           </svg>
           {pureDirect && (
             <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
-              <span className="font-mono text-xs uppercase tracking-widest text-[#FF4D00] font-semibold">
+              <span className="font-mono text-xs uppercase tracking-widest text-[var(--signal)] font-semibold">
                 {t.eq.bypassActive}
               </span>
             </div>
@@ -239,12 +239,12 @@ export const EqPanel: React.FC<EqPanelProps> = ({
                 {val > 0 ? `+${val.toFixed(1)}` : val.toFixed(1)}
               </span>
 
-              <div className="relative h-36 w-full flex items-center justify-center my-1.5 rounded-lg focus-within:ring-2 focus-within:ring-[#FF4D00]">
+              <div className="relative h-36 w-full flex items-center justify-center my-1.5 rounded-lg focus-within:ring-2 focus-within:ring-[var(--signal)]">
                 {/* Track */}
                 <div className="w-1.5 h-full rounded-full bg-[#D5D9E2] dark:bg-[#2A2E39] relative overflow-hidden">
                   <div
                     className={`absolute bottom-0 left-0 right-0 rounded-full transition-colors ${
-                      pureDirect ? 'bg-neutral-400' : 'bg-[#FF4D00]'
+                      pureDirect ? 'bg-neutral-400' : 'bg-[var(--signal)]'
                     }`}
                     style={{ height: `${pct}%` }}
                   />
@@ -288,7 +288,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               <AudioLines
                 className={`w-3.5 h-3.5 shrink-0 ${
                   crossfadeDuration > 0
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : 'text-neutral-400 dark:text-neutral-500'
                 }`}
               />
@@ -301,7 +301,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
             <span
               className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
                 crossfadeDuration > 0
-                  ? 'text-[#FF4D00]'
+                  ? 'text-[var(--signal)]'
                   : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >
@@ -313,10 +313,10 @@ export const EqPanel: React.FC<EqPanelProps> = ({
             <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
               0s
             </span>
-            <div className="relative flex-1 h-7 flex items-center rounded-full focus-within:ring-2 focus-within:ring-[#FF4D00]">
+            <div className="relative flex-1 h-7 flex items-center rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
               <div className="w-full h-1.5 rounded-full bg-[#D5D9E2] dark:bg-[#15171D] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#FF4D00] transition-[width] duration-75"
+                  className="h-full rounded-full bg-[var(--signal)] transition-[width] duration-75"
                   style={{ width: `${crossfadePct}%` }}
                 />
               </div>

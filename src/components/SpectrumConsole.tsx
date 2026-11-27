@@ -3,6 +3,7 @@ import { MoonStar, Pause, Play } from 'lucide-react';
 import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
+import { themeSignal, themeSignalAlpha } from '../utils/theme';
 import { AmbientGlow } from './AmbientGlow';
 
 interface SpectrumConsoleProps {
@@ -164,14 +165,14 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
             const idx = Math.min(freq.length - 1, Math.floor((i / bars) * 90));
             const val = isPlaying ? freq[idx] / 255 : 0.03;
             const bh = val * (h * 0.72);
-            ctx.fillStyle = val > 0.7 ? 'rgba(255, 77, 0, 0.35)' : 'rgba(255, 255, 255, 0.1)';
+            ctx.fillStyle = val > 0.7 ? themeSignalAlpha(0.35) : 'rgba(255, 255, 255, 0.1)';
             ctx.fillRect(i * bw + 1, h - bh, Math.max(1, bw - 2), bh);
           }
         }
 
         // Live Oscilloscope trace
         ctx.beginPath();
-        ctx.strokeStyle = deepOledActive && !isPlaying ? 'rgba(255, 77, 0, 0.45)' : '#FF4D00';
+        ctx.strokeStyle = deepOledActive && !isPlaying ? themeSignalAlpha(0.45) : themeSignal();
         ctx.lineWidth = deepOledActive ? 1.5 : 2;
         const slice = w / wave.length;
         for (let i = 0; i < wave.length; i++) {
@@ -400,13 +401,13 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
               aria-pressed={deepOledActive}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap tabular-nums ${
                 deepOledActive
-                  ? 'bg-black text-[#FF4D00] border border-[#FF4D00]/60'
+                  ? 'bg-black text-[var(--signal)] border border-[var(--signal)]/60'
                   : deepOledPreference === 'off'
                     ? 'bg-[#E3E6EC] dark:bg-[#262A34] text-neutral-500 dark:text-neutral-400'
                     : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
-              <MoonStar className={`w-3.5 h-3.5 shrink-0 ${deepOledActive ? 'text-[#FF4D00]' : ''}`} />
+              <MoonStar className={`w-3.5 h-3.5 shrink-0 ${deepOledActive ? 'text-[var(--signal)]' : ''}`} />
               <span>{t.spec.deepOledLabel}</span>
               <span className="font-mono text-[10px] opacity-85">
                 {deepOledActive
@@ -429,12 +430,12 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
               aria-pressed={autoGain}
               className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap tabular-nums ${
                 autoGain
-                  ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white'
+                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
               <span>{t.spec.autoGain}</span>
-              <span className={`font-mono text-[11px] ${autoGain ? 'text-[#FF4D00] dark:text-white' : 'opacity-65'}`}>
+              <span className={`font-mono text-[11px] ${autoGain ? 'text-[var(--signal)] dark:text-white' : 'opacity-65'}`}>
                 {autoGain ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)} dB` : t.spec.off}
               </span>
             </button>
@@ -458,7 +459,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
         >
           <div className="flex items-center justify-between mb-1.5 font-mono text-[10px] text-neutral-400">
             <span>{t.spec.oscTitle}</span>
-            <span className="text-[#FF4D00] tabular-nums">
+            <span className="text-[var(--signal)] tabular-nums">
               {deepOledActive
                 ? isPlaying
                   ? t.spec.deepOledActiveFps
@@ -488,7 +489,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
             <div className="flex items-center gap-2 font-mono text-[10px] text-neutral-400">
               <span>{t.spec.waterfallTitle}</span>
               <span aria-hidden="true">·</span>
-              <span ref={peakHzRef} className="text-[#FF4D00] tabular-nums font-medium">
+              <span ref={peakHzRef} className="text-[var(--signal)] tabular-nums font-medium">
                 {isPlaying ? '...' : t.spec.idle}
               </span>
             </div>
@@ -507,7 +508,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                     onClick={() => setPalette('amber')}
                     className={`relative z-10 px-2 py-1 rounded-md font-mono text-[10px] transition-colors cursor-pointer whitespace-nowrap ${
                       palette === 'amber'
-                        ? 'bg-[#FF4D00] text-white'
+                        ? 'bg-[var(--signal)] text-white'
                         : 'text-neutral-400 hover:text-white'
                     }`}
                   >
@@ -550,7 +551,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                   title={isFrozen ? t.spec.resumeTitle : t.spec.freezeTitle}
                   className={`relative z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[10px] border transition-colors cursor-pointer whitespace-nowrap ${
                     isFrozen
-                      ? 'bg-[#FF4D00]/20 border-[#FF4D00] text-[#FF4D00]'
+                      ? 'bg-[var(--signal)]/20 border-[var(--signal)] text-[var(--signal)]'
                       : 'bg-[#15171E] border-white/10 text-neutral-300 hover:text-white'
                   }`}
                 >
@@ -605,7 +606,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
               style={{
                 background:
                   palette === 'amber'
-                    ? 'linear-gradient(to bottom, #FFF4D6 0%, #FFAE42 15%, #FF4D00 38%, #A32800 64%, #241016 85%, #07080B 100%)'
+                    ? 'linear-gradient(to bottom, #FFF4D6 0%, #FFAE42 15%, var(--signal) 38%, #A32800 64%, #241016 85%, #07080B 100%)'
                     : 'linear-gradient(to bottom, #FFF8D2 0%, #BAF06E 22%, #38C270 48%, #125E3E 72%, #0C201C 88%, #06090A 100%)',
               }}
             />
@@ -629,7 +630,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
 
         <div className="bg-white dark:bg-[#23262F] rounded-xl p-3 border border-black/5 dark:border-white/10">
           <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">{t.spec.gainStage}</div>
-          <div className="font-display text-xl font-bold text-[#FF4D00] mt-0.5 tabular-nums">
+          <div className="font-display text-xl font-bold text-[var(--signal)] mt-0.5 tabular-nums">
             {gainMode}
             {autoGain ? ` ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}` : ''}
           </div>

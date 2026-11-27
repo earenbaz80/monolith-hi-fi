@@ -9,13 +9,11 @@ import {
   FolderSearch,
   Globe,
   Info,
-  Moon,
   Plus,
   RefreshCw,
   RotateCcw,
   Settings,
   Sliders,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -33,15 +31,29 @@ import { LanguageCode } from '../i18n/translations';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
+import { ThemeId } from '../utils/theme';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
+
+/** Brand names of the CRT schemes: they are style names, not UI copy. */
+const THEME_BRAND: Record<'phosphor' | 'amber', string> = {
+  phosphor: 'CRT Phosphor',
+  amber: 'CRT Amber',
+};
+
+const THEME_SWATCHES: { id: ThemeId; chassis: string; accent: string }[] = [
+  { id: 'light', chassis: '#e4e7ed', accent: '#ff4d00' },
+  { id: 'dark', chassis: '#1e2128', accent: '#ff4d00' },
+  { id: 'phosphor', chassis: '#0b1a12', accent: '#38ff9c' },
+  { id: 'amber', chassis: '#1a1207', accent: '#ffb437' },
+];
 
 interface SettingsModalProps {
   isOpen: boolean;
   initialTab?: SettingsTab;
   onClose: () => void;
-  isDark: boolean;
-  onSetDark: (dark: boolean) => void;
+  theme: ThemeId;
+  onSetTheme: (theme: ThemeId) => void;
   hapticFeedback: boolean;
   onToggleHapticFeedback: () => void;
   dockFloatingBevels: boolean;
@@ -87,8 +99,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   initialTab = 'general',
   onClose,
-  isDark,
-  onSetDark,
+  theme,
+  onSetTheme,
   hapticFeedback,
   onToggleHapticFeedback,
   dockFloatingBevels,
@@ -130,6 +142,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onCheckUpdatesNow,
 }) => {
   const { lang, setLang, languages, dir, t } = useI18n();
+  const themeLabel = (id: ThemeId) =>
+    id === 'light' ? t.settings.themeLight : id === 'dark' ? t.settings.themeDark : THEME_BRAND[id];
   const {
     active: deepOledActive,
     preference: deepOledPreference,
@@ -286,7 +300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-5 pt-5 pb-3.5 border-b border-black/10 dark:border-white/10 shrink-0">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Settings className="w-4 h-4 text-[#FF4D00] shrink-0" />
+              <Settings className="w-4 h-4 text-[var(--signal)] shrink-0" />
               <h2
                 id="settings-modal-title"
                 className="font-display text-lg font-bold uppercase tracking-wide truncate"
@@ -299,7 +313,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t.about.close}
-              className="w-9 h-9 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+              className="w-9 h-9 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -343,9 +357,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
+                  className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     selected
-                      ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                      ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                       : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                   }`}
                 >
@@ -355,7 +369,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span
                       aria-hidden="true"
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        selected ? 'bg-white' : 'bg-[#FF4D00]'
+                        selected ? 'bg-white' : 'bg-[var(--signal)]'
                       }`}
                     />
                   )}
@@ -382,7 +396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   id={langSelectId}
                   value={lang}
                   onChange={(e) => setLang(e.target.value as LanguageCode)}
-                  className="h-9 px-3 rounded-lg bg-white dark:bg-[#23262F] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] border border-black/10 dark:border-white/12 focus:outline-none focus:ring-1 focus:ring-[#FF4D00] cursor-pointer shrink-0"
+                  className="h-9 px-3 rounded-lg bg-white dark:bg-[#23262F] text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] border border-black/10 dark:border-white/12 focus:outline-none focus:ring-1 focus:ring-[var(--signal)] cursor-pointer shrink-0"
                 >
                   {languages.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -392,42 +406,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </select>
               </div>
 
-              {/* Theme Toggle */}
-              <div className="py-3.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold">{t.settings.themeLabel}</div>
-                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    {isDark ? t.settings.themeDark : t.settings.themeLight}
+              {/* Colour scheme */}
+              <div className="py-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.themeLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {themeLabel(theme)}
+                    </div>
                   </div>
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-neutral-400">
+                    {theme === 'phosphor' || theme === 'amber' ? 'CRT' : 'STUDIO'}
+                  </span>
                 </div>
 
-                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onSetDark(false)}
-                    aria-pressed={!isDark}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      !isDark
-                        ? 'bg-white text-[#111317] shadow-sm'
-                        : 'text-neutral-500 dark:text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    <Sun className="w-3.5 h-3.5 text-[#FF4D00]" />
-                    <span>{t.settings.themeLight}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetDark(true)}
-                    aria-pressed={isDark}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      isDark
-                        ? 'bg-[#090A0C] text-white shadow-sm'
-                        : 'text-neutral-600 hover:text-[#111317]'
-                    }`}
-                  >
-                    <Moon className="w-3.5 h-3.5 text-[#FF4D00]" />
-                    <span>{t.settings.themeDark}</span>
-                  </button>
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                  {THEME_SWATCHES.map((option) => {
+                    const active = option.id === theme;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => onSetTheme(option.id)}
+                        aria-pressed={active}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--signal)] bg-white dark:bg-[#090A0C] text-[#111317] dark:text-white shadow-sm'
+                            : 'border-transparent bg-[#E2E5EC] dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-6 h-4 rounded-[4px] border border-black/25 dark:border-white/25 shrink-0"
+                          style={{
+                            background: `linear-gradient(135deg, ${option.chassis} 0%, ${option.chassis} 58%, ${option.accent} 58%, ${option.accent} 100%)`,
+                          }}
+                        />
+                        <span className="truncate">{themeLabel(option.id)}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -445,8 +463,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={hapticFeedback}
                   aria-label={t.settings.hapticFeedbackLabel}
                   onClick={onToggleHapticFeedback}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                    hapticFeedback ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    hapticFeedback ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
@@ -475,8 +493,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={dockFloatingBevels}
                   aria-label={t.settings.dockFloatingLabel}
                   onClick={onToggleDockFloatingBevels}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                    dockFloatingBevels ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    dockFloatingBevels ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
@@ -505,8 +523,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={oledDepthMode}
                   aria-label={t.settings.oledDepthLabel}
                   onClick={onToggleOledDepthMode}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                    oledDepthMode ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    oledDepthMode ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
@@ -530,7 +548,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {t.settings.deepOledDesc}
                     </div>
                   </div>
-                  <span className="font-mono text-[10px] font-semibold text-[#FF4D00] uppercase shrink-0 tabular-nums">
+                  <span className="font-mono text-[10px] font-semibold text-[var(--signal)] uppercase shrink-0 tabular-nums">
                     {deepOledStatusText}
                   </span>
                 </div>
@@ -552,7 +570,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -573,7 +591,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="text-xs font-semibold flex items-center gap-2">
                     <span>{t.eq.autoGain}</span>
                     {autoGain && (
-                      <span className="font-mono text-[11px] text-[#FF4D00] tabular-nums">
+                      <span className="font-mono text-[11px] text-[var(--signal)] tabular-nums">
                         {trimLabel} · {perceivedLufs.toFixed(1)} LUFS
                       </span>
                     )}
@@ -588,8 +606,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={autoGain}
                   aria-label={t.deck.autoGainAria}
                   onClick={onToggleAutoGain}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                    autoGain ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
@@ -614,7 +632,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <AudioLines
                       className={`w-3.5 h-3.5 shrink-0 ${
                         crossfadeDuration > 0
-                          ? 'text-[#FF4D00]'
+                          ? 'text-[var(--signal)]'
                           : 'text-neutral-400 dark:text-neutral-500'
                       }`}
                     />
@@ -626,7 +644,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
                       crossfadeDuration > 0
-                        ? 'text-[#FF4D00]'
+                        ? 'text-[var(--signal)]'
                         : 'text-neutral-500 dark:text-neutral-400'
                     }`}
                   >
@@ -640,10 +658,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
                     0s
                   </span>
-                  <div className="relative flex-1 h-7 flex items-center rounded-full focus-within:ring-2 focus-within:ring-[#FF4D00]">
+                  <div className="relative flex-1 h-7 flex items-center rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
                     <div className="w-full h-1.5 rounded-full bg-[#D5D9E2] dark:bg-[#15171D] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#FF4D00] transition-[width] duration-75"
+                        className="h-full rounded-full bg-[var(--signal)] transition-[width] duration-75"
                         style={{ width: `${crossfadePct}%` }}
                       />
                     </div>
@@ -684,7 +702,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -715,7 +733,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -749,7 +767,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <FolderSearch
-                      className={`w-3.5 h-3.5 text-[#FF4D00] ${
+                      className={`w-3.5 h-3.5 text-[var(--signal)] ${
                         isScanningLibrary ? 'animate-pulse' : ''
                       }`}
                     />
@@ -770,7 +788,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={onAddLibraryFolder}
                     disabled={isScanningLibrary}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
                   >
                     <FolderPlus className="w-4 h-4 shrink-0" />
                     <span>{t.settings.addFolderBtn}</span>
@@ -781,7 +799,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={onTriggerImportFiles}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#23262F] hover:bg-[#1E2128] dark:hover:bg-[#2E323E] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
                   >
-                    <FileAudio className="w-4 h-4 text-[#FF4D00] shrink-0" />
+                    <FileAudio className="w-4 h-4 text-[var(--signal)] shrink-0" />
                     <span>{t.settings.importFilesBtn}</span>
                   </button>
                 </div>
@@ -811,12 +829,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={pathDraft}
                     onChange={(e) => setPathDraft(e.target.value)}
                     placeholder={t.settings.addPathPlaceholder}
-                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[var(--signal)]"
                   />
                   <button
                     type="submit"
                     disabled={!pathDraft.trim()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#FF4D00] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t.settings.addPathBtn}</span>
@@ -861,7 +879,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="py-2.5 flex items-center justify-between gap-2.5"
                         >
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <Folder className="w-4 h-4 text-[#FF4D00] mt-0.5 shrink-0" />
+                            <Folder className="w-4 h-4 text-[var(--signal)] mt-0.5 shrink-0" />
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-semibold truncate">
                                 {folder.pathLabel || folder.name}
@@ -892,7 +910,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   ? t.settings.rescanFolder
                                   : t.settings.linkFolderFiles
                               }
-                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-[#FF4D00]/15 hover:text-[#FF4D00] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-[var(--signal)]/15 hover:text-[var(--signal)] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <RefreshCw
                                 className={`w-3 h-3 ${isScanningLibrary ? 'animate-spin' : ''}`}
@@ -936,8 +954,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={includeSubfolders}
                     aria-label={t.settings.includeSubfolders}
                     onClick={onToggleIncludeSubfolders}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                      includeSubfolders ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      includeSubfolders ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
@@ -965,8 +983,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoScanFolders}
                     aria-label={t.settings.autoScanLabel}
                     onClick={onToggleAutoScanFolders}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                      autoScanFolders ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      autoScanFolders ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
@@ -994,8 +1012,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoFetchMetadata}
                     aria-label={t.settings.autoMetaLabel}
                     onClick={onToggleAutoFetchMetadata}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                      autoFetchMetadata ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      autoFetchMetadata ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
@@ -1052,7 +1070,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
                     {t.about.versionLabel}
                   </span>
-                  <span className="font-mono font-bold text-[#FF4D00] tabular-nums">
+                  <span className="font-mono font-bold text-[var(--signal)] tabular-nums">
                     v{APP_VERSION}
                   </span>
                 </div>
@@ -1067,7 +1085,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowFeedConfig((prev) => !prev)}
-                    className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 hover:text-[#FF4D00] transition-colors cursor-pointer"
+                    className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer"
                   >
                     {t.about.feedUrlLabel}
                   </button>
@@ -1087,8 +1105,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoCheckEnabled}
                     aria-label={t.about.autoCheckLabel}
                     onClick={onToggleAutoCheck}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[#FF4D00] ${
-                      autoCheckEnabled ? 'bg-[#FF4D00]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      autoCheckEnabled ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
@@ -1112,11 +1130,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         value={feedDraft}
                         onChange={(e) => setFeedDraft(e.target.value)}
                         placeholder={DEFAULT_UPDATE_FEED_URL}
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[#FF4D00]"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[var(--signal)]"
                       />
                       <button
                         type="submit"
-                        className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[#FF4D00] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                       >
                         {t.about.saveFeed}
                       </button>
@@ -1128,7 +1146,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }}
                         title={t.about.resetFeed}
                         aria-label={t.about.resetFeed}
-                        className="p-1.5 rounded-lg bg-black/5 dark:bg-white/10 text-neutral-500 hover:text-[#FF4D00] cursor-pointer"
+                        className="p-1.5 rounded-lg bg-black/5 dark:bg-white/10 text-neutral-500 hover:text-[var(--signal)] cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -1147,7 +1165,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </span>
                       )}
                       {updateStatus === 'available' && (
-                        <span className="text-[#FF4D00]">
+                        <span className="text-[var(--signal)]">
                           {t.about.updateAvailable}: v{updateResult?.latestVersion}
                         </span>
                       )}
@@ -1172,7 +1190,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={onCheckUpdatesNow}
                     disabled={updateStatus === 'checking'}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#FF4D00] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FF4D00]"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
@@ -1196,7 +1214,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         href={updateResult.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>{t.about.downloadUpdate}</span>
@@ -1205,7 +1223,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={handleReloadToApply}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>{t.about.reloadToApply}</span>

@@ -16,6 +16,7 @@ import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
 import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
+import { themeSignal } from '../utils/theme';
 import { AutoScrollText } from './AutoScrollText';
 
 interface CyberOledScreenProps {
@@ -172,6 +173,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         const barCount = 36;
         const gap = 3;
         const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
+        // Canvas cannot resolve CSS variables, so the scheme accent comes resolved.
+        const accentColor = themeSignal();
 
         for (let i = 0; i < barCount; i++) {
           const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / barCount, 1.35) * 64));
@@ -181,7 +184,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           if (deepOledActive) {
             const x = i * (barWidth + gap);
             const y = height - barH;
-            ctx.fillStyle = raw > 0.68 ? '#FF4D00' : 'rgba(255, 255, 255, 0.36)';
+            ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.36)';
             ctx.fillRect(x, y, barWidth, barH);
           } else {
             if (barH > peaksRef.current[i]) {
@@ -193,11 +196,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             const x = i * (barWidth + gap);
             const y = height - barH;
 
-            ctx.fillStyle = raw > 0.68 ? '#FF4D00' : 'rgba(255, 255, 255, 0.85)';
+            ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.85)';
             ctx.fillRect(x, y, barWidth, barH);
 
             const peakY = Math.max(1, height - peaksRef.current[i] - 2);
-            ctx.fillStyle = '#FF4D00';
+            ctx.fillStyle = accentColor;
             ctx.fillRect(x, peakY, barWidth, 1.5);
           }
         }
@@ -370,6 +373,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     <div dir="ltr" className="relative bg-[#F2F3F5] dark:bg-[#191B22] px-2 pt-1.5 pb-1 select-none transition-colors duration-200">
       {/* Stepped Chamfered OLED Chamber with deep recessed glass inset shadow (Pitch-black in Deep OLED) */}
       <div
+        data-oled-crt
         className={`relative text-white overflow-hidden transition-colors duration-300 ${
           deepOledActive
             ? 'bg-black shadow-none'
@@ -400,7 +404,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           {/* Top Row: Geometric Day/Codec Marker + Live Sample Rate */}
           <div className="flex items-start justify-between gap-2.5">
             <div>
-              <div className="w-7 h-[3px] bg-[#FF4D00] mb-1.5" />
+              <div className="w-7 h-[3px] bg-[var(--signal)] mb-1.5" />
               <div className="font-display text-xl font-bold tracking-[0.14em] leading-none text-white flex items-center gap-2">
                 <span>{dayStr}</span>
                 <span className="text-xs font-mono font-medium tracking-normal text-neutral-400">
@@ -410,13 +414,13 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
 
             <div className="flex items-start gap-2">
-              <div className="bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(255,77,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] rounded-xl px-3 py-1.5 text-right font-mono text-[10px] leading-tight text-neutral-400 tabular-nums">
+              <div className="bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] rounded-xl px-3 py-1.5 text-right font-mono text-[10px] leading-tight text-neutral-400 tabular-nums">
                 <div className="text-white font-medium">
                   {track.bitDepth} / {track.sampleRate}
                 </div>
                 <div className="text-neutral-400 mt-0.5">
                   {deepOledActive ? (
-                    <span className="text-[#FF4D00]/90">
+                    <span className="text-[var(--signal)]/90">
                       {isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}
                       {deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''}
                     </span>
@@ -440,7 +444,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   aria-pressed={deepOledActive}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
                     deepOledActive
-                      ? 'bg-[#FF4D00]/20 border-[#FF4D00]/70 text-[#FF4D00]'
+                      ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
                       : deepOledPreference === 'off'
                         ? 'bg-black/40 border-white/10 text-neutral-500 hover:text-neutral-300'
                         : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
@@ -460,8 +464,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
                     carousel3D
                       ? deepOledActive
-                        ? 'bg-[#FF4D00]/80 border-[#FF4D00] text-white'
-                        : 'bg-[#FF4D00] border-[#FF4D00] text-white shadow-[0_0_12px_rgba(255,77,0,0.45)]'
+                        ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
+                        : 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
                       : 'bg-white/10 border-white/15 text-neutral-200 hover:bg-white/15'
                   }`}
                 >
@@ -482,7 +486,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               {/* Compact OLED Lyrics Top Strip */}
               <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
                 <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-3.5 h-3.5 text-[#FF4D00] shrink-0" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
                   <span className="font-mono text-[10px] text-neutral-300 truncate">
                     {track.lyricsSource === 'offline'
                       ? t.oled.lyricsOffline
@@ -506,7 +510,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               <div className="flex-1 overflow-y-auto hw-scroll pr-1 select-text">
                 {lyricsLoading ? (
                   <div className="h-full min-h-[140px] flex flex-col items-center justify-center gap-2 text-center">
-                    <Loader2 className="w-5 h-5 text-[#FF4D00] animate-spin" />
+                    <Loader2 className="w-5 h-5 text-[var(--signal)] animate-spin" />
                     <span className="text-xs text-neutral-300">
                       {t.oled.searchingLyrics}
                     </span>
@@ -523,7 +527,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           onClick={() => onSeek(line.time)}
                           className={`w-full text-left px-2 py-1 rounded-md transition-colors cursor-pointer text-[12px] leading-snug flex items-start gap-2 ${
                             isActive
-                              ? 'bg-[#FF4D00]/20 text-white font-semibold'
+                              ? 'bg-[var(--signal)]/20 text-white font-semibold'
                               : idx < activeLineIndex
                                 ? 'text-neutral-400 hover:text-neutral-200'
                                 : 'text-neutral-500 hover:text-neutral-200'
@@ -531,7 +535,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         >
                           <span
                             className={`w-1 h-3.5 rounded-full mt-0.5 shrink-0 ${
-                              isActive ? 'bg-[#FF4D00]' : 'bg-transparent'
+                              isActive ? 'bg-[var(--signal)]' : 'bg-transparent'
                             }`}
                           />
                           <span>{line.text}</span>
@@ -560,7 +564,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       onChange={(e) => setManualArtist(e.target.value)}
                       placeholder={t.oled.artist}
                       aria-label={t.oled.artist}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/15 text-[11px] text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#FF4D00]"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/15 text-[11px] text-white placeholder:text-neutral-500 focus:outline-none focus:border-[var(--signal)]"
                     />
                     <div className="flex items-center gap-1.5">
                       <input
@@ -569,11 +573,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         onChange={(e) => setManualTitle(e.target.value)}
                         placeholder={t.oled.songTitle}
                         aria-label={t.oled.songTitle}
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/15 text-[11px] text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#FF4D00]"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/15 text-[11px] text-white placeholder:text-neutral-500 focus:outline-none focus:border-[var(--signal)]"
                       />
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF4D00] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
                       >
                         <Search className="w-3 h-3" />
                         <span>{t.oled.search}</span>
@@ -628,7 +632,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                               ? 'bg-black border border-white/20'
                               : 'bg-black border border-white/10'
                             : isCenter
-                              ? 'bg-[#13151B] border border-white/25 shadow-[0_18px_36px_rgba(0,0,0,0.9),0_0_24px_rgba(255,77,0,0.16),inset_0_1px_0_rgba(255,255,255,0.22)]'
+                              ? 'bg-[#13151B] border border-white/25 shadow-[0_18px_36px_rgba(0,0,0,0.9),0_0_24px_rgba(var(--signal-rgb),0.16),inset_0_1px_0_rgba(255,255,255,0.22)]'
                               : 'bg-[#13151B] border border-white/15 shadow-[0_12px_24px_rgba(0,0,0,0.8)]'
                         }`}
                         style={{
@@ -657,10 +661,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           >
                             <div className="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center mb-1.5">
                               {isCenter && coverLoading ? (
-                                <Loader2 className="w-5 h-5 text-[#FF4D00] animate-spin" />
+                                <Loader2 className="w-5 h-5 text-[var(--signal)] animate-spin" />
                               ) : (
                                 <Disc3
-                                  className={`w-6 h-6 text-[#FF4D00] ${
+                                  className={`w-6 h-6 text-[var(--signal)] ${
                                     isCenter && isPlaying && !shouldReduceMotion && !deepOledActive
                                       ? 'animate-spin'
                                       : ''
@@ -677,7 +681,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                                   onDownloadCover();
                                 }}
                                 disabled={coverLoading}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-[9px] font-semibold transition-colors cursor-pointer shadow-sm"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-[9px] font-semibold transition-colors cursor-pointer shadow-sm"
                               >
                                 <CloudDownload className="w-2.5 h-2.5 shrink-0" />
                                 <span className="whitespace-nowrap">
@@ -707,11 +711,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         <>
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-[#FF4D00]"
+                            className="pointer-events-none absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-[var(--signal)]"
                           />
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-[#FF4D00]"
+                            className="pointer-events-none absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-[var(--signal)]"
                           />
                         </>
                       )}
@@ -772,7 +776,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF4D00] select-none p-0 border-0 bg-transparent text-left"
+                      className="absolute w-[142px] h-[142px] sm:w-[150px] sm:h-[150px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>
@@ -808,7 +812,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   <span className="font-display text-sm font-bold text-white tabular-nums">
                     {track.indexLabel}
                   </span>
-                  <span className="font-mono text-[9px] text-[#FF4D00] whitespace-nowrap">
+                  <span className="font-mono text-[9px] text-[var(--signal)] whitespace-nowrap">
                     {pureDirect
                       ? t.oled.directBypass
                       : analogWarmth
@@ -825,7 +829,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         <span
                           key={qTrack.id}
                           className={`h-1 rounded-full transition-all duration-200 ${
-                            active ? 'w-3.5 bg-[#FF4D00]' : 'w-1 bg-white/25'
+                            active ? 'w-3.5 bg-[var(--signal)]' : 'w-1 bg-white/25'
                           }`}
                         />
                       );
@@ -920,10 +924,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       >
                         <div className="w-12 h-12 rounded-full border border-white/15 flex items-center justify-center relative mb-2">
                           {coverLoading ? (
-                            <Loader2 className="w-6 h-6 text-[#FF4D00] animate-spin" />
+                            <Loader2 className="w-6 h-6 text-[var(--signal)] animate-spin" />
                           ) : (
                             <Disc3
-                              className={`w-7 h-7 text-[#FF4D00] ${
+                              className={`w-7 h-7 text-[var(--signal)] ${
                                 isPlaying && !shouldReduceMotion && !deepOledActive ? 'animate-spin' : ''
                               }`}
                               style={{ animationDuration: '6s' }}
@@ -934,7 +938,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           type="button"
                           onClick={onDownloadCover}
                           disabled={coverLoading}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-[10px] font-semibold transition-colors cursor-pointer shadow-sm"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-[10px] font-semibold transition-colors cursor-pointer shadow-sm"
                         >
                           <CloudDownload className="w-3 h-3 shrink-0" />
                           <span className="whitespace-nowrap">
@@ -961,15 +965,15 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 </div>
 
                 {/* Chamfered orange corner index bracket */}
-                <div className="pointer-events-none absolute -top-1 -left-1 w-3.5 h-3.5 border-t-2 border-l-2 border-[#FF4D00]" />
-                <div className="pointer-events-none absolute -bottom-1 -right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-[#FF4D00]" />
+                <div className="pointer-events-none absolute -top-1 -left-1 w-3.5 h-3.5 border-t-2 border-l-2 border-[var(--signal)]" />
+                <div className="pointer-events-none absolute -bottom-1 -right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-[var(--signal)]" />
               </motion.div>
 
               {/* Right Column: Geometric Index Stencil + Editorial Liner Notes */}
               <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
                 <div>
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="inline-block w-5 h-[3px] bg-[#FF4D00] -rotate-12 rounded-full shrink-0" />
+                    <span className="inline-block w-5 h-[3px] bg-[var(--signal)] -rotate-12 rounded-full shrink-0" />
                     <span className="font-display text-2xl font-bold tracking-tight leading-none text-white relative">
                       {track.format}
                       <span
@@ -983,7 +987,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     <span className="font-display text-[48px] font-bold leading-[0.88] tracking-tight text-white tabular-nums">
                       {track.indexLabel}
                     </span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#FF4D00] inline-block shrink-0 mb-1" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--signal)] inline-block shrink-0 mb-1" />
                   </div>
                 </div>
 
@@ -991,7 +995,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   <p className="text-[10px] leading-[1.38] text-neutral-300 font-normal line-clamp-3">
                     {track.notes}
                   </p>
-                  <div className="mt-1.5 font-mono text-[9px] text-[#FF4D00] tabular-nums">
+                  <div className="mt-1.5 font-mono text-[9px] text-[var(--signal)] tabular-nums">
                     {pureDirect
                       ? t.oled.directBypass
                       : analogWarmth
@@ -1019,7 +1023,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 className={`px-5 py-1 rounded-lg font-display text-base sm:text-lg font-bold tracking-[0.12em] leading-none tabular-nums ${
                   deepOledActive
                     ? 'bg-[#CC3D00] text-white shadow-none'
-                    : 'bg-gradient-to-b from-[#FF5E14] to-[#E24400] text-white shadow-[0_6px_22px_rgba(255,77,0,0.48),inset_0_1px_0_rgba(255,255,255,0.35)]'
+                    : 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-white shadow-[0_6px_22px_rgba(var(--signal-rgb),0.48),inset_0_1px_0_rgba(255,255,255,0.35)]'
                 }`}
               >
                 {formatTime(currentTime)} / {formatTime(duration)}
@@ -1031,10 +1035,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
 
             {/* Interactive precision scrub track */}
-            <div className="w-full px-1 relative flex items-center h-5 rounded-full focus-within:ring-2 focus-within:ring-[#FF4D00]">
+            <div className="w-full px-1 relative flex items-center h-5 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
               <div className="w-full h-[3px] bg-white/15 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#FF4D00] transition-[width] duration-100"
+                  className="h-full bg-[var(--signal)] transition-[width] duration-100"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>

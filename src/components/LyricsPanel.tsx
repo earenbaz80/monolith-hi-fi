@@ -105,7 +105,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Disc3 className="w-6 h-6 text-[#FF4D00]" />
+              <Disc3 className="w-6 h-6 text-[var(--signal)]" />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -122,12 +122,12 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               </span>
               {track.lyricsSource === 'offline' ? (
                 <span className="inline-flex items-center gap-1 text-[#111317] dark:text-neutral-200 font-medium shrink-0">
-                  <WifiOff className="w-3 h-3 text-[#FF4D00]" />
+                  <WifiOff className="w-3 h-3 text-[var(--signal)]" />
                   {t.lyrics.offline}
                 </span>
               ) : track.lyricsSource === 'online' ? (
                 <span className="inline-flex items-center gap-1 text-[#111317] dark:text-neutral-200 font-medium shrink-0">
-                  <Wifi className="w-3 h-3 text-[#FF4D00]" />
+                  <Wifi className="w-3 h-3 text-[var(--signal)]" />
                   {t.lyrics.online} {syncedLines.length > 0 ? `· ${t.lyrics.synced}` : ''}
                 </span>
               ) : (
@@ -146,9 +146,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
             >
               {coverLoading ? (
-                <Loader2 className="w-3.5 h-3.5 text-[#FF4D00] animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-[var(--signal)] animate-spin" />
               ) : (
-                <CloudDownload className="w-3.5 h-3.5 text-[#FF4D00]" />
+                <CloudDownload className="w-3.5 h-3.5 text-[var(--signal)]" />
               )}
               <span>{coverLoading ? t.lyrics.downloading : t.lyrics.downloadCover}</span>
             </button>
@@ -160,7 +160,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             disabled={lyricsLoading}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] hover:bg-[#E7E9EF] dark:hover:bg-[#2D313D] border border-black/10 dark:border-white/10 disabled:opacity-60 text-[#111317] dark:text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#FF4D00] ${lyricsLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[var(--signal)] ${lyricsLoading ? 'animate-spin' : ''}`} />
             <span>{t.lyrics.searchOnline}</span>
           </button>
         </div>
@@ -174,7 +174,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           onChange={(e) => setQueryArtist(e.target.value)}
           placeholder={t.lyrics.artistPlaceholder}
           aria-label={t.oled.artist}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 text-xs text-[#111317] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#FF4D00]"
+          className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 text-xs text-[#111317] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[var(--signal)]"
         />
         <input
           type="text"
@@ -182,12 +182,12 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           onChange={(e) => setQueryTitle(e.target.value)}
           placeholder={t.lyrics.titlePlaceholder}
           aria-label={t.oled.songTitle}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 text-xs text-[#111317] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#FF4D00]"
+          className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] border border-black/10 dark:border-white/10 text-xs text-[#111317] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[var(--signal)]"
         />
         <button
           type="submit"
           disabled={lyricsLoading}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF4D00] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
         >
           <Search className="w-3.5 h-3.5" />
           <span>{t.lyrics.searchBtn}</span>
@@ -205,7 +205,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
         <div className="relative z-10 flex-1 min-h-0 rounded-2xl bg-[#090A0C] text-white border border-white/10 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] p-5 overflow-y-auto hw-scroll">
           {lyricsLoading ? (
             <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center gap-3 text-neutral-400">
-              <Loader2 className="w-7 h-7 text-[#FF4D00] animate-spin" />
+              <Loader2 className="w-7 h-7 text-[var(--signal)] animate-spin" />
               <div className="text-sm font-medium text-white">{t.lyrics.searchingTitle}</div>
               <div className="font-mono text-xs text-neutral-500">
                 {t.lyrics.searchingSub}
@@ -223,7 +223,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     onClick={() => onSeek(line.time)}
                     className={`relative overflow-hidden w-full text-left px-3 py-2 rounded-xl transition-all cursor-pointer flex items-baseline gap-3 ${
                       isActive
-                        ? 'bg-[#FF4D00]/15 text-white font-semibold'
+                        ? 'bg-[var(--signal)]/15 text-white font-semibold'
                         : idx < activeLineIndex
                           ? 'text-neutral-400 hover:text-neutral-200 hover:bg-white/5'
                           : 'text-neutral-500 hover:text-neutral-200 hover:bg-white/5'
@@ -238,7 +238,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     />
                     <span
                       className={`relative z-10 font-mono text-[10px] tabular-nums shrink-0 ${
-                        isActive ? 'text-[#FF4D00]' : 'text-neutral-600'
+                        isActive ? 'text-[var(--signal)]' : 'text-neutral-600'
                       }`}
                     >
                       {`${String(Math.floor(line.time / 60)).padStart(2, '0')}:${String(

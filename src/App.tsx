@@ -29,6 +29,7 @@ import {
 } from './services/updateChecker';
 import { ActiveTab, Playlist, RecentPlaybackEntry } from './types/audio';
 import { isNativeShell } from './utils/platform';
+import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 
 // Secondary views are split into their own chunks: the player deck is the only
 // screen needed for first paint, and each panel is a large tree of its own.
@@ -55,7 +56,7 @@ function LazyPanelFallback() {
       aria-live="polite"
       className="flex-1 min-h-[200px] flex items-center justify-center"
     >
-      <Loader2 className="w-5 h-5 text-[#FF4D00] animate-spin" aria-hidden="true" />
+      <Loader2 className="w-5 h-5 text-[var(--signal)] animate-spin" aria-hidden="true" />
       <span className="sr-only">Cargando…</span>
     </div>
   );
@@ -185,6 +186,7 @@ function MonolithApp() {
 
   // Stable identity so the EQ hook keeps its callbacks between renders.
   const getEngineInstance = useCallback(() => engineRef.current, []);
+
   const {
     eqGains,
     activePresetId,
@@ -423,25 +425,22 @@ function MonolithApp() {
     };
   }, []);
 
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('monolith-theme');
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-    } catch {
-      // ignore storage errors
-    }
-    return false;
-  });
+  const [theme, setTheme] = useState<ThemeId>(loadStoredTheme);
+  const isDark = isDarkTheme(theme);
+  /** Header/deck shortcut: flips between the two studio schemes. */
+  const toggleStudioTheme = () =>
+    setTheme((current) => (current === 'light' ? 'dark' : 'light'));
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.dataset.theme = theme;
     try {
-      localStorage.setItem('monolith-theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('monolith-theme', theme);
     } catch {
       // ignore storage errors
     }
-  }, [isDark]);
+  }, [isDark, theme]);
 
   // Settings Menu & Automatic/Manual Update Checker state
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -755,7 +754,7 @@ function MonolithApp() {
                 onClick={() => handleDockSelectTab('library')}
                 className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   desktopConsoleTab === 'library'
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : 'hover:text-[#111317] dark:hover:text-white'
                 }`}
               >
@@ -766,7 +765,7 @@ function MonolithApp() {
                 onClick={() => handleDockSelectTab('eq')}
                 className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   desktopConsoleTab === 'eq'
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : 'hover:text-[#111317] dark:hover:text-white'
                 }`}
               >
@@ -777,7 +776,7 @@ function MonolithApp() {
                 onClick={() => handleDockSelectTab('spectrum')}
                 className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   desktopConsoleTab === 'spectrum'
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : 'hover:text-[#111317] dark:hover:text-white'
                 }`}
               >
@@ -788,7 +787,7 @@ function MonolithApp() {
                 onClick={() => setDesktopConsoleTab('lyrics')}
                 className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   desktopConsoleTab === 'lyrics'
-                    ? 'text-[#FF4D00]'
+                    ? 'text-[var(--signal)]'
                     : 'hover:text-[#111317] dark:hover:text-white'
                 }`}
               >
@@ -804,12 +803,12 @@ function MonolithApp() {
                 title={t.settings.buttonLabel}
                 className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] text-[#111317] dark:text-[#F3F4F6] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Settings className="w-4 h-4 text-[#FF4D00] shrink-0" />
+                <Settings className="w-4 h-4 text-[var(--signal)] shrink-0" />
                 <span>{t.settings.buttonLabel}</span>
                 {updateStatus === 'available' && (
                   <span
                     aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[#FF4D00] shrink-0"
+                    className="w-2 h-2 rounded-full bg-[var(--signal)] shrink-0"
                   />
                 )}
               </button>
@@ -817,16 +816,16 @@ function MonolithApp() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090A0C] dark:bg-[#FF4D00] hover:bg-[#1E2128] dark:hover:bg-[#E04300] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <FolderPlus className="w-4 h-4 text-[#FF4D00] dark:text-white" />
+                <FolderPlus className="w-4 h-4 text-[var(--signal)] dark:text-white" />
                 <span>{t.app.loadAudio}</span>
               </button>
             </div>
           </header>
 
           {/* Main Responsive Workspace */}
-          <main className="flex-1 w-full max-w-7xl mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6">
+          <main className="flex-1 w-full max-w-7xl mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
             {/* LEFT COLUMN: Sculpted Android Hi-Fi Hardware Chassis */}
             <section
               aria-label={t.app.playerAria}
@@ -840,7 +839,7 @@ function MonolithApp() {
                   className="hidden lg:flex flex-col justify-between py-2 px-0.5 absolute -left-[7px] bottom-[154px] w-[7px] h-[160px] rounded-l-lg bg-[#23262F] dark:bg-[#0D0E12] border-y border-l border-black/25 dark:border-white/15 shadow-[-4px_4px_12px_rgba(0,0,0,0.35)]"
                 >
                   {Array.from({ length: 14 }).map((_, i) => (
-                    <span key={i} className="w-full h-[2px] bg-[#FF4D00]/75 rounded-full" />
+                    <span key={i} className="w-full h-[2px] bg-[var(--signal)]/75 rounded-full" />
                   ))}
                 </div>
 
@@ -904,7 +903,7 @@ function MonolithApp() {
                         setRepeat((r) => (r === 'all' ? 'one' : r === 'one' ? 'off' : 'all'))
                       }
                       onSelectTab={handleDockSelectTab}
-                      onToggleDark={() => setIsDark((d) => !d)}
+                      onToggleDark={() => toggleStudioTheme()}
                       onToggleLyrics={handleToggleLyrics}
                       onOpenSettings={() => setIsSettingsOpen(true)}
                     />
@@ -922,7 +921,7 @@ function MonolithApp() {
                           <div className="font-display text-base font-bold uppercase">
                             <AutoScrollText text={currentTrack.title} className="w-full" />
                           </div>
-                          <div className="font-mono text-[10px] text-[#FF4D00] flex items-center gap-1 min-w-0">
+                          <div className="font-mono text-[10px] text-[var(--signal)] flex items-center gap-1 min-w-0">
                             <AutoScrollText
                               text={`${currentTrack.artist} · ${currentTrack.album}`}
                               className="min-w-0"
@@ -938,7 +937,7 @@ function MonolithApp() {
                             type="button"
                             onClick={handlePrev}
                             aria-label={t.deck.prev}
-                            className="haptic-btn w-9 h-9 rounded-full bg-[#1C1E22] text-[#FF4D00] flex items-center justify-center cursor-pointer"
+                            className="haptic-btn w-9 h-9 rounded-full bg-[#1C1E22] text-[var(--signal)] flex items-center justify-center cursor-pointer"
                           >
                             <SkipBack className="w-3.5 h-3.5 fill-current relative z-10" />
                           </button>
@@ -946,7 +945,7 @@ function MonolithApp() {
                             type="button"
                             onClick={handleTogglePlay}
                             aria-label={isPlaying ? t.deck.pause : t.deck.play}
-                            className="haptic-btn w-10 h-10 rounded-full bg-[#FF4D00] hover:bg-[#FF4D00]/85 text-white flex items-center justify-center cursor-pointer"
+                            className="haptic-btn w-10 h-10 rounded-full bg-[var(--signal)] hover:bg-[var(--signal)]/85 text-white flex items-center justify-center cursor-pointer"
                           >
                             {isPlaying ? (
                               <Pause className="w-4 h-4 relative z-10" />
@@ -958,7 +957,7 @@ function MonolithApp() {
                             type="button"
                             onClick={handleNext}
                             aria-label={t.deck.next}
-                            className="haptic-btn w-9 h-9 rounded-full bg-[#1C1E22] text-[#FF4D00] flex items-center justify-center cursor-pointer"
+                            className="haptic-btn w-9 h-9 rounded-full bg-[#1C1E22] text-[var(--signal)] flex items-center justify-center cursor-pointer"
                           >
                             <SkipForward className="w-3.5 h-3.5 fill-current relative z-10" />
                           </button>
@@ -1076,7 +1075,7 @@ function MonolithApp() {
                                   onClick={() => setActiveTab(tab)}
                                   className={`relative z-10 px-2.5 py-2 rounded-xl text-xs font-semibold min-h-[40px] whitespace-nowrap transition-colors cursor-pointer ${
                                     isTabActive
-                                      ? 'bg-[#FF4D00] text-white'
+                                      ? 'bg-[var(--signal)] text-white'
                                       : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
                                   }`}
                                 >
@@ -1091,12 +1090,12 @@ function MonolithApp() {
                           })}
                           <button
                             type="button"
-                            onClick={() => setIsDark((d) => !d)}
+                            onClick={() => toggleStudioTheme()}
                             aria-label={isDark ? t.app.toLight : t.app.toDark}
                             className="w-10 h-10 rounded-xl bg-[#1C1E22] dark:bg-[#2A2E38] text-white flex items-center justify-center shrink-0 cursor-pointer"
                           >
                             {isDark ? (
-                              <Sun className="w-4 h-4 text-[#FF4D00]" />
+                              <Sun className="w-4 h-4 text-[var(--signal)]" />
                             ) : (
                               <Moon className="w-4 h-4" />
                             )}
@@ -1140,7 +1139,7 @@ function MonolithApp() {
                           onClick={() => setDesktopConsoleTab(tab.id)}
                           className={`relative z-10 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             isTabActive
-                              ? 'bg-[#090A0C] dark:bg-[#FF4D00] text-white shadow-sm'
+                              ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
                               : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                           }`}
                         >
@@ -1158,12 +1157,12 @@ function MonolithApp() {
 
                   <button
                     type="button"
-                    onClick={() => setIsDark((d) => !d)}
+                    onClick={() => toggleStudioTheme()}
                     aria-label={isDark ? t.app.toLight : t.app.toDark}
                     className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] text-[#111317] dark:text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
                   >
                     {isDark ? (
-                      <Sun className="w-4 h-4 text-[#FF4D00]" />
+                      <Sun className="w-4 h-4 text-[var(--signal)]" />
                     ) : (
                       <Moon className="w-4 h-4" />
                     )}
@@ -1276,8 +1275,8 @@ function MonolithApp() {
           <SuspensePanel component={SettingsModal}
             isOpen={isSettingsOpen}
             onClose={() => setIsSettingsOpen(false)}
-            isDark={isDark}
-            onSetDark={setIsDark}
+            theme={theme}
+            onSetTheme={setTheme}
             hapticFeedback={hapticFeedback}
             onToggleHapticFeedback={handleToggleHapticFeedback}
             dockFloatingBevels={dockFloatingBevels}
