@@ -63,7 +63,6 @@ describe('parseAudioFormatHeader', () => {
       format: 'WAV',
       sampleRate: 96000,
       bitDepth: 24,
-      lossless: true,
     });
   });
 
@@ -75,12 +74,10 @@ describe('parseAudioFormatHeader', () => {
 
   it('reads WAVE_FORMAT_EXTENSIBLE valid bits and float WAV', () => {
     const info = parseAudioFormatHeader(wavHeader(192000, 32, 0xfffe, 24));
-    expect(info?.lossless).toBe(true);
     expect(info?.bitDepth).toBe(24);
     expect(info?.sampleRate).toBe(192000);
 
     const float = parseAudioFormatHeader(wavHeader(48000, 32, 3));
-    expect(float?.lossless).toBe(true);
     expect(float?.bitDepth).toBe(32);
   });
 
@@ -89,7 +86,6 @@ describe('parseAudioFormatHeader', () => {
       format: 'FLAC',
       sampleRate: 44100,
       bitDepth: 16,
-      lossless: true,
     });
     const hires = parseAudioFormatHeader(flacHeader(192000, 24));
     expect(hires?.sampleRate).toBe(192000);
@@ -101,19 +97,18 @@ describe('parseAudioFormatHeader', () => {
     expect(info?.format).toBe('AIFF');
     expect(info?.sampleRate).toBe(44100);
     expect(info?.bitDepth).toBe(16);
-    expect(info?.lossless).toBe(true);
   });
 
   it('skips an ID3 tag and reads the MP3 frame rate', () => {
     const id3 = ['ID3', [4, 0, 0, 0, 0, 0, 0]];
     const frame = [0xff, 0xfb, 0x90, 0x64];
     const info = parseAudioFormatHeader(bytes([...id3, ...frame, [0, 0, 0, 0]]));
-    expect(info).toEqual({ format: 'MP3', sampleRate: 44100, bitDepth: null, lossless: false });
+    expect(info).toEqual({ format: 'MP3', sampleRate: 44100, bitDepth: null });
   });
 
   it('reads Ogg Opus as 48 kHz lossy', () => {
     const info = parseAudioFormatHeader(bytes(['OggS', [0, 2], 'OpusHead', [1, 2, 0, 0, 128, 187, 0, 0, 0, 0, 0, 0]]));
-    expect(info).toEqual({ format: 'OPUS', sampleRate: 48000, bitDepth: null, lossless: false });
+    expect(info).toEqual({ format: 'OPUS', sampleRate: 48000, bitDepth: null });
   });
 
   it('reads an ALAC box inside an MP4 container', () => {
@@ -137,17 +132,6 @@ describe('parseAudioFormatHeader', () => {
     expect(info?.format).toBe('ALAC');
     expect(info?.sampleRate).toBe(96000);
     expect(info?.bitDepth).toBe(24);
-    expect(info?.lossless).toBe(true);
-  });
-
-  it('reads a DSF header as 1-bit', () => {
-    const info = parseAudioFormatHeader(
-      bytes(['DSD ', [28, 0, 0, 0, 0, 0, 0, 0], 'fmt ', [52, 0, 0, 0, 0, 0, 0, 0],
-        [1, 0, 0, 0], [0, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0], ...le32(2822400)])
-    );
-    expect(info?.format).toBe('DSF');
-    expect(info?.sampleRate).toBe(2822400);
-    expect(info?.bitDepth).toBe(1);
   });
 
   it('returns null for unknown headers and implausible rates', () => {
@@ -158,8 +142,8 @@ describe('parseAudioFormatHeader', () => {
 
 describe('UI labels', () => {
   it('shows real bits for lossless and "lossy" otherwise', () => {
-    expect(formatBitDepthLabel({ format: 'FLAC', sampleRate: 96000, bitDepth: 24, lossless: true })).toBe('24-bit');
-    expect(formatBitDepthLabel({ format: 'MP3', sampleRate: 44100, bitDepth: null, lossless: false })).toBe('lossy');
+    expect(formatBitDepthLabel({ format: 'FLAC', sampleRate: 96000, bitDepth: 24 })).toBe('24-bit');
+    expect(formatBitDepthLabel({ format: 'MP3', sampleRate: 44100, bitDepth: null })).toBe('lossy');
     expect(formatBitDepthLabel(null)).toBe('32-bit');
   });
 

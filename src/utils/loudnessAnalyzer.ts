@@ -1,8 +1,8 @@
+import { isSupportedPcmRate } from './audioFormat';
+
 export interface LoudnessAnalysis {
   loudnessLufs: number;
   peakDb: number;
-  /** Real sample rate of the decoded file (not the device output rate). */
-  sampleRate: number;
 }
 
 export const TARGET_LUFS = -14.0;
@@ -36,7 +36,7 @@ export function dbToLinear(db: number): number {
 export async function measureAudioFileLoudness(
   file: File,
   /** Native rate of the file when known: decoding at it avoids resampling. */
-  nativeSampleRate?: number
+  nativeSampleRate?: number | null
 ): Promise<LoudnessAnalysis | null> {
   const AudioCtx =
     window.AudioContext ||
@@ -46,9 +46,9 @@ export async function measureAudioFileLoudness(
   let decodeCtx: AudioContext | null = null;
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const decodeNatively =
-      typeof nativeSampleRate === 'number' && nativeSampleRate >= 8000 && nativeSampleRate <= 192000;
-    decodeCtx = decodeNatively ? new AudioCtx({ sampleRate: nativeSampleRate }) : new AudioCtx();
+    decodeCtx = isSupportedPcmRate(nativeSampleRate)
+      ? new AudioCtx({ sampleRate: nativeSampleRate })
+      : new AudioCtx();
     const decoded = await decodeCtx.decodeAudioData(arrayBuffer);
 
     const channels = Math.min(2, decoded.numberOfChannels);
@@ -129,7 +129,7 @@ export async function measureAudioFileLoudness(
     }
 
     if (blockLoudnesses.length === 0) {
-      return { loudnessLufs: -36, peakDb, sampleRate };
+      return { loudnessLufs: -36, peakDb };
     }
 
     const absAvgPower =
@@ -147,7 +147,6 @@ export async function measureAudioFileLoudness(
     return {
       loudnessLufs: Math.max(-42, Math.min(-3, Number(loudnessLufs.toFixed(1)))),
       peakDb: Number(peakDb.toFixed(1)),
-      sampleRate,
     };
   } catch {
     return null;

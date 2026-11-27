@@ -8,13 +8,17 @@
  * is the decode depth, not what the file carries.
  */
 export interface AudioFormatInfo {
-  /** Container or codec shown to the user (WAV, FLAC, ALAC, MP3, AAC, OGG, OPUS, AIFF, DSF). */
+  /** Container or codec shown to the user (WAV, FLAC, ALAC, MP3, AAC, OGG, OPUS, AIFF). */
   format: string;
   /** Native sample rate in Hz. */
   sampleRate: number;
   /** Bits per sample for lossless sources; null when the codec has none. */
   bitDepth: number | null;
-  lossless: boolean;
+}
+
+/** Rates a browser can open an AudioContext at, which is also what the engine accepts. */
+export function isSupportedPcmRate(rate: number | null | undefined): rate is number {
+  return typeof rate === 'number' && Number.isFinite(rate) && rate >= 8000 && rate <= 192000;
 }
 
 /** Headers live at the start; 256 KiB also covers an MP4 moov box after a big ID3 tag. */
@@ -91,8 +95,7 @@ function parseWav(bytes: Uint8Array): AudioFormatInfo | null {
       // WAVE_FORMAT_EXTENSIBLE keeps the real depth in validBitsPerSample.
       const bitDepth =
         tag === 0xfffe && size >= 26 ? u16le(bytes, offset + 26) : u16le(bytes, offset + 22);
-      const lossless = tag === 1 || tag === 3 || tag === 0xfffe;
-      return { format: 'WAV', sampleRate, bitDepth: bitDepth || null, lossless };
+      return { format: 'WAV', sampleRate, bitDepth: bitDepth || null };
     }
     offset += 8 + size + (size % 2);
   }
@@ -109,7 +112,7 @@ function parseAiff(bytes: Uint8Array): AudioFormatInfo | null {
     if (id === 'COMM' && offset + 26 <= bytes.length) {
       const bitDepth = u16be(bytes, offset + 14);
       const sampleRate = Math.round(extendedFloat80(bytes, offset + 16));
-      return { format: form === 'AIFC' ? 'AIFC' : 'AIFF', sampleRate, bitDepth: bitDepth || null, lossless: true };
+      return { format: 'AIFF', sampleRate, bitDepth: bitDepth || null };
     }
     offset += 8 + size + (size % 2);
   }
@@ -124,7 +127,7 @@ function parseFlac(bytes: Uint8Array): AudioFormatInfo | null {
   if (bytes.length < base + 18) return null;
   const sampleRate = (bytes[base + 10] << 12) | (bytes[base + 11] << 4) | (bytes[base + 12] >> 4);
   const bitDepth = (((bytes[base + 12] & 0x01) << 4) | (bytes[base + 13] >> 4)) + 1;
-  return { format: 'FLAC', sampleRate, bitDepth, lossless: true };
+  return { format: 'FLAC', sampleRate, bitDepth };
 }
 
 function parseMp3(bytes: Uint8Array): AudioFormatInfo | null {
@@ -146,7 +149,7 @@ function parseMp3(bytes: Uint8Array): AudioFormatInfo | null {
     if (version === 1 || layer === 0 || rateIndex === 3) continue;
     const base = [44100, 48000, 32000][rateIndex];
     const divisor = version === 3 ? 1 : version === 2 ? 2 : 4;
-    return { format: 'MP3', sampleRate: Math.round(base / divisor), bitDepth: null, lossless: false };
+    return { format: 'MP3', sampleRate: Math.round(base / divisor), bitDepth: null };
   }
   return null;
 }
@@ -155,13 +158,13 @@ function parseOgg(bytes: Uint8Array): AudioFormatInfo | null {
   if (ascii(bytes, 0, 4) !== 'OggS') return null;
   if (indexOfAscii(bytes, 'OpusHead') >= 0) {
     // Opus always decodes at 48 kHz regardless of the original rate.
-    return { format: 'OPUS', sampleRate: 48000, bitDepth: null, lossless: false };
+    return { format: 'OPUS', sampleRate: 48000, bitDepth: null };
   }
   const vorbis = indexOfAscii(bytes, 'vorbis');
   if (vorbis >= 0 && vorbis + 15 < bytes.length) {
     // Identification packet: 0x01 'vorbis' version(4) channels(1) rate(4 LE).
     const sampleRate = u32le(bytes, vorbis + 11);
-    return { format: 'OGG', sampleRate, bitDepth: null, lossless: false };
+    return { format: 'OGG', sampleRate, bitDepth: null };
   }
   return null;
 }
@@ -176,25 +179,11 @@ function parseMp4(bytes: Uint8Array): AudioFormatInfo | null {
     sampleRate = version === 1 ? u32be(bytes, mdhd + 24) : u32be(bytes, mdhd + 16);
   }
   if (alac >= 0) {
-    // ALACSpecificConfig: frameLength(4) compatibleVersion(1) bitDepth(1) ...
+    // ALACSpecificConfig: frameLength(4) compatibleVersion(1) bitDepth(1) ... rate at +28.
     const bitDepth = bytes[alac + 13] || null;
-    const alacRate = u32be(bytes, alac + 28);
-    return {
-      format: 'ALAC',
-      sampleRate: alacRate || sampleRate,
-      bitDepth,
-      lossless: true,
-    };
+    return { format: 'ALAC', sampleRate: u32be(bytes, alac + 28) || sampleRate, bitDepth };
   }
-  return { format: 'AAC', sampleRate, bitDepth: null, lossless: false };
-}
-
-function parseDsf(bytes: Uint8Array): AudioFormatInfo | null {
-  if (ascii(bytes, 0, 4) !== 'DSD ' || bytes.length < 44) return null;
-  // 'DSD ' + chunk size(8) + 'fmt ' + chunk size(8) + version, format id,
-  // channel type, channel count, then the sampling frequency in Hz.
-  const sampleRate = u32le(bytes, 40);
-  return { format: 'DSF', sampleRate, bitDepth: 1, lossless: true };
+  return { format: 'AAC', sampleRate, bitDepth: null };
 }
 
 /** Parses the first bytes of a file. Returns null when the header is unknown. */
@@ -202,13 +191,8 @@ export function parseAudioFormatHeader(bytes: Uint8Array): AudioFormatInfo | nul
   if (bytes.length < 12) return null;
   const parsed =
     parseWav(bytes) ?? parseFlac(bytes) ?? parseAiff(bytes) ?? parseMp3(bytes) ??
-    parseOgg(bytes) ?? parseMp4(bytes) ?? parseDsf(bytes);
-  if (!parsed) return null;
-  // DSD streams run at 2.8/5.6/11.2/22.5 MHz with 1-bit samples, far above PCM.
-  const maxRate = parsed.bitDepth === 1 ? 24000000 : 768000;
-  if (!Number.isFinite(parsed.sampleRate) || parsed.sampleRate < 8000 || parsed.sampleRate > maxRate) {
-    return null;
-  }
+    parseOgg(bytes) ?? parseMp4(bytes);
+  if (!parsed || !isSupportedPcmRate(parsed.sampleRate)) return null;
   return parsed;
 }
 
@@ -229,6 +213,6 @@ export function formatBitDepthLabel(info: AudioFormatInfo | null): string {
 
 /** Text for the UI: the file's own rate, rounded the way the deck shows it. */
 export function formatSampleRateLabel(sampleRate: number | null | undefined): string | null {
-  if (!sampleRate || !Number.isFinite(sampleRate) || sampleRate < 8000) return null;
+  if (!isSupportedPcmRate(sampleRate)) return null;
   return `${Math.round(sampleRate / 1000)} kHz`;
 }

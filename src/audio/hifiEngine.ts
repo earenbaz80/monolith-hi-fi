@@ -1,5 +1,6 @@
 import { EQ_BANDS } from '../data/tracks';
 import { GainMode, SynthPreset, Track } from '../types/audio';
+import { isSupportedPcmRate } from '../utils/audioFormat';
 import {
   computeAutoGainTrimDb,
   dbToLinear,
@@ -133,8 +134,12 @@ export class HiFiAudioEngine {
   private autoGainEnabled = true;
   private lowPowerMode = false;
   private crossfadeSeconds = DEFAULT_CROSSFADE_SECONDS;
-  /** Rate the next context must be created at (null = device default). */
-  private pendingSampleRate: number | null = null;
+  /**
+   * Rate the graph was asked to run at (a file's own rate, null = device default).
+   * Kept after the context exists so a rebuild is not repeated when the device
+   * refuses the request and keeps reporting another rate.
+   */
+  private requestedSampleRate: number | null = null;
 
   private activeTrackId: string | null = null;
   private hasTrackLoudnessMetadata = false;
@@ -148,10 +153,6 @@ export class HiFiAudioEngine {
   private frequencyData = new Uint8Array(128);
   private timeDomainData = new Uint8Array(128);
 
-  private static isPlayableRate(rate: number | undefined): boolean {
-    return typeof rate === 'number' && Number.isFinite(rate) && rate >= 8000 && rate <= 192000;
-  }
-
   /**
    * Runs the graph at the file's own rate. Nodes and decks belong to the context
    * they were created in (a media element cannot be routed into two of them), so
@@ -159,12 +160,10 @@ export class HiFiAudioEngine {
    * the caller starts the track right after. Returns true when a rebuild happened.
    */
   private adoptSampleRate(rate: number | undefined): boolean {
-    if (!HiFiAudioEngine.isPlayableRate(rate) || rate === undefined) return false;
-    if (!this.ctx) {
-      this.pendingSampleRate = rate;
-      return false;
-    }
-    if (this.ctx.sampleRate === rate) return false;
+    if (!isSupportedPcmRate(rate)) return false;
+    if (this.ctx ? this.ctx.sampleRate === rate : this.requestedSampleRate === rate) return false;
+    this.requestedSampleRate = rate;
+    if (!this.ctx) return false;
 
     const previous = this.ctx;
     this.stopAllDecks();
@@ -183,7 +182,6 @@ export class HiFiAudioEngine {
     this.activeDeckIndex = 0;
     this.hasActiveAudio = false;
     this.pendingCrossfade = null;
-    this.pendingSampleRate = rate;
     void previous.close().catch(() => {});
     return true;
   }
@@ -193,11 +191,9 @@ export class HiFiAudioEngine {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const options: AudioContextOptions = {};
-      if (HiFiAudioEngine.isPlayableRate(this.pendingSampleRate ?? undefined)) {
-        options.sampleRate = this.pendingSampleRate as number;
-      }
-      this.ctx = new AudioCtx(options);
+      this.ctx = new AudioCtx(
+        isSupportedPcmRate(this.requestedSampleRate) ? { sampleRate: this.requestedSampleRate } : undefined
+      );
 
       this.inputBus = this.ctx.createGain();
       this.inputBus.gain.value = 1.0;
@@ -278,6 +274,10 @@ export class HiFiAudioEngine {
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
+
+      // EQ, master and auto gain read their state above; warmth is a setter-only
+      // node, so a rebuilt graph would otherwise come back without it.
+      this.syncWarmthNodes();
     }
 
     if (this.ctx.state === 'suspended') {
@@ -591,6 +591,9 @@ export class HiFiAudioEngine {
       el.removeEventListener('canplay', run);
       window.clearTimeout(timer);
       if (this.pendingCrossfade === run) this.pendingCrossfade = null;
+      // A rate change rebuilt the graph and dropped both decks: their gain nodes
+      // belong to a closed context and there is nothing left to fade.
+      if (!this.decks.includes(outgoingDeck) || !this.decks.includes(incomingDeck)) return;
       this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
     };
     const timer = window.setTimeout(run, INCOMING_READY_TIMEOUT_MS);

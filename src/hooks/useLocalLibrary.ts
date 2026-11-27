@@ -587,18 +587,13 @@ export function useLocalLibrary({
                     void fetchCoverForTrack(addedTrack);
                   }
 
-                  void measureAudioFileLoudness(file, nativeRate ?? undefined).then((analysis) => {
+                  void measureAudioFileLoudness(file, nativeRate).then((analysis) => {
                     if (!analysis) return;
-                    // The decoder knows the file's real rate; until now the track was
-                    // labelled with the device output rate, which is misleading in a
-                    // player that advertises sample rates.
-                    const detectedRate = analysis.sampleRate
-                      ? `${Math.round(analysis.sampleRate / 1000)} kHz`
-                      : undefined;
+                    // Rate and depth were labelled from the header above; this only
+                    // adds loudness so auto-gain can trim the track.
                     void updateLocalTrackMetadata(newId, {
                       loudnessLufs: analysis.loudnessLufs,
                       peakDb: analysis.peakDb,
-                      ...(detectedRate ? { sampleRate: detectedRate } : {}),
                     });
                     setTracks((prev) =>
                       prev.map((trk) => {
@@ -607,7 +602,6 @@ export function useLocalLibrary({
                           ...trk,
                           loudnessLufs: analysis.loudnessLufs,
                           peakDb: analysis.peakDb,
-                          ...(detectedRate ? { sampleRate: detectedRate } : {}),
                         };
                         engineRef.current?.syncTrackLoudness(updated, false);
                         return updated;
