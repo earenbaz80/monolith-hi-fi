@@ -60,6 +60,42 @@ export function normalizeLyricsStem(name: string): string {
     .trim();
 }
 
+/**
+ * Whether a `.lrc` belongs to a track's stem.
+ *
+ * The import has always paired `01 tema.lrc` with `01 - Tema (Remaster).flac`,
+ * so `01 tema` is contained in the track stem. The scan has to use exactly the
+ * same rule: matching only identical stems meant a sidecar attached at import
+ * was never refreshed when it changed, because the rescan did not recognize it.
+ */
+export function sidecarStemMatches(trackStem: string, sidecarStem: string): boolean {
+  if (!trackStem || !sidecarStem) return false;
+  if (trackStem === sidecarStem) return true;
+  return trackStem.includes(sidecarStem) || sidecarStem.includes(trackStem);
+}
+
+/**
+ * The single sidecar that belongs to `trackStem`, or null when none does or
+ * when the rule cannot decide (two sidecars match). An identical stem always
+ * wins over a contained one.
+ */
+export function pickSidecarByStem<T>(
+  trackStem: string,
+  sidecars: T[],
+  stemOf: (sidecar: T) => string
+): T | null {
+  if (!trackStem) return null;
+
+  const exact = sidecars.filter((sidecar) => stemOf(sidecar) === trackStem);
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return null;
+
+  const fuzzy = sidecars.filter((sidecar) =>
+    sidecarStemMatches(trackStem, stemOf(sidecar))
+  );
+  return fuzzy.length === 1 ? fuzzy[0] : null;
+}
+
 function directoryOf(path: string): string {
   const index = path.lastIndexOf('/');
   return index === -1 ? '' : path.slice(0, index);
@@ -86,18 +122,11 @@ export function selectLyricsSidecarCandidates(params: {
   sidecars: LyricsSidecarFile[];
 }): LyricsSidecarCandidate[] {
   const bySibling = new Map<string, LyricsSidecarFile>();
-  const byStem = new Map<string, LyricsSidecarFile[]>();
 
   for (const sidecar of params.sidecars) {
     const stem = stemOfSidecar(sidecar.relativePath);
     if (!stem) continue;
     bySibling.set(`${directoryOf(sidecar.relativePath)}/${stem}`, sidecar);
-    const list = byStem.get(stem);
-    if (list) {
-      list.push(sidecar);
-    } else {
-      byStem.set(stem, [sidecar]);
-    }
   }
 
   const candidates: LyricsSidecarCandidate[] = [];
@@ -107,10 +136,20 @@ export function selectLyricsSidecarCandidates(params: {
       : undefined;
 
     if (!sidecar) {
-      // Only an unambiguous title match is trusted: two `01.lrc` files in
-      // different albums cannot decide for a track on their own.
-      const sameStem = byStem.get(stemOfTrack(track));
-      if (sameStem && sameStem.length === 1) sidecar = sameStem[0];
+      // Same rule as the import: an identical stem first, then a unique
+      // contained one. A track without a folder is tried against everything.
+      const trackStem = stemOfTrack(track);
+      const scoped = track.relativePath
+        ? params.sidecars.filter(
+            (item) => directoryOf(item.relativePath) === directoryOf(track.relativePath as string)
+          )
+        : [];
+      sidecar =
+        pickSidecarByStem(trackStem, scoped, (item) => stemOfSidecar(item.relativePath)) ??
+        pickSidecarByStem(trackStem, params.sidecars, (item) =>
+          stemOfSidecar(item.relativePath)
+        ) ??
+        undefined;
     }
     if (!sidecar) continue;
 
@@ -137,18 +176,21 @@ export function selectLyricsSidecarRemovals(params: {
   sidecars: LyricsSidecarFile[];
 }): string[] {
   const paths = new Set(params.sidecars.map((sidecar) => sidecar.relativePath));
-  const stems = new Set(
-    params.sidecars.map((sidecar) => stemOfSidecar(sidecar.relativePath)).filter(Boolean)
-  );
 
   const removals: string[] = [];
   for (const track of params.tracks) {
     if (!track.lyricsSidecarPath) continue;
     if (track.lyricsSource === 'online') continue;
     if (paths.has(track.lyricsSidecarPath)) continue;
-    // The sidecar moved (or was renamed): the same text is still there, so the
-    // candidate pass reattaches it instead of dropping the lyrics.
-    if (stems.has(stemOfTrack(track))) continue;
+    // The sidecar moved or was renamed: the same pairing rule the import uses
+    // still finds it, so the lyrics stay and the candidate pass reattaches it.
+    if (
+      params.sidecars.some((sidecar) =>
+        sidecarStemMatches(stemOfTrack(track), stemOfSidecar(sidecar.relativePath))
+      )
+    ) {
+      continue;
+    }
     removals.push(track.id);
   }
   return removals;

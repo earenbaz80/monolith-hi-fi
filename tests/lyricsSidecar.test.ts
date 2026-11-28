@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   normalizeLyricsStem,
+  pickSidecarByStem,
   resolveLyricsSidecarUpdate,
+  sidecarStemMatches,
   selectLyricsSidecarCandidates,
   selectLyricsSidecarRemovals,
   type LyricsSidecarFile,
@@ -28,6 +30,49 @@ function track(overrides: Partial<SidecarTrack> & { id: string }): SidecarTrack 
 describe('normalizeLyricsStem', () => {
   it('pairs an audio file with its sidecar regardless of punctuation and case', () => {
     expect(normalizeLyricsStem('01 - TEMA.flac')).toBe(normalizeLyricsStem('01 tema.lrc'));
+  });
+});
+
+describe('sidecarStemMatches', () => {
+  it('accepts an identical stem', () => {
+    expect(sidecarStemMatches('01 tema', '01 tema')).toBe(true);
+  });
+
+  it('accepts a stem contained in the audio name and the other way round', () => {
+    expect(sidecarStemMatches('01 tema remaster', '01 tema')).toBe(true);
+    expect(sidecarStemMatches('01 tema', '01 tema remaster')).toBe(true);
+  });
+
+  it('rejects unrelated or empty stems', () => {
+    expect(sidecarStemMatches('01 tema', '02 otra')).toBe(false);
+    expect(sidecarStemMatches('', '01 tema')).toBe(false);
+    expect(sidecarStemMatches('01 tema', '')).toBe(false);
+  });
+});
+
+describe('pickSidecarByStem', () => {
+  const lrc = (...stems: string[]) => stems.map((stem) => ({ stem }));
+  const stemOf = (item: { stem: string }) => item.stem;
+
+  it('prefers the identical stem over a contained one', () => {
+    expect(
+      pickSidecarByStem('01 tema remaster', lrc('01 tema', '01 tema remaster'), stemOf)
+    ).toEqual({ stem: '01 tema remaster' });
+  });
+
+  it('returns the single contained match', () => {
+    expect(pickSidecarByStem('01 tema remaster', lrc('01 tema'), stemOf)).toEqual({
+      stem: '01 tema',
+    });
+  });
+
+  it('refuses to choose between two sidecars that match', () => {
+    expect(pickSidecarByStem('01 tema remaster', lrc('01 tema', 'tema remaster'), stemOf)).toBeNull();
+  });
+
+  it('returns null when nothing matches', () => {
+    expect(pickSidecarByStem('01 tema', lrc('02 otra'), stemOf)).toBeNull();
+    expect(pickSidecarByStem('', lrc('01 tema'), stemOf)).toBeNull();
   });
 });
 
@@ -69,6 +114,45 @@ describe('selectLyricsSidecarCandidates', () => {
     });
 
     expect(result).toEqual([]);
+  });
+
+  it('pairs a sidecar that does not match the audio name exactly', () => {
+    // `01 - Tema (Remaster).flac` with `01 tema.lrc`: the import has always
+    // attached this pair, so the scan has to recognize it or the sidecar would
+    // never be refreshed again.
+    const result = selectLyricsSidecarCandidates({
+      tracks: [
+        track({ id: 't', title: 'Tema', relativePath: 'Album/01 - Tema (Remaster).flac' }),
+      ],
+      sidecars: [sidecar('Album/01 tema.lrc')],
+    });
+
+    expect(result.map((item) => item.sidecar.relativePath)).toEqual(['Album/01 tema.lrc']);
+    expect(result[0].mustReadText).toBe(true);
+  });
+
+  it('refreshes an imprecise sidecar once its signature changes', () => {
+    const stored = sidecar('Album/01 tema.lrc', `01 tema.lrc::300::${MTIME}`);
+    const edited = sidecar('Album/01 tema.lrc', `01 tema.lrc::340::${MTIME + 60_000}`);
+    const base = track({
+      id: 't',
+      relativePath: 'Album/01 - Tema (Remaster).flac',
+      lyrics: PLAIN,
+      syncedLyrics: RAW,
+      lyricsSidecarPath: 'album/01 tema.lrc',
+      lyricsSidecarSignature: stored.fileSignature,
+    });
+
+    expect(
+      selectLyricsSidecarCandidates({ tracks: [base], sidecars: [stored] }).map(
+        (item) => item.mustReadText
+      )
+    ).toEqual([false]);
+    expect(
+      selectLyricsSidecarCandidates({ tracks: [base], sidecars: [edited] }).map(
+        (item) => item.mustReadText
+      )
+    ).toEqual([true]);
   });
 
   it('does not reread a sidecar whose signature is already stored', () => {
@@ -124,6 +208,17 @@ describe('selectLyricsSidecarCandidates', () => {
     });
 
     expect(result.map((item) => item.mustReadText)).toEqual([true]);
+  });
+
+  it('ignores two imprecise sidecars that could both belong to the track', () => {
+    const result = selectLyricsSidecarCandidates({
+      tracks: [
+        track({ id: 't', relativePath: 'Album/01 - Tema (Remaster).flac' }),
+      ],
+      sidecars: [sidecar('A/01 tema.lrc'), sidecar('B/tema remaster.lrc')],
+    });
+
+    expect(result).toEqual([]);
   });
 
   it('leaves tracks without a matching sidecar alone', () => {
@@ -197,6 +292,23 @@ describe('selectLyricsSidecarRemovals', () => {
     });
 
     expect(result).toEqual([]);
+  });
+
+  it('clears the lyrics of an imprecisely named sidecar when it is deleted', () => {
+    const result = selectLyricsSidecarRemovals({
+      tracks: [
+        track({
+          id: 't',
+          relativePath: 'Album/01 - Tema (Remaster).flac',
+          lyrics: PLAIN,
+          syncedLyrics: RAW,
+          lyricsSidecarPath: 'album/01 tema.lrc',
+        }),
+      ],
+      sidecars: [],
+    });
+
+    expect(result).toEqual(['t']);
   });
 
   it('keeps the lyrics while the recorded sidecar path still exists', () => {

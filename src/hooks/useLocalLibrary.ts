@@ -29,6 +29,7 @@ import { fileSignaturesMatch } from '../services/fileSignature';
 import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
 import {
   normalizeLyricsStem,
+  pickSidecarByStem,
   resolveLyricsSidecarUpdate,
   selectLyricsSidecarCandidates,
   selectLyricsSidecarRemovals,
@@ -415,9 +416,8 @@ export function useLocalLibrary({
           prev.map((trk) => {
             const trkStem = normalizeLyricsStem(trk.title);
             const matched =
-              parsedLrcs.find(
-                (l) => l.stem === trkStem || trkStem.includes(l.stem) || l.stem.includes(trkStem)
-              ) ?? (parsedLrcs.length === 1 && trk.id === activeTrackId ? parsedLrcs[0] : undefined);
+              pickSidecarByStem(trkStem, parsedLrcs, (lrc) => lrc.stem) ??
+              (parsedLrcs.length === 1 && trk.id === activeTrackId ? parsedLrcs[0] : undefined);
             if (!matched) return trk;
             const plain = stripLrcTimestamps(matched.raw);
             saveCachedLyrics(trk.artist, trk.title, plain, matched.raw);
@@ -516,9 +516,9 @@ export function useLocalLibrary({
               : webkitPath
                 ? normalizeRelativePath(webkitPath.split('/').slice(1).join('/'))
                 : undefined;
-            const matchingLrc = parsedLrcs.find(
-              (l) => l.stem === fileStem || fileStem.includes(l.stem) || l.stem.includes(fileStem)
-            );
+            // The same pairing rule the rescan uses, so whatever is attached
+            // here can later be refreshed or cleared by a scan.
+            const matchingLrc = pickSidecarByStem(fileStem, parsedLrcs, (lrc) => lrc.stem);
             const matchingLrcPath = matchingLrc ? relativePathOfFile(matchingLrc.file) : undefined;
             let settled = false;
 
