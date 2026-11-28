@@ -12,6 +12,7 @@ viaja con el clon: la clave y `core.sshCommand` viven en esa máquina, y el remo
 | Tipo | `ed25519` con `-a 100`, sin passphrase (para que el push no pida nada) |
 | Comentario | `edelarencibiabaez@gmail.com`, el email de la cuenta |
 | Fingerprint | `SHA256:ulbiupq4YDrxZ1y1Jh8MKvSZ9BhUUO8QSHIRJicpSpg` |
+| Alta | **deploy key del repo** (no clave de cuenta): id `171376510`, con permiso de escritura |
 
 Clave pública, para volver a darla de alta:
 
@@ -52,9 +53,12 @@ git ls-remote origin           # debe listar refs (o salir vacío si el remoto a
 git push -u origin main
 ```
 
-Si `ssh -T` responde `Permission denied (publickey)`, la clave no está dada de alta en la cuenta:
-se agrega en <https://github.com/settings/ssh/new> como *Authentication key* pegando la línea de
-arriba. Sin ese paso el push falla aunque la clave local esté bien formada.
+Si `ssh -T` responde `Permission denied (publickey)`, la clave no está dada de alta. Hay dos formas
+de darla de alta y la dirección del `ssh -T` te dice cuál se usó: como **deploy key del repo**
+(Settings → Deploy keys, con *Allow write access*), y entonces responde
+`Hi earenbaz80/monolith-hi-fi!`, o como **clave de cuenta** en
+<https://github.com/settings/ssh/new> con tipo *Authentication key*, y entonces responde
+`Hi earenbaz80!`. Sin una de las dos el push falla aunque la clave local esté bien formada.
 
 ## Recrear en otra máquina
 
@@ -69,6 +73,15 @@ son válidas, pero la privada de la otra máquina no sirve para autenticar esta.
 
 ## Estado
 
-Al 28-nov-2026 la clave **no** estaba dada de alta en la cuenta: `ssh -T git@github.com` devolvía
-`Permission denied (publickey)` y el remoto seguía vacío (`size: 0`, sin refs), así que no había
-nada pusheado todavía.
+Al 28-nov-2026 el push está funcionando:
+
+- La clave quedó dada de alta como **deploy key del repo** `monolith-hi-fi` (id `171376510`, con
+escritura), porque cargarla como clave de cuenta no era posible desde la integración de GitHub.
+Por eso `ssh -T` responde `Hi earenbaz80/monolith-hi-fi!`: la identidad es el repositorio, así que
+sirve para este repo y no da acceso a los demás.
+- `main` está publicado con upstream (`git push -u origin main`): 40 commits y 187 archivos, con el
+remoto en `5fb038a`, igual que HEAD en la máquina.
+- Ese primer push disparó el workflow `Verify`, que terminó en verde (16 archivos, 117 tests).
+- La clave **de cuenta** sigue sin cargarse. Si se agrega en <https://github.com/settings/ssh/new>,
+`ssh -T` pasa a responder `Hi earenbaz80!` y la misma clave sirve para el resto de los repos;
+la deploy key se puede borrar cuando eso pase.
