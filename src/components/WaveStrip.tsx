@@ -6,8 +6,12 @@ interface WaveStripProps {
   /** Frequency bins, asked once per frame; the engine owns the analyser. */
   getSpectrumData: () => Uint8Array;
   isPlaying: boolean;
-  /** Deep OLED drops frames to save battery; the strip follows the same budget. */
-  throttled?: boolean;
+  /**
+   * Deep OLED drops frames to save battery. Required on purpose: the OLED strip
+   * used to own this cap and the deck nearly shipped without it, painting at 60
+   * fps in the one mode that exists to save power. A caller must decide.
+   */
+  throttled: boolean;
   /** Bars drawn across the strip. */
   bars?: number;
 }
@@ -24,7 +28,7 @@ interface WaveStripProps {
 export const WaveStrip: React.FC<WaveStripProps> = ({
   getSpectrumData,
   isPlaying,
-  throttled = false,
+  throttled,
   bars = 36,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

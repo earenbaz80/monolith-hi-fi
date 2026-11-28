@@ -16,6 +16,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { ActiveTab, GainMode, RepeatMode, Track } from '../types/audio';
+import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
 import { AutoScrollText } from './AutoScrollText';
 import { WaveStrip } from './WaveStrip';
@@ -94,6 +95,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onOpenSettings,
 }) => {
   const { t } = useI18n();
+  // The analyzer keeps the same frame budget it had in the OLED: deep OLED is
+  // about saving power, so its 165 ms cap has to follow the bars here too.
+  const { active: deepOledActive } = useDeepOled();
   const wheelElRef = useRef<HTMLDivElement | null>(null);
   const volumeRef = useRef<number>(volume);
   volumeRef.current = volume;
@@ -606,7 +610,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-7 opacity-40 [mask-image:linear-gradient(to_top,black,transparent)]"
             >
-              <WaveStrip getSpectrumData={getSpectrumData} isPlaying={isPlaying} />
+              <WaveStrip
+                getSpectrumData={getSpectrumData}
+                isPlaying={isPlaying}
+                throttled={deepOledActive}
+              />
             </div>
             <div className="relative z-10">
               <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
