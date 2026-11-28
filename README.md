@@ -8,8 +8,8 @@ Reproductor musical de alta fidelidad con estética cyber-industrial OLED: dial 
 ecualizador de 10 bandas, medidor LUFS con auto-ganancia y limitador de headroom, análisis espectral
 en vivo, crossfade de doble deck, sintetizador de demostración y biblioteca local persistente.
 
-La app es 100 % cliente (sin backend) y se distribuye como **web**, **Android**, **iOS**,
-**Windows**, **Linux** y **macOS** a partir del mismo bundle de Vite.
+La app es 100 % cliente (sin backend): un mismo bundle de Vite se publica como app de
+**Android** e **iOS** a través de Capacitor.
 
 ## Requisitos
 
@@ -63,12 +63,12 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   queda congelada en caché; cuando la respuesta llega bien, el worker actualiza la copia guardada.
   Sin red, ese mismo pedido devuelve la copia cacheada en lugar de fallar, así que la app arranca y
   muestra la última versión que conocía; al volver la red, el siguiente chequeo vuelve a preguntar.
-- **Instalación:** el `manifest.webmanifest` declara `standalone`, `start_url` y `scope` en `./`, con
-  iconos de 192, 512 y un maskable de 512. Para que el navegador ofrezca *Instalar app* hay que
-  servir el build por **HTTPS o `localhost`**, que es la condición para que un service worker se
-  registre; `bun run preview` lo hace en `http://127.0.0.1:4173` y desde ahí se instala con el menú
-  del navegador. Cada build nuevo cambia el hash de la caché y `activate` borra las anteriores, así
-  que un deploy no deja dos versiones mezcladas.
+- **Manifest e instalación:** el `manifest.webmanifest` viaja dentro del bundle y declara
+  `standalone`, `start_url` y `scope` en `./`, con iconos de 192, 512 y un maskable de 512; en las
+  apps de Android e iOS lo consume el WebView de Capacitor. Un service worker solo se registra si el
+  bundle se sirve por **HTTPS o `localhost`**, así que al revisar el build en un navegador hay que
+  usar `bun run preview` (`http://127.0.0.1:4173`). Cada build nuevo cambia el hash de la caché y
+  `activate` borra las anteriores, así que un deploy no deja dos versiones mezcladas.
 
 ## Estructura
 
@@ -85,7 +85,7 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
 | `docs/push-ssh.md` | Cómo está configurado el push por SSH en la máquina de desarrollo (clave, `core.sshCommand`, verificación) |
 | `.github/workflows/verify.yml` | GitHub Actions: `npm run verify` en cada push y pull request |
 | `src/services/serviceWorker.ts` | Registro del service worker offline (solo producción, best-effort) |
-| `public/manifest.webmanifest` | Manifest de la PWA: `standalone`, scope, iconos 192/512/maskable |
+| `public/manifest.webmanifest` | Manifest del bundle: `standalone`, scope, iconos 192/512/maskable |
 
 ## Notas de arquitectura
 
@@ -126,19 +126,9 @@ bunx cap open ios
 
 ### Escritorio (Electron)
 
-```bash
-bun run desktop         # compila y abre la app con Electron
-bun run desktop:pack    # sin instalador: release/linux-unpacked (o la plataforma actual)
-bun run desktop:dist   # instaladores: NSIS (Windows), AppImage + deb (Linux), dmg (macOS)
-```
-
-En Linux, el sandbox de Chromium exige que `chrome-sandbox` sea de root con modo 4755; si la app no
-arranca, aplica una vez:
-
-```bash
-sudo chown root:root release/linux-unpacked/chrome-sandbox
-sudo chmod 4755 release/linux-unpacked/chrome-sandbox
-```
+El `electron/` del repo y los scripts `desktop*` sirven para abrir el bundle en una ventana de
+escritorio mientras se desarrolla. No es un destino de publicación: lo que se distribuye son las
+apps de Android e iOS.
 
 ## Límites conocidos
 
