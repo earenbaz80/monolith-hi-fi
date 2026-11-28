@@ -20,8 +20,12 @@ interface WaveStripProps {
 
 /** Bars across the strip; the bin mapping below is tuned for this count. */
 const BARS = 36;
-/** Paused height as a fraction of the strip: a resting comb, not a void. */
-const RESTING_BAR = 0.32;
+/**
+ * Paused height as a fraction of the strip: a resting comb, not a void. It has
+ * to clear the label band the strip erases at the bottom, or the bed reads as a
+ * five-pixel smudge instead of an idle analyzer.
+ */
+const RESTING_BAR = 0.55;
 /**
  * Amplitude curve. A loud master puts almost every bin near the top of the
  * range, so a plain boost turned the strip into a solid wall; the bar tops keep
@@ -37,10 +41,21 @@ interface Frame {
   height: number;
 }
 
+/**
+ * Paused shape: a shallow dome instead of one flat height. A uniform comb read
+ * as a solid, muddy band on the dark chassis; a contour reads as an idle
+ * analyzer even when every bar is synthetic.
+ */
+function restingLevel(index: number): number {
+  const center = (BARS - 1) / 2;
+  const falloff = Math.exp(-Math.pow((index - center) / (BARS * 0.26), 2));
+  return RESTING_BAR * (0.45 + 0.55 * falloff);
+}
+
 /** Normalised bar level for bin `index`, resting when nothing is playing. */
 function barLevel(spectrum: Uint8Array, index: number, playing: boolean): number {
   const binIndex = Math.min(spectrum.length - 1, Math.floor(Math.pow(index / BARS, 1.35) * 64));
-  if (!playing) return RESTING_BAR;
+  if (!playing) return restingLevel(index);
   return Math.min(1, Math.pow((spectrum[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN);
 }
 
@@ -51,8 +66,11 @@ function signalGradient(
   playing: boolean
 ): CanvasGradient {
   const gradient = ctx.createLinearGradient(0, height, 0, 0);
-  gradient.addColorStop(0, themeSignalAlpha(playing ? 0.14 : 0.24));
-  gradient.addColorStop(0.5, themeSignalAlpha(playing ? 0.5 : 0.4));
+  // The base is nearly clear: the label band below is erased anyway, and a
+  // solid base made the idle comb read as a dirty stripe on the dark chassis.
+  gradient.addColorStop(0, themeSignalAlpha(0.02));
+  gradient.addColorStop(0.3, themeSignalAlpha(playing ? 0.34 : 0.42));
+  gradient.addColorStop(0.62, themeSignalAlpha(playing ? 0.55 : 0.62));
   gradient.addColorStop(1, themeSignal());
   return gradient;
 }
@@ -231,6 +249,12 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       ctx.clearRect(0, 0, width, height);
 
       const frame: Frame = { width, height };
+      // Erase whatever the shape painted over the button labels: the dock draws
+      // its icons and captions inside this strip, and in a bright theme (CRT
+      // phosphor) solid bars behind them drowned the text. Masking the ink is
+      // uniform across the five styles instead of five per-shape fades.
+      const labelBand = Math.min(24, height * 0.36);
+
       if (style === 'bars') {
         paintBars(ctx, frame, getSpectrumData(), isPlaying);
       } else if (style === 'mirror') {
@@ -242,6 +266,17 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
         if (style === 'scope') paintScope(ctx, frame, wave, isPlaying);
         else paintRibbon(ctx, frame, wave, isPlaying);
       }
+
+      const labelFade = ctx.createLinearGradient(0, height, 0, height - labelBand);
+      // Flat across the caption row, then a short fade: a pure gradient still
+      // left visible ink under the text in the bright theme.
+      labelFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      labelFade.addColorStop(0.45, 'rgba(0, 0, 0, 1)');
+      labelFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = labelFade;
+      ctx.fillRect(0, height - labelBand, width, labelBand);
+      ctx.globalCompositeOperation = 'source-over';
 
       ctx.restore();
     };
