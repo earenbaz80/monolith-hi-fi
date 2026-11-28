@@ -328,6 +328,13 @@ const ko: Translations = {
       removeFolderKeepTracks: '폴더만 삭제',
       removeFolderCancel: '취소',
       archiveTitle: 'Internet Archive',
+      backupTitle: '라이브러리 백업',
+      backupDesc: '트랙, 재생목록, 설정을 JSON 파일로 내보냅니다. 오디오는 이 기기에 남으므로 폴더 트랙은 다시 스캔할 때까지 누락으로 표시됩니다.',
+      backupExport: '백업 내보내기',
+      backupImport: '백업 복원',
+      backupDone: '트랙 {tracks}개와 재생목록 {playlists}개를 복원했습니다. 오디오가 파일에 없어 {skipped}개는 건너뛰었습니다.',
+      backupSettingsNote: '설정을 저장했습니다. 앱을 새로고침하면 적용됩니다.',
+      backupError: '이 파일은 Monolith Hi-Fi 라이브러리 백업이 아닙니다.',
       archiveDesc:
         'archive.org 항목 링크를 붙여 넣으면 파일 가져오기와 같은 경로로 오디오를 내려받습니다.',
       archiveUrlLabel: '항목 링크',

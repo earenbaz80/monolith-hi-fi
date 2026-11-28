@@ -42,6 +42,10 @@ export interface Track {
   synthPreset?: SynthPreset;
   loudnessLufs?: number;
   peakDb?: number;
+  /** How many times this track actually started playing. */
+  playCount?: number;
+  /** Epoch ms of that last start, so the library can sort by recency of play. */
+  lastPlayedAt?: number;
   fileSignature?: string;
   sourceFolderId?: string;
   /** Path relative to the linked folder root, used to relink after a reload. */

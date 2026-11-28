@@ -328,6 +328,13 @@ const ar: Translations = {
       removeFolderKeepTracks: 'إزالة المجلد فقط',
       removeFolderCancel: 'إلغاء',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'نسخة احتياطية للمكتبة',
+      backupDesc: 'يصدّر المقاطع وقوائم التشغيل والإعدادات إلى ملف JSON. يبقى الصوت على هذا الجهاز: تعود مقاطع المجلدات مفقودة حتى يُفحص المجلد من جديد.',
+      backupExport: 'تصدير',
+      backupImport: 'استعادة',
+      backupDone: 'تمت استعادة {tracks} مقطعًا و{playlists} قائمة؛ تم تخطي {skipped} لأن صوتها ليس في الملف.',
+      backupSettingsNote: 'تمت كتابة الإعدادات: أعد تحميل التطبيق لتطبيقها.',
+      backupError: 'هذا الملف ليس نسخة احتياطية لمكتبة Monolith Hi-Fi.',
       archiveDesc:
         'ألصق رابط عنصر من archive.org وسيُنزَّل صوته بالمسار نفسه الذي يستخدمه استيراد الملفات.',
       archiveUrlLabel: 'رابط العنصر',

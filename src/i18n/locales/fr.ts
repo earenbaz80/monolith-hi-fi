@@ -328,6 +328,13 @@ const fr: Translations = {
       removeFolderKeepTracks: 'Retirer le dossier seulement',
       removeFolderCancel: 'Annuler',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'Sauvegarde de la bibliotheque',
+      backupDesc: 'Exporte les pistes, les listes et les preferences dans un fichier JSON. L\'audio reste sur cet appareil : les pistes de dossier reviennent manquantes jusqu\'au prochain scan.',
+      backupExport: 'Exporter',
+      backupImport: 'Restaurer',
+      backupDone: '{tracks} pistes et {playlists} listes restaurees ; {skipped} pistes ignorees car leur audio n\'est pas dans le fichier.',
+      backupSettingsNote: 'Les preferences ont ete ecrites : rechargez l\'application pour les appliquer.',
+      backupError: 'Ce fichier n\'est pas une sauvegarde Monolith Hi-Fi.',
       archiveDesc:
         'Collez le lien d’un élément archive.org : son audio est téléchargé comme lors d’un import de fichiers.',
       archiveUrlLabel: 'Lien de l’élément',

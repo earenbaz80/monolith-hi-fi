@@ -16,6 +16,7 @@ import {
   Sliders,
   Speaker,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -35,6 +36,7 @@ import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
+import type { LibraryBackupStatus } from '../utils/libraryBackup';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 
@@ -98,6 +100,10 @@ interface SettingsModalProps {
   onTriggerImportFiles: () => void;
   /** Returns false when the link or the item could not be imported. */
   onImportFromArchive: (url: string) => Promise<boolean>;
+  onExportLibraryBackup: () => void;
+  onImportLibraryBackup: (file: File) => void;
+  libraryBackupStatus: LibraryBackupStatus;
+  libraryBackupBusy: boolean;
   archiveImportBusy: boolean;
   archiveImportError: 'empty' | 'unsupported' | 'item' | null;
   importProgress: ImportProgress | null;
@@ -156,6 +162,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRemoveLibraryFolder,
   onTriggerImportFiles,
   onImportFromArchive,
+  onExportLibraryBackup,
+  onImportLibraryBackup,
+  libraryBackupStatus,
+  libraryBackupBusy,
   archiveImportBusy,
   archiveImportError,
   importProgress,
@@ -180,6 +190,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   } = useDeepOled();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [feedDraft, setFeedDraft] = useState(updateFeedUrl);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
@@ -1017,6 +1028,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </div>
                   </div>
+                )}
+              </div>
+
+              {/* Library backup: the library is this browser's IndexedDB, so a
+                  JSON file is the only thing that survives clearing storage. */}
+              <div className="pt-3 border-t border-black/10 dark:border-white/10 space-y-2">
+                <div className="text-xs font-semibold">{t.settings.backupTitle}</div>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                  {t.settings.backupDesc}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onExportLibraryBackup}
+                    disabled={libraryBackupBusy}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#23262F] hover:bg-[#1E2128] dark:hover:bg-[#2E323E] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
+                    <span>{t.settings.backupExport}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => backupInputRef.current?.click()}
+                    disabled={libraryBackupBusy}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 hover:border-[var(--signal)]/60 disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
+                    <span>{t.settings.backupImport}</span>
+                  </button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      // The same file must be importable twice: clearing the
+                      // value lets the input fire again.
+                      e.target.value = '';
+                      if (file) onImportLibraryBackup(file);
+                    }}
+                  />
+                </div>
+
+                {libraryBackupStatus.kind === 'exported' && (
+                  <p className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 break-all">
+                    {libraryBackupStatus.fileName}
+                  </p>
+                )}
+                {libraryBackupStatus.kind === 'restored' && (
+                  <p
+                    role="status"
+                    className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed"
+                  >
+                    {t.settings.backupDone
+                      .replace('{tracks}', String(libraryBackupStatus.tracks))
+                      .replace('{playlists}', String(libraryBackupStatus.playlists))
+                      .replace('{skipped}', String(libraryBackupStatus.skipped))}
+                    {libraryBackupStatus.settings > 0
+                      ? ` ${t.settings.backupSettingsNote}`
+                      : ''}
+                  </p>
+                )}
+                {libraryBackupStatus.kind === 'error' && (
+                  <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">
+                    {t.settings.backupError}
+                  </p>
                 )}
               </div>
 

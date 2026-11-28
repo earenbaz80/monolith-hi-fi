@@ -375,5 +375,12 @@ export interface Translations {
     archiveCancel: string;
     archiveErrorUrl: string;
     archiveErrorItem: string;
+    backupTitle: string;
+    backupDesc: string;
+    backupExport: string;
+    backupImport: string;
+    backupDone: string;
+    backupSettingsNote: string;
+    backupError: string;
   };
 }

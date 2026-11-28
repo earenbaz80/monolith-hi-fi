@@ -328,6 +328,13 @@ const pt: Translations = {
       removeFolderKeepTracks: 'Remover apenas a pasta',
       removeFolderCancel: 'Cancelar',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'Copia da biblioteca',
+      backupDesc: 'Exporta faixas, listas e ajustes para um arquivo JSON. O audio fica neste dispositivo: as faixas de pasta voltam como ausentes ate a pasta ser verificada de novo.',
+      backupExport: 'Exportar copia',
+      backupImport: 'Restaurar copia',
+      backupDone: 'Restauradas {tracks} faixas e {playlists} listas; {skipped} faixas ignoradas porque o audio nao esta no arquivo.',
+      backupSettingsNote: 'Os ajustes foram gravados: recarregue o app para aplica-los.',
+      backupError: 'Esse arquivo nao e uma copia de biblioteca do Monolith Hi-Fi.',
       archiveDesc:
         'Cole o link de um item do archive.org e o áudio é baixado pelo mesmo caminho de uma importação de arquivos.',
       archiveUrlLabel: 'Link do item',

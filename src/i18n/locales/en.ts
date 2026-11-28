@@ -328,6 +328,13 @@ const en: Translations = {
       removeFolderKeepTracks: 'Remove folder only',
       removeFolderCancel: 'Cancel',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'Library backup',
+      backupDesc: 'Exports tracks, playlists and preferences to a JSON file. The audio stays on this device: restored folder tracks show up as missing until their folder is scanned again.',
+      backupExport: 'Export backup',
+      backupImport: 'Restore backup',
+      backupDone: 'Restored {tracks} tracks and {playlists} playlists; {skipped} tracks were skipped because their audio is not in the file.',
+      backupSettingsNote: 'Preferences were written: reload the app to apply them.',
+      backupError: 'That file is not a Monolith Hi-Fi library backup.',
       archiveDesc:
         'Paste an archive.org item link and its audio is downloaded through the same path as a file import.',
       archiveUrlLabel: 'Item link',

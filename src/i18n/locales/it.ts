@@ -328,6 +328,13 @@ const it: Translations = {
       removeFolderKeepTracks: 'Rimuovi solo la cartella',
       removeFolderCancel: 'Annulla',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'Backup della libreria',
+      backupDesc: 'Esporta brani, playlist e preferenze in un file JSON. L\'audio resta su questo dispositivo: i brani delle cartelle tornano mancanti finche la cartella non viene riletta.',
+      backupExport: 'Esporta backup',
+      backupImport: 'Ripristina',
+      backupDone: 'Ripristinati {tracks} brani e {playlists} playlist; {skipped} brani saltati perche il loro audio non e nel file.',
+      backupSettingsNote: 'Le preferenze sono state scritte: ricarica l\'app per applicarle.',
+      backupError: 'Questo file non e un backup della libreria Monolith Hi-Fi.',
       archiveDesc:
         'Incolla il link di un elemento archive.org: l’audio viene scaricato come in un import di file.',
       archiveUrlLabel: 'Link dell’elemento',

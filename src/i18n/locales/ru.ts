@@ -328,6 +328,13 @@ const ru: Translations = {
       removeFolderKeepTracks: 'Удалить только папку',
       removeFolderCancel: 'Отмена',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'Резервная копия библиотеки',
+      backupDesc: 'Экспортирует треки, плейлисты и настройки в файл JSON. Аудио остается на этом устройстве: треки из папок вернутся как отсутствующие до повторного сканирования.',
+      backupExport: 'Экспорт',
+      backupImport: 'Восстановить',
+      backupDone: 'Восстановлено треков: {tracks}, плейлистов: {playlists}; пропущено {skipped} — их аудио нет в файле.',
+      backupSettingsNote: 'Настройки записаны: перезагрузите приложение, чтобы применить их.',
+      backupError: 'Этот файл не является резервной копией библиотеки Monolith Hi-Fi.',
       archiveDesc:
         'Вставьте ссылку на элемент archive.org — аудио скачается тем же путём, что и при импорте файлов.',
       archiveUrlLabel: 'Ссылка на элемент',

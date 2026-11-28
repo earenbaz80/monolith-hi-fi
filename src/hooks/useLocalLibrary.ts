@@ -26,6 +26,7 @@ import {
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
+import type { LibraryRestorePlan } from '../utils/libraryBackup';
 import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
 import {
   acceptsDownloadedAudio,
@@ -1541,6 +1542,38 @@ export function useLocalLibrary({
     removeTracksByIds(new Set(selectMissingTrackIds(tracksRef.current)));
   };
 
+  /**
+   * Applies the track half of a restored backup. Statistics and loudness merge
+   * into the rows that already exist; a folder track the library lost comes
+   * back as missing so the next rescan relinks its audio instead of the row
+   * pretending to be playable with no file behind it.
+   */
+  const handleRestoreLibraryBackup = async (plan: LibraryRestorePlan) => {
+    const patches = new Map(plan.trackUpdates.map((entry) => [entry.id, entry.patch]));
+    for (const entry of plan.trackUpdates) {
+      await updateLocalTrackMetadata(entry.id, entry.patch);
+    }
+
+    const restored: Track[] = plan.tracksToAdd.map((entry) => ({
+      ...entry,
+      sourceType: 'file' as const,
+      sourceMissing: true,
+    }));
+    for (const entry of restored) {
+      await saveLocalTrack({ id: entry.id, addedAt: Date.now(), track: entry });
+    }
+
+    setTracks((prev) => {
+      const merged = prev.map((entry) => {
+        const patch = patches.get(entry.id);
+        return patch ? { ...entry, ...patch } : entry;
+      });
+      const known = new Set(merged.map((entry) => entry.id));
+      return [...merged, ...restored.filter((entry) => !known.has(entry.id))];
+    });
+    void refreshLibraryHealth();
+  };
+
   return {
     tracks,
     pendingSourceCount,
@@ -1573,6 +1606,7 @@ export function useLocalLibrary({
     handleRemoveLibraryFolder,
     handleRemoveTrack,
     handleRemoveMissingTracks,
+    handleRestoreLibraryBackup,
     downloadingCoverIds,
     isBatchDownloadingCovers,
     coverErrors,

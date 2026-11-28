@@ -328,6 +328,13 @@ const hi: Translations = {
       removeFolderKeepTracks: 'केवल फ़ोल्डर हटाएं',
       removeFolderCancel: 'रद्द करें',
       archiveTitle: 'Internet Archive',
+      backupTitle: 'लाइब्रेरी बैकअप',
+      backupDesc: 'ट्रैक, प्लेलिस्ट और सेटिंग्स को JSON फ़ाइल में निर्यात करता है। ऑडियो इसी डिवाइस पर रहता है: फ़ोल्डर ट्रैक दोबारा स्कैन तक अनुपलब्ध दिखेंगे।',
+      backupExport: 'बैकअप निर्यात करें',
+      backupImport: 'बैकअप बहाल करें',
+      backupDone: '{tracks} ट्रैक और {playlists} प्लेलिस्ट बहाल हुए; {skipped} ट्रैक छोड़े गए क्योंकि उनका ऑडियो फ़ाइल में नहीं है।',
+      backupSettingsNote: 'सेटिंग्स लिख दी गईं: लागू करने के लिए ऐप को फिर से लोड करें।',
+      backupError: 'यह फ़ाइल Monolith Hi-Fi लाइब्रेरी बैकअप नहीं है।',
       archiveDesc:
         'archive.org किसी आइटम का लिंक चिपकाएँ; उसका ऑडियो फ़ाइल आयात वाले रास्ते से ही डाउनलोड होगा।',
       archiveUrlLabel: 'आइटम लिंक',

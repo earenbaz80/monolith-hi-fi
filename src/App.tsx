@@ -16,6 +16,18 @@ import { AmbientGlow } from './components/AmbientGlow';
 import { AutoScrollText } from './components/AutoScrollText';
 import { CyberOledScreen } from './components/CyberOledScreen';
 import { HardwareDeck } from './components/HardwareDeck';
+import {
+  applyPlaylistRestore,
+  buildLibraryBackup,
+  parseLibraryBackup,
+  planLibraryRestore,
+} from './utils/libraryBackup';
+import type { LibraryBackupStatus } from './utils/libraryBackup';
+import {
+  applyBackupSettings,
+  downloadLibraryBackup,
+  readBackupSettings,
+} from './services/libraryBackupFile';
 import { DEFAULT_UPDATE_FEED_URL } from './config/appInfo';
 import { DeepOledPreference, DeepOledProvider } from './context/DeepOledContext';
 import { LanguageProvider, useI18n } from './context/LanguageContext';
@@ -296,6 +308,10 @@ function MonolithApp() {
     initialPlaylistsRef.current = loadInitialPlaylists();
   }
   const [playlists, setPlaylists] = useState<Playlist[]>(() => initialPlaylistsRef.current ?? []);
+  const [libraryBackupStatus, setLibraryBackupStatus] = useState<LibraryBackupStatus>({
+    kind: 'idle',
+  });
+  const [libraryBackupBusy, setLibraryBackupBusy] = useState(false);
   const [activePlaylistId, setActivePlaylistId] = useState<string>(() =>
     loadInitialActivePlaylistId(initialPlaylistsRef.current ?? [])
   );
@@ -417,6 +433,7 @@ function MonolithApp() {
     importProgress,
     handleCancelImport,
     handleRemoveMissingTracks,
+    handleRestoreLibraryBackup,
     bulkRefreshPendingCount,
     handleAcceptBulkRefresh,
     handleDismissBulkRefresh,
@@ -769,6 +786,44 @@ function MonolithApp() {
       triggerSavedNotice(playlistId);
     },
     [triggerSavedNotice]
+  );
+
+  /**
+   * A JSON file carries the library out of this browser: metadata, playlists
+   * and preferences. The audio stays behind on purpose, so a restore is only
+   * complete for tracks whose linked folder can hand them their file back.
+   */
+  const handleExportLibraryBackup = useCallback(() => {
+    const backup = buildLibraryBackup({ tracks, playlists, settings: readBackupSettings() });
+    const fileName = downloadLibraryBackup(backup);
+    setLibraryBackupStatus(fileName ? { kind: 'exported', fileName } : { kind: 'error' });
+  }, [playlists, tracks]);
+
+  const handleImportLibraryBackup = useCallback(
+    async (file: File) => {
+      setLibraryBackupBusy(true);
+      try {
+        const parsed = parseLibraryBackup(await file.text());
+        if (!parsed.ok) {
+          setLibraryBackupStatus({ kind: 'error' });
+          return;
+        }
+        const plan = planLibraryRestore({ backup: parsed.backup, tracks, playlists });
+        await handleRestoreLibraryBackup(plan);
+        setPlaylists((prev) => applyPlaylistRestore(prev, plan));
+        const settings = applyBackupSettings(plan.settings);
+        setLibraryBackupStatus({
+          kind: 'restored',
+          tracks: plan.trackUpdates.length + plan.tracksToAdd.length,
+          playlists: plan.playlistsToAdd.length + plan.playlistUpdates.length,
+          skipped: plan.skippedTracks,
+          settings,
+        });
+      } finally {
+        setLibraryBackupBusy(false);
+      }
+    },
+    [handleRestoreLibraryBackup, playlists, tracks]
   );
 
   const handleDeletePlaylist = useCallback((playlistId: string) => {
@@ -1449,6 +1504,10 @@ function MonolithApp() {
             }
             onTriggerImportFiles={() => fileInputRef.current?.click()}
             onImportFromArchive={handleImportFromArchive}
+            onExportLibraryBackup={handleExportLibraryBackup}
+            onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
+            libraryBackupStatus={libraryBackupStatus}
+            libraryBackupBusy={libraryBackupBusy}
             archiveImportBusy={archiveImportBusy}
             archiveImportError={archiveImportError}
             importProgress={importProgress}
