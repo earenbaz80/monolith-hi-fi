@@ -1,6 +1,52 @@
 import type { RepeatMode } from '../types/audio';
 
-export interface NextTrackInput<T extends { id: string | number }> {
+/** Anything the queue can walk: the whole library or the active container. */
+export type QueueTrackLike = { id: string | number };
+
+export interface FindPlayableTrackInput<T extends QueueTrackLike> {
+  queue: T[];
+  /** First index to try; the walk continues in `direction`. */
+  startIndex: number;
+  direction: -1 | 1;
+  /** A track whose file is gone cannot be loaded, so it is skipped. */
+  playable?: (track: T) => boolean;
+  /** When false the walk stops at the edge of the queue instead of wrapping. */
+  wrap?: boolean;
+}
+
+/**
+ * First track that can actually be loaded, walking one step at a time.
+ *
+ * Skipping lives here so every path through the queue (next, prev, step, the
+ * staged shuffle target) agrees on what "the next track" means when some of
+ * them are missing. It visits each entry at most once, so a queue where nothing
+ * is playable ends in `null` instead of looping.
+ */
+export function findPlayableTrack<T extends QueueTrackLike>({
+  queue,
+  startIndex,
+  direction,
+  playable,
+  wrap = true,
+}: FindPlayableTrackInput<T>): T | null {
+  const size = queue.length;
+  if (size === 0) return null;
+  const isPlayable = playable ?? (() => true);
+
+  let index = startIndex;
+  for (let visited = 0; visited < size; visited += 1) {
+    if (index < 0 || index >= size) {
+      if (!wrap) return null;
+      index = ((index % size) + size) % size;
+    }
+    const track = queue[index];
+    if (track && isPlayable(track)) return track;
+    index += direction;
+  }
+  return null;
+}
+
+export interface NextTrackInput<T extends QueueTrackLike> {
   /** Queue the player is walking: the active container, or the whole library. */
   queue: T[];
   currentTrackId: T['id'];
@@ -19,18 +65,22 @@ export interface NextTrackInput<T extends { id: string | number }> {
   upcomingTrackId?: T['id'] | null;
   /** Injectable RNG so callers and tests can make shuffle deterministic. */
   random?: () => number;
+  /** Tracks that cannot be loaded (missing files) are skipped, never staged. */
+  playable?: (track: T) => boolean;
 }
 
 /**
  * Decides which track plays next, or `null` when playback has to stop.
  *
- * Two rules that have bitten this player before:
+ * Three rules that have bitten this player before:
  *
  * - A manual skip always moves forward, even with Repeat One active; only an
  *   automatic advance may replay the current track.
  * - Under shuffle, an advance never lands on the track that is already playing.
+ * - A track whose file disappeared is skipped: handing it to the engine only
+ *   produced a silent stall.
  */
-export function computeNextTrackId<T extends { id: string | number }>({
+export function computeNextTrackId<T extends QueueTrackLike>({
   queue,
   currentTrackId,
   repeat,
@@ -38,29 +88,44 @@ export function computeNextTrackId<T extends { id: string | number }>({
   manual,
   upcomingTrackId = null,
   random = Math.random,
+  playable,
 }: NextTrackInput<T>): T['id'] | null {
   if (queue.length === 0) return null;
+  const isPlayable = playable ?? (() => true);
 
   if (!manual) {
-    // The staged target already resolved shuffle and Repeat One, so it wins.
-    if (upcomingTrackId) return upcomingTrackId;
-    if (repeat === 'one') return currentTrackId;
+    // The staged target already resolved shuffle and Repeat One, so it wins —
+    // unless its file is gone, in which case the queue decides again below.
+    if (upcomingTrackId != null) {
+      const staged = queue.find((track) => track.id === upcomingTrackId);
+      if (!staged || isPlayable(staged)) return upcomingTrackId;
+    } else if (repeat === 'one') {
+      return currentTrackId;
+    }
   }
+
+  const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
 
   if (shuffle && queue.length > 1) {
-    const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
-    let nextIndex = currentIndex;
-    do {
-      nextIndex = Math.floor(random() * queue.length);
-    } while (nextIndex === currentIndex);
-    return queue[nextIndex]?.id ?? null;
+    // Only tracks that can play take part in the draw, never the current one.
+    const candidates: number[] = [];
+    queue.forEach((track, index) => {
+      if (index === currentIndex) return;
+      if (!isPlayable(track)) return;
+      candidates.push(index);
+    });
+    if (candidates.length > 0) {
+      return queue[candidates[Math.floor(random() * candidates.length)]].id;
+    }
   }
 
-  const index = queue.findIndex((track) => track.id === currentTrackId);
-  const nextIndex = index + 1;
-  if (nextIndex < queue.length) {
-    return queue[nextIndex].id;
-  }
-  // End of the queue: wrap around unless repeating is disabled.
-  return repeat === 'off' ? null : queue[0].id;
+  const next = findPlayableTrack({
+    queue,
+    startIndex: currentIndex + 1,
+    direction: 1,
+    playable,
+    // End of the queue: wrap around unless repeating is disabled.
+    wrap: repeat !== 'off',
+  });
+  return next ? next.id : null;
 }

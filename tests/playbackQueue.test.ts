@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeNextTrackId } from '../src/utils/playbackQueue';
+import { computeNextTrackId, findPlayableTrack } from '../src/utils/playbackQueue';
 
 const queue = (...ids: string[]) => ids.map((id) => ({ id }));
 
@@ -205,6 +205,182 @@ describe('computeNextTrackId — shuffle (bug: an advance could land on the play
         random: () => 0,
       })
     ).toBeNull();
+  });
+});
+
+describe('computeNextTrackId — missing tracks are skipped', () => {
+  const missing = new Set(['b']);
+  const playable = (track: { id: string }) => !missing.has(track.id);
+  const mixed = [
+    { id: 'a' },
+    { id: 'b' },
+    { id: 'c' },
+  ];
+
+  it('walks past a missing neighbour', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+        playable,
+      })
+    ).toBe('c');
+  });
+
+  it('stops when everything left is missing and Repeat is off', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'off',
+        shuffle: false,
+        manual: true,
+        playable: (track) => track.id === 'a',
+      })
+    ).toBeNull();
+  });
+
+  it('wraps over missing tracks when repeating all', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'c',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+        playable: (track) => track.id !== 'a',
+      })
+    ).toBe('b');
+  });
+
+  it('replays the current track when it is the only one left', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+        playable: (track) => track.id === 'a',
+      })
+    ).toBe('a');
+  });
+
+  it('never shuffles onto a missing track', () => {
+    const next = computeNextTrackId({
+      queue: mixed,
+      currentTrackId: 'a',
+      repeat: 'all',
+      shuffle: true,
+      manual: true,
+      random: () => 0,
+      playable,
+    });
+
+    expect(next).toBe('c');
+  });
+
+  it('drops a staged shuffle pick whose file is gone', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: true,
+        manual: false,
+        upcomingTrackId: 'b',
+        playable,
+      })
+    ).toBe('c');
+  });
+
+  it('still replays the current track on Repeat One even if the neighbour is missing', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'one',
+        shuffle: false,
+        manual: false,
+        playable,
+      })
+    ).toBe('a');
+  });
+
+  it('keeps the previous behaviour when no playable filter is given', () => {
+    expect(
+      computeNextTrackId({
+        queue: mixed,
+        currentTrackId: 'a',
+        repeat: 'all',
+        shuffle: false,
+        manual: true,
+      })
+    ).toBe('b');
+  });
+});
+
+describe('findPlayableTrack', () => {
+  const queue = (...ids: string[]) => ids.map((id) => ({ id }));
+  const only = (...ids: string[]) => (track: { id: string }) => ids.includes(track.id);
+
+  it('returns the first candidate when it is playable', () => {
+    expect(
+      findPlayableTrack({ queue: queue('a', 'b'), startIndex: 1, direction: 1 })
+    ).toEqual({ id: 'b' });
+  });
+
+  it('walks backwards past a missing track', () => {
+    // Prev from 'a' starts at the last index, which is missing.
+    expect(
+      findPlayableTrack({
+        queue: queue('a', 'b', 'c'),
+        startIndex: 2,
+        direction: -1,
+        playable: only('a', 'b'),
+      })
+    ).toEqual({ id: 'b' });
+  });
+
+  it('wraps around when the walk runs off the start', () => {
+    expect(
+      findPlayableTrack({
+        queue: queue('a', 'b'),
+        startIndex: 0,
+        direction: -1,
+        playable: only('b'),
+      })
+    ).toEqual({ id: 'b' });
+  });
+
+  it('stops at the edge when wrapping is disabled', () => {
+    expect(
+      findPlayableTrack({
+        queue: queue('a', 'b', 'c'),
+        startIndex: 1,
+        direction: 1,
+        playable: only('a'),
+        wrap: false,
+      })
+    ).toBeNull();
+  });
+
+  it('returns null when nothing in the queue is playable', () => {
+    expect(
+      findPlayableTrack({
+        queue: queue('a', 'b'),
+        startIndex: 0,
+        direction: 1,
+        playable: () => false,
+      })
+    ).toBeNull();
+  });
+
+  it('returns null for an empty queue', () => {
+    expect(findPlayableTrack({ queue: [], startIndex: 0, direction: 1 })).toBeNull();
   });
 });
 

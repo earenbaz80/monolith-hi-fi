@@ -9,7 +9,7 @@ import { useNativeMediaSession } from './useNativeMediaSession';
 import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
-import { computeNextTrackId } from '../utils/playbackQueue';
+import { computeNextTrackId, findPlayableTrack } from '../utils/playbackQueue';
 
 const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
@@ -448,10 +448,17 @@ export function usePlaybackQueue({
     setPositionRevision((revision) => revision + 1);
   }, []);
 
+  /**
+   * A track whose file the last scan could not find cannot be loaded. The queue
+   * skips it; handing it to the engine only produced a silent stall.
+   */
+  const isPlayable = useCallback((track: Track) => !track.sourceMissing, []);
+
   const playTrackById = useCallback(
     (trackId: string, startAt = 0, crossfade = false) => {
       const target = tracks.find((t) => t.id === trackId);
       if (!target) return;
+      if (!isPlayable(target)) return;
 
       if (target.sourceType === 'file' && !target.objectUrl) {
         // The linked folder lost its permission: ask to reconnect instead of
@@ -491,6 +498,7 @@ export function usePlaybackQueue({
       currentTrackId,
       duration,
       getEngine,
+      isPlayable,
       jumpTo,
       recordRecentPlayback,
       relinkSourcesRef,
@@ -512,14 +520,16 @@ export function usePlaybackQueue({
     if (
       shuffleNextId &&
       shuffleNextId !== currentTrack.id &&
-      queue.some((t) => t.id === shuffleNextId)
+      queue.some((t) => t.id === shuffleNextId && isPlayable(t))
     ) {
       return;
     }
-    const candidates = queue.filter((t) => t.id !== currentTrack.id);
+    // Missing tracks are never staged: the crossfade would preload a file that
+    // is not there and the advance would have to drop it anyway.
+    const candidates = queue.filter((t) => t.id !== currentTrack.id && isPlayable(t));
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
     setShuffleNextId(picked?.id ?? null);
-  }, [currentTrack.id, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
+  }, [currentTrack.id, isPlayable, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
 
   const upcomingTrack = useMemo((): Track | null => {
     const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
@@ -527,16 +537,19 @@ export function usePlaybackQueue({
     if (repeat === 'one') return currentTrack;
 
     if (shuffle && queue.length > 1) {
-      return queue.find((t) => t.id === shuffleNextId) ?? null;
+      const staged = queue.find((t) => t.id === shuffleNextId);
+      if (staged && isPlayable(staged)) return staged;
+      // A staged pick whose file disappeared falls through to the walk below.
     }
 
-    const idx = queue.findIndex((t) => t.id === currentTrack.id);
-    const nextIdx = idx + 1;
-    if (nextIdx >= queue.length) {
-      return repeat === 'all' ? queue[0] : null;
-    }
-    return queue[nextIdx];
-  }, [currentTrack, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
+    return findPlayableTrack({
+      queue,
+      startIndex: queue.findIndex((t) => t.id === currentTrack.id) + 1,
+      direction: 1,
+      playable: isPlayable,
+      wrap: repeat === 'all',
+    });
+  }, [currentTrack, isPlayable, playbackQueue, repeat, shuffle, shuffleNextId, tracks]);
 
   /**
    * Advances the playback queue. Manual skips always move forward (even while
@@ -566,6 +579,7 @@ export function usePlaybackQueue({
         shuffle,
         manual,
         upcomingTrackId: upcomingTrack?.id ?? null,
+        playable: isPlayable,
       });
 
       if (!targetId) {
@@ -579,6 +593,7 @@ export function usePlaybackQueue({
     [
       currentTrack.id,
       engineRef,
+      isPlayable,
       isPlaying,
       playbackQueue,
       playTrackById,
@@ -613,12 +628,19 @@ export function usePlaybackQueue({
     const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
     if (queue.length === 0) return;
     const idx = queue.findIndex((t) => t.id === currentTrack.id);
-    const prevIdx = idx <= 0 ? queue.length - 1 : idx - 1;
-    playTrackById(queue[prevIdx].id, 0, isPlaying);
+    const target = findPlayableTrack({
+      queue,
+      startIndex: idx <= 0 ? queue.length - 1 : idx - 1,
+      direction: -1,
+      playable: isPlayable,
+    });
+    if (!target) return;
+    playTrackById(target.id, 0, isPlaying);
   }, [
     currentTime,
     currentTrack,
     getEngine,
+    isPlayable,
     isPlaying,
     jumpTo,
     playTrackById,
@@ -631,18 +653,31 @@ export function usePlaybackQueue({
       const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
       if (queue.length === 0) return;
       const idx = queue.findIndex((t) => t.id === currentTrack.id);
-      let targetIdx: number;
+
       if (shuffle && queue.length > 1) {
-        do {
-          targetIdx = Math.floor(Math.random() * queue.length);
-        } while (targetIdx === idx);
-      } else {
-        const baseIdx = idx === -1 ? 0 : idx;
-        targetIdx = (baseIdx + delta + queue.length) % queue.length;
+        const candidates = queue.filter((t) => t.id !== currentTrack.id && isPlayable(t));
+        if (candidates.length > 0) {
+          playTrackById(
+            candidates[Math.floor(Math.random() * candidates.length)].id,
+            0,
+            isPlaying
+          );
+          return;
+        }
+        // Every other track is missing: fall back to the sequential walk.
       }
-      playTrackById(queue[targetIdx].id, 0, isPlaying);
+
+      const baseIdx = idx === -1 ? 0 : idx;
+      const target = findPlayableTrack({
+        queue,
+        startIndex: (baseIdx + delta + queue.length) % queue.length,
+        direction: delta,
+        playable: isPlayable,
+      });
+      if (!target) return;
+      playTrackById(target.id, 0, isPlaying);
     },
-    [currentTrack.id, isPlaying, playTrackById, playbackQueue, shuffle, tracks]
+    [currentTrack.id, isPlayable, isPlaying, playTrackById, playbackQueue, shuffle, tracks]
   );
 
   const startOrResumeCurrent = useCallback(() => {

@@ -106,6 +106,8 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   recientes en un solo paso (`libraryCleanup.ts`). Si la carpeta vinculada cambia de ruta y se
   vuelve a elegir, las pistas faltantes se reubican emparejándolas por nombre y tamaño
   (`libraryRelocation.ts`) y conservan su id, así que listas e historial siguen apuntando a ellas.
+  La cola de reproducción saltea las pistas faltantes al avanzar, retroceder o barajar
+  (`utils/playbackQueue.ts`), en lugar de entregarle al motor un archivo que ya no está.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
