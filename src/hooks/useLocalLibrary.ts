@@ -69,6 +69,7 @@ import {
 } from '../utils/audioMetadata';
 import { measureAudioFileLoudness } from '../utils/loudnessAnalyzer';
 import { requestPersistentStorage } from '../utils/platform';
+import { readLyricsText } from '../utils/textDecoding';
 import { useCoverArt } from './useCoverArt';
 import { useLyrics } from './useLyrics';
 
@@ -404,7 +405,9 @@ export function useLocalLibrary({
       const parsedLrcs = await Promise.all(
         lrcFiles.map(async (file) => ({
           stem: normalizeLyricsStem(file.name),
-          raw: await file.text(),
+          // Downloaded .lrc files are often Windows-1252: `file.text()` would
+          // turn every accent into U+FFFD.
+          raw: await readLyricsText(file),
           file,
         }))
       );
@@ -821,7 +824,7 @@ export function useLocalLibrary({
           let rawText: string | null = null;
           if (candidate.mustReadText) {
             try {
-              rawText = await candidate.sidecar.file.text();
+              rawText = await readLyricsText(candidate.sidecar.file);
             } catch {
               // Unreadable sidecar: keep whatever the track already has.
               return;
