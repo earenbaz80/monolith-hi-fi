@@ -13,6 +13,7 @@ import {
   isLrcFile,
   normalizeRelativePath,
   pickDirectoryHandle,
+  type ScannedFiles,
 } from '../services/libraryFolderScanner';
 import {
   deleteLibraryFolder,
@@ -38,6 +39,11 @@ import {
   pruneRecentHistory,
   selectMissingTrackIds,
 } from '../services/libraryCleanup';
+import {
+  applyRelocations,
+  selectFolderRelocations,
+  type RelocationFile,
+} from '../services/libraryRelocation';
 import {
   planPresenceRefresh,
   selectPresenceUpdates,
@@ -850,8 +856,60 @@ export function useLocalLibrary({
     []
   );
 
+  /**
+   * Reattaches tracks whose file disappeared to a folder that was just linked
+   * under a new name or parent. Track ids are kept, so the playlists and the
+   * recent history that point at them keep working.
+   */
+  const relocateMissingTracks = useCallback(
+    async (folderId: string, scanned: ScannedFiles): Promise<number> => {
+      const files: RelocationFile[] = scanned.files
+        .filter(isAudioFile)
+        .map((file) => ({
+          file,
+          relativePath: normalizeRelativePath(scanned.relativePaths.get(file) ?? file.name),
+          fileSignature: computeFileSignature(file),
+        }));
+
+      const relocations = selectFolderRelocations({
+        tracks: tracksRef.current,
+        files,
+        folderId,
+      });
+      if (relocations.length === 0) return 0;
+
+      const objectUrls = new Map<string, string>();
+      for (const relocation of relocations) {
+        const previous = tracksRef.current.find((trk) => trk.id === relocation.trackId);
+        objectUrls.set(
+          relocation.trackId,
+          previous?.objectUrl ?? URL.createObjectURL(relocation.file)
+        );
+        void updateLocalTrackMetadata(relocation.trackId, {
+          sourceFolderId: relocation.folderId,
+          relativePath: relocation.relativePath,
+          fileSignature: relocation.fileSignature,
+          sourceMissing: false,
+        });
+      }
+
+      setTracks(
+        applyRelocations(tracksRef.current, relocations).map((trk) => {
+          const objectUrl = objectUrls.get(trk.id);
+          return objectUrl && objectUrl !== trk.objectUrl ? { ...trk, objectUrl } : trk;
+        })
+      );
+      return relocations.length;
+    },
+    []
+  );
+
   const scanDirectoryHandle = useCallback(
-    async (folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean): Promise<boolean> => {
+    async (
+      folder: LibraryFolderRecord,
+      requestPermissionIfPrompt: boolean,
+      options?: { relocateMissing?: boolean }
+    ): Promise<boolean> => {
       if (!folder.handle) return false;
       const permitted = await ensureDirectoryReadPermission(
         folder.handle,
@@ -916,6 +974,12 @@ export function useLocalLibrary({
       // attaches new ones, refreshes edited ones and clears deleted ones.
       await applyLyricsSidecars(scanned);
 
+      if (options?.relocateMissing) {
+        // A folder just linked under a new name or parent: the tracks whose file
+        // vanished from the old record come back instead of staying missing.
+        await relocateMissingTracks(folder.id, scanned);
+      }
+
       const updated: LibraryFolderRecord = {
         ...folder,
         lastScannedAt: Date.now(),
@@ -925,7 +989,7 @@ export function useLocalLibrary({
       setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
       return true;
     },
-    [applyLyricsSidecars, applyPresenceRefresh, handleFilesSelected]
+    [applyLyricsSidecars, applyPresenceRefresh, handleFilesSelected, relocateMissingTracks]
   );
   scanDirectoryHandleRef.current = scanDirectoryHandle;
 
@@ -986,7 +1050,9 @@ export function useLocalLibrary({
 
     setIsScanningLibrary(true);
     try {
-      await scanDirectoryHandle(record, true);
+      // A brand new record may be a folder that moved: give the tracks that
+      // were waiting for it the chance to come back.
+      await scanDirectoryHandle(record, true, { relocateMissing: !existing });
     } finally {
       setIsScanningLibrary(false);
     }
@@ -1029,6 +1095,21 @@ export function useLocalLibrary({
           sourceFolderId: folderId,
           folderName,
         });
+
+        if (!existing) {
+          // The directory-input fallback has no handles, so the relative paths
+          // are rebuilt from `webkitRelativePath` to relocate a moved folder.
+          const relativePaths = new Map<File, string>();
+          files.filter(isAudioFile).forEach((file) => {
+            const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+            relativePaths.set(
+              file,
+              webkitPath ? webkitPath.split('/').slice(1).join('/') : file.name
+            );
+          });
+          await relocateMissingTracks(folderId, { files, relativePaths });
+        }
+
         const finalRecord: LibraryFolderRecord = {
           ...initialRecord,
           lastScannedAt: Date.now(),
@@ -1045,7 +1126,7 @@ export function useLocalLibrary({
         setIsScanningLibrary(false);
       }
     },
-    [handleFilesSelected, t.settings.sourceKindDirectory]
+    [handleFilesSelected, relocateMissingTracks, t.settings.sourceKindDirectory]
   );
 
   const handleAddLibraryPath = useCallback(async (rawPath: string) => {

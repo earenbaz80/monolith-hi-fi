@@ -103,7 +103,9 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   refrescan si su firma cambia y se limpian si se borran, recordando en la pista la ruta y la firma
   del sidecar que aportó la letra. Las pistas marcadas como faltantes se pueden quitar en bloque
   desde el panel (con confirmación): la acción borra su registro y las saca de las listas y de
-  recientes en un solo paso (`libraryCleanup.ts`).
+  recientes en un solo paso (`libraryCleanup.ts`). Si la carpeta vinculada cambia de ruta y se
+  vuelve a elegir, las pistas faltantes se reubican emparejándolas por nombre y tamaño
+  (`libraryRelocation.ts`) y conservan su id, así que listas e historial siguen apuntando a ellas.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
