@@ -134,10 +134,22 @@ Cierre de un release:
 ```bash
 bun run verify                        # check de versiones + tests + assets
 bun run cap:sync                      # build y copia a android/ e ios/
-git commit -am "chore(release): 1.0.2"
-git tag -a v1.0.2 -m "Monolith Hi-Fi 1.0.2"
-git push origin main refs/tags/v1.0.2
+git add package.json public/version.json src/config/appInfo.ts android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+git commit -m "chore(release): 1.0.2"
+git push origin main                  # el tag exige HEAD == origin/main
+bun run version:tag                   # crea el tag anotado v1.0.2, sin empujarlo
+git push origin refs/tags/v1.0.2
 ```
+
+`version:tag` arma el tag a partir de la versión que ya dicen las fuentes, así que no se puede
+escribir un número que no coincida. Antes de crear nada exige tres cosas: que `check:versions` pase
+(las cinco fuentes coinciden y son válidas), que el árbol esté limpio (un tag describe un commit, no
+el estado de la máquina) y que `HEAD` sea exactamente `origin/main` (un tag sobre un commit sin
+publicar no lo ve nadie y no se puede corregir sin reescribir historia). Si el tag ya existe, se
+niega en vez de moverlo. El push queda a mano, como último paso.
+
+Con `--offline` no refresca `origin/main` antes de comparar; sirve para trabajar sin red, a costa de
+comparar contra la referencia local.
 
 ## Empaquetado nativo
 
