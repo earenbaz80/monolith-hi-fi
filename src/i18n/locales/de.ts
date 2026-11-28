@@ -345,10 +345,10 @@ const de: Translations = {
       removeFolderCancel: 'Abbrechen',
       archiveTitle: 'Internet Archive',
       backupTitle: 'Bibliotheks-Backup',
-      backupDesc: 'Exportiert Titel, Listen und Einstellungen als JSON-Datei. Das Audio bleibt auf diesem Geraet: Ordner-Titel erscheinen als fehlend, bis der Ordner erneut gescannt wird.',
+      backupDesc: 'Exportiert Titel, Listen und Einstellungen als JSON-Datei. Das Audio bleibt auf diesem Gerät: Ordner-Titel erscheinen als fehlend, bis der Ordner erneut gescannt wird.',
       backupExport: 'Backup exportieren',
       backupImport: 'Backup laden',
-      backupDone: '{tracks} Titel und {playlists} Listen wiederhergestellt; {skipped} Titel uebersprungen, weil ihr Audio nicht in der Datei ist.',
+      backupDone: '{tracks} Titel und {playlists} Listen wiederhergestellt; {skipped} Titel übersprungen, weil ihr Audio nicht in der Datei ist.',
       backupSettingsNote: 'Einstellungen wurden geschrieben: App neu laden, um sie anzuwenden.',
       backupError: 'Diese Datei ist kein Monolith Hi-Fi-Bibliotheks-Backup.',
       archiveDesc:

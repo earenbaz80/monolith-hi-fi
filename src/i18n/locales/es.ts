@@ -348,7 +348,7 @@ const es: Translations = {
       backupDesc: 'Exporta pistas, listas y ajustes a un archivo JSON. El audio queda en este dispositivo: las pistas de carpeta vuelven como faltantes hasta que se escanee su carpeta otra vez.',
       backupExport: 'Exportar copia',
       backupImport: 'Restaurar copia',
-      backupDone: 'Se restauraron {tracks} pistas y {playlists} listas; {skipped} pistas se omitieron porque su audio no esta en el archivo.',
+      backupDone: 'Se restauraron {tracks} pistas y {playlists} listas; {skipped} pistas se omitieron porque su audio no está en el archivo.',
       backupSettingsNote: 'Los ajustes quedaron guardados: recarga la app para aplicarlos.',
       backupError: 'Ese archivo no es una copia de biblioteca de Monolith Hi-Fi.',
       archiveDesc:
