@@ -140,6 +140,8 @@ const hi: Translations = {
       create: 'बनाएं',
       reconnectTitle: '{n} ट्रैक को अपने फ़ोल्डर तक पहुँच चाहिए',
       reconnectAction: 'फिर से जोड़ें',
+      permissionTitle: 'लाइब्रेरी को स्कैन जारी रखने के लिए अनुमति चाहिए',
+      permissionAction: 'अनुमति दें और स्कैन करें',
     },
     eq: {
       title: '10-बैंड पैरामेट्रिक इक्वलाइज़र',
@@ -290,7 +292,7 @@ const hi: Translations = {
       includeSubfolders: 'सबफ़ोल्डर शामिल करें',
       includeSubfoldersDesc: 'अंदर के एल्बम फ़ोल्डरों को भी स्कैन करता है',
       autoScanLabel: 'स्टार्टअप पर स्कैन करें',
-      autoScanDesc: 'ऐप खुलने पर जुड़े फ़ोल्डरों में नए गाने जांचता है',
+      autoScanDesc: 'ऐप खोलने या विंडो में लौटने पर लिंक किए गए फ़ोल्डरों में नए गाने खोजता है',
       autoMetaLabel: 'ऑटो कवर आर्ट और बोल',
       autoMetaDesc: 'आयात किए गए ट्रैक्स के लिए कवर और बोल ऑनलाइन खोजता है',
       configuredSources: 'कॉन्फ़िगर किए गए फ़ोल्डर और पथ',

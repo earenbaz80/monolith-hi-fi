@@ -410,6 +410,7 @@ function MonolithApp() {
     pendingSourceCount,
     libraryFolders,
     isScanningLibrary,
+    libraryPermissionPending,
     includeSubfolders,
     autoScanFolders,
     autoFetchMetadata,
@@ -1106,6 +1107,7 @@ function MonolithApp() {
                                 }
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 pendingSourceCount={pendingSourceCount}
+                                libraryPermissionPending={libraryPermissionPending}
                                 onRelinkSources={() => relinkSourcesRef.current?.()}
                               />
                             )}
@@ -1308,6 +1310,7 @@ function MonolithApp() {
                         onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
                         onOpenTrackLyrics={handleOpenTrackLyrics}
                         pendingSourceCount={pendingSourceCount}
+                        libraryPermissionPending={libraryPermissionPending}
                         onRelinkSources={() => relinkSourcesRef.current?.()}
                       />
                     )}

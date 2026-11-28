@@ -140,6 +140,8 @@ const ru: Translations = {
       create: 'Создать',
       reconnectTitle: '{n} треков требуют доступа к своей папке',
       reconnectAction: 'Переподключить',
+      permissionTitle: 'Библиотеке нужно разрешение, чтобы продолжить сканирование',
+      permissionAction: 'Разрешить и сканировать',
     },
     eq: {
       title: '10-полосный параметрический эквалайзер',
@@ -290,7 +292,7 @@ const ru: Translations = {
       includeSubfolders: 'Включая подпапки',
       includeSubfoldersDesc: 'Рекурсивный поиск во вложенных папках альбомов',
       autoScanLabel: 'Сканировать при запуске',
-      autoScanDesc: 'Проверяет связанные папки на наличие новых треков',
+      autoScanDesc: 'Находит новые треки в связанных папках при запуске или возврате в окно',
       autoMetaLabel: 'Автообложки и тексты',
       autoMetaDesc: 'Автоматически загружает недостающие обложки и тексты',
       configuredSources: 'Настроенные папки и пути',

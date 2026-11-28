@@ -140,6 +140,8 @@ const pt: Translations = {
       create: 'Criar',
       reconnectTitle: '{n} faixas precisam de acesso à sua pasta',
       reconnectAction: 'Reconectar',
+      permissionTitle: 'A biblioteca precisa de permissão para continuar escaneando',
+      permissionAction: 'Permitir e escanear',
     },
     eq: {
       title: 'Equalizador Paramétrico 10 Bandas',
@@ -290,7 +292,7 @@ const pt: Translations = {
       includeSubfolders: 'Incluir subpastas',
       includeSubfoldersDesc: 'Explora subdiretórios aninhados ao escanear',
       autoScanLabel: 'Escanear ao iniciar',
-      autoScanDesc: 'Busca faixas novas em pastas vinculadas ao abrir',
+      autoScanDesc: 'Detecta músicas novas em pastas vinculadas ao abrir o app ou ao voltar à janela',
       autoMetaLabel: 'Capas e letras automáticas',
       autoMetaDesc: 'Completa capas e letras faltantes pela internet',
       configuredSources: 'Pastas e caminhos configurados',

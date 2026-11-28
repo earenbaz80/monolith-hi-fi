@@ -140,6 +140,8 @@ const ar: Translations = {
       create: 'إنشاء',
       reconnectTitle: '{n} مقطوعة تحتاج إلى الوصول إلى مجلدها',
       reconnectAction: 'إعادة الاتصال',
+      permissionTitle: 'تحتاج المكتبة إذناً لمواصلة فحص المجلدات',
+      permissionAction: 'السماح والفحص',
     },
     eq: {
       title: 'معادل صوتي 10 نطاقات',
@@ -290,7 +292,7 @@ const ar: Translations = {
       includeSubfolders: 'تضمين المجلدات الفرعية',
       includeSubfoldersDesc: 'يفحص مجلدات الألبومات الفرعية بشكل متداخل',
       autoScanLabel: 'الفحص عند التشغيل',
-      autoScanDesc: 'يتحقق من المقاطع الجديدة في المجلدات المرتبطة عند البدء',
+      autoScanDesc: 'يكتشف الأغاني الجديدة في المجلدات المرتبطة عند فتح التطبيق أو العودة إلى النافذة',
       autoMetaLabel: 'الأغلفة والكلمات تلقائيًا',
       autoMetaDesc: 'يجلب الأغلفة والكلمات المفقودة تلقائيًا عبر الإنترنت',
       configuredSources: 'المجلدات والمسارات المهيأة',

@@ -140,6 +140,8 @@ const en: Translations = {
       create: 'Create',
       reconnectTitle: '{n} tracks need access to their folder',
       reconnectAction: 'Reconnect',
+      permissionTitle: 'The library needs permission to keep scanning',
+      permissionAction: 'Allow and scan',
     },
     eq: {
       title: '10-Band Parametric Equalizer',
@@ -290,7 +292,7 @@ const en: Translations = {
       includeSubfolders: 'Include subfolders',
       includeSubfoldersDesc: 'Recursively scans nested album and artist folders',
       autoScanLabel: 'Scan on startup',
-      autoScanDesc: 'Checks linked folders for newly added songs when launching',
+      autoScanDesc: 'Checks linked folders for new songs when launching or returning to the window',
       autoMetaLabel: 'Auto cover art & lyrics',
       autoMetaDesc: 'Automatically fetches missing covers and lyrics online',
       configuredSources: 'Configured folders & paths',

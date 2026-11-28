@@ -140,6 +140,8 @@ const ja: Translations = {
       create: '作成',
       reconnectTitle: '{n} 曲がフォルダへのアクセスを必要としています',
       reconnectAction: '再接続',
+      permissionTitle: 'ライブラリのスキャンを続けるには許可が必要です',
+      permissionAction: '許可してスキャン',
     },
     eq: {
       title: '10バンド パラメトリックEQ',
@@ -290,7 +292,7 @@ const ja: Translations = {
       includeSubfolders: 'サブフォルダを含める',
       includeSubfoldersDesc: '階層内のアルバムフォルダも再帰的に読み込みます',
       autoScanLabel: '起動時にスキャン',
-      autoScanDesc: 'アプリ起動時にリンク済みフォルダの新曲を確認します',
+      autoScanDesc: '起動時やウィンドウに戻ったときに、リンクしたフォルダの新曲を検出します',
       autoMetaLabel: 'カバー・歌詞を自動取得',
       autoMetaDesc: '不足しているジャケット画像や歌詞を自動で検索します',
       configuredSources: '設定済みフォルダ・パス',

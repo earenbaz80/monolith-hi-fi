@@ -140,6 +140,8 @@ const fr: Translations = {
       create: 'Créer',
       reconnectTitle: '{n} pistes doivent accéder à leur dossier',
       reconnectAction: 'Reconnecter',
+      permissionTitle: 'La bibliothèque a besoin d\'une autorisation pour continuer à scanner',
+      permissionAction: 'Autoriser et scanner',
     },
     eq: {
       title: 'Égaliseur Paramétrique 10 Bandes',
@@ -290,7 +292,7 @@ const fr: Translations = {
       includeSubfolders: 'Inclure sous-dossiers',
       includeSubfoldersDesc: 'Explore les sous-dossiers imbriqués lors de l’analyse',
       autoScanLabel: 'Analyser au démarrage',
-      autoScanDesc: 'Recherche de nouveaux titres au lancement',
+      autoScanDesc: 'Détecte les nouveaux morceaux dans les dossiers liés au lancement ou au retour dans la fenêtre',
       autoMetaLabel: 'Pochettes et paroles auto',
       autoMetaDesc: 'Complète automatiquement les pochettes et paroles en ligne',
       configuredSources: 'Dossiers et chemins configurés',

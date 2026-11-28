@@ -140,6 +140,8 @@ const it: Translations = {
       create: 'Crea',
       reconnectTitle: '{n} brani richiedono accesso alla cartella',
       reconnectAction: 'Riconnetti',
+      permissionTitle: 'La libreria ha bisogno del permesso per continuare a scansionare',
+      permissionAction: 'Consenti e scansiona',
     },
     eq: {
       title: 'Equalizzatore Parametrico 10 Bande',
@@ -290,7 +292,7 @@ const it: Translations = {
       includeSubfolders: 'Includi sottocartelle',
       includeSubfoldersDesc: 'Scansiona ricorsivamente le cartelle di album e artisti',
       autoScanLabel: 'Scansiona all’avvio',
-      autoScanDesc: 'Cerca nuovi brani nelle cartelle collegate all’apertura',
+      autoScanDesc: 'Rileva nuovi brani nelle cartelle collegate all\'avvio o al ritorno nella finestra',
       autoMetaLabel: 'Copertine e testi automatici',
       autoMetaDesc: 'Scarica automaticamente copertine e testi mancanti',
       configuredSources: 'Cartelle e percorsi configurati',

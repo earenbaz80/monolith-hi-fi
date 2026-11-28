@@ -68,6 +68,8 @@ interface LibraryPanelProps {
   onOpenTrackLyrics: (trackId: string) => void;
   /** Local tracks whose folder permission expired and need a rescan. */
   pendingSourceCount: number;
+  /** A linked folder could not be rescanned automatically: ask for access. */
+  libraryPermissionPending: boolean;
   onRelinkSources: () => void;
 }
 
@@ -145,6 +147,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDownloadAllMissingLyrics,
   onOpenTrackLyrics,
   pendingSourceCount,
+  libraryPermissionPending,
   onRelinkSources,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -346,6 +349,18 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {libraryPermissionPending && pendingSourceCount === 0 && (
+            <button
+              type="button"
+              onClick={onRelinkSources}
+              title={t.lib.permissionAction}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+            >
+              <FolderSearch className="w-3.5 h-3.5" />
+              <span>{t.lib.permissionTitle}</span>
+            </button>
+          )}
+
           {pendingSourceCount > 0 && (
             <button
               type="button"

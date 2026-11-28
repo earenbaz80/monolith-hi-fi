@@ -140,6 +140,8 @@ const zh: Translations = {
       create: '创建',
       reconnectTitle: '{n} 首曲目需要访问其文件夹',
       reconnectAction: '重新连接',
+      permissionTitle: '音乐库需要授权才能继续扫描',
+      permissionAction: '允许并扫描',
     },
     eq: {
       title: '10段参量均衡器',
@@ -290,7 +292,7 @@ const zh: Translations = {
       includeSubfolders: '包含子文件夹',
       includeSubfoldersDesc: '扫描时递归遍历嵌套的专辑文件夹',
       autoScanLabel: '启动时扫描',
-      autoScanDesc: '启动应用时检查已关联文件夹的新歌曲',
+      autoScanDesc: '启动应用或返回窗口时检查已关联文件夹中的新歌曲',
       autoMetaLabel: '自动获取封面与歌词',
       autoMetaDesc: '导入后自动从网络补全缺失封面与歌词',
       configuredSources: '已配置的文件夹与路径',

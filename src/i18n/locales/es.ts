@@ -140,6 +140,8 @@ const es: Translations = {
       create: 'Crear',
       reconnectTitle: '{n} pistas necesitan acceso a su carpeta',
       reconnectAction: 'Reconectar',
+      permissionTitle: 'La biblioteca necesita permiso para seguir escaneando',
+      permissionAction: 'Permitir y escanear',
     },
     eq: {
       title: 'Ecualizador Paramétrico 10 Bandas',
@@ -290,7 +292,7 @@ const es: Translations = {
       includeSubfolders: 'Incluir subcarpetas',
       includeSubfoldersDesc: 'Explora álbumes y subdirectorios anidados al escanear',
       autoScanLabel: 'Escanear al iniciar',
-      autoScanDesc: 'Detecta canciones nuevas en carpetas vinculadas al abrir la app',
+      autoScanDesc: 'Detecta canciones nuevas en carpetas vinculadas al abrir la app o al volver a la ventana',
       autoMetaLabel: 'Carátulas y letras automáticas',
       autoMetaDesc: 'Completa carátulas y letras faltantes desde internet al importar',
       configuredSources: 'Carpetas y rutas configuradas',

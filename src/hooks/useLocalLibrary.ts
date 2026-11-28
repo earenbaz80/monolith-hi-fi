@@ -25,6 +25,7 @@ import {
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
+import { scanFoldersSequentially, shouldRescanOnFocus } from '../services/libraryRescan';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
 import { persistCoverBlob } from '../services/coverStore';
 import {
@@ -136,6 +137,12 @@ export function useLocalLibrary({
   const libraryFoldersRef = useRef<LibraryFolderRecord[]>(libraryFolders);
   libraryFoldersRef.current = libraryFolders;
   const [isScanningLibrary, setIsScanningLibrary] = useState<boolean>(false);
+  const isScanningLibraryRef = useRef<boolean>(isScanningLibrary);
+  isScanningLibraryRef.current = isScanningLibrary;
+  /** Last automatic pass (startup or focus); throttles the focus rescan. */
+  const lastAutoScanAtRef = useRef<number>(0);
+  /** Linked folders whose read permission could not be restored automatically. */
+  const [libraryPermissionPending, setLibraryPermissionPending] = useState<boolean>(false);
   const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
     loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
   );
@@ -299,16 +306,28 @@ export function useLocalLibrary({
       }
       if (cancelled) return;
 
-      if (autoScanFoldersRef.current && savedFolders.some((f) => f.kind === 'handle' && f.handle)) {
+      const startupFolders = savedFolders.filter(
+        (f) => f.kind === 'handle' && f.handle
+      );
+      if (autoScanFoldersRef.current && startupFolders.length > 0) {
         setIsScanningLibrary(true);
         try {
-          for (const folder of savedFolders) {
-            if (cancelled) break;
-            if (folder.kind === 'handle' && folder.handle && scanDirectoryHandleRef.current) {
-              await scanDirectoryHandleRef.current(folder, false);
-            }
+          // Asking is deliberate: the browser shows its own permission prompt,
+          // and whatever stays blocked surfaces as `libraryPermissionPending`
+          // instead of leaving the user with a silently stale library.
+          const summary = await scanFoldersSequentially({
+            folders: startupFolders,
+            requestPermissionIfPrompt: true,
+            scan: async (folder, requestPermissionIfPrompt) =>
+              scanDirectoryHandleRef.current
+                ? scanDirectoryHandleRef.current(folder, requestPermissionIfPrompt)
+                : false,
+          });
+          if (!cancelled) {
+            setLibraryPermissionPending(summary.blocked > 0);
           }
         } finally {
+          lastAutoScanAtRef.current = Date.now();
           if (!cancelled) {
             setIsScanningLibrary(false);
           }
@@ -838,13 +857,67 @@ export function useLocalLibrary({
 
     setIsScanningLibrary(true);
     try {
-      for (const folder of handleFolders) {
-        await scanDirectoryHandle(folder, true);
-      }
+      const summary = await scanFoldersSequentially({
+        folders: handleFolders,
+        requestPermissionIfPrompt: true,
+        scan: scanDirectoryHandle,
+      });
+      setLibraryPermissionPending(summary.blocked > 0);
     } finally {
+      lastAutoScanAtRef.current = Date.now();
       setIsScanningLibrary(false);
     }
   }, [handleRescanFolder, scanDirectoryHandle]);
+
+  // New music usually appears while the app sits in a tab: rescan whenever the
+  // window regains focus or the tab becomes visible again. The pass never
+  // prompts (a request outside a user gesture is rejected anyway) and it is
+  // throttled so alt-tabbing does not rescan the whole folder tree each time.
+  useEffect(() => {
+    const rescanOnReturn = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+
+      const handleFolders = libraryFoldersRef.current.filter(
+        (f) => f.kind === 'handle' && f.handle
+      );
+      const now = Date.now();
+      if (
+        !shouldRescanOnFocus({
+          autoScan: autoScanFoldersRef.current,
+          folderCount: handleFolders.length,
+          isScanning: isScanningLibraryRef.current,
+          lastRunAt: lastAutoScanAtRef.current,
+          now,
+        })
+      ) {
+        return;
+      }
+
+      lastAutoScanAtRef.current = now;
+      setIsScanningLibrary(true);
+      void (async () => {
+        try {
+          const summary = await scanFoldersSequentially({
+            folders: handleFolders,
+            requestPermissionIfPrompt: false,
+            scan: scanDirectoryHandle,
+          });
+          setLibraryPermissionPending(summary.blocked > 0);
+        } finally {
+          setIsScanningLibrary(false);
+        }
+      })();
+    };
+
+    window.addEventListener('focus', rescanOnReturn);
+    document.addEventListener('visibilitychange', rescanOnReturn);
+    return () => {
+      window.removeEventListener('focus', rescanOnReturn);
+      document.removeEventListener('visibilitychange', rescanOnReturn);
+    };
+  }, [scanDirectoryHandle]);
 
   // Playback asks for this when a track has lost its source file after a reload.
   useEffect(() => {
@@ -900,6 +973,7 @@ export function useLocalLibrary({
     pendingSourceCount,
     libraryFolders,
     isScanningLibrary,
+    libraryPermissionPending,
     includeSubfolders,
     autoScanFolders,
     autoFetchMetadata,

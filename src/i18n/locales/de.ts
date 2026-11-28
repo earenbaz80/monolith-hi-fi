@@ -140,6 +140,8 @@ const de: Translations = {
       create: 'Erstellen',
       reconnectTitle: '{n} Titel benötigen Zugriff auf ihren Ordner',
       reconnectAction: 'Neu verbinden',
+      permissionTitle: 'Die Bibliothek braucht eine Berechtigung zum Weiterscannen',
+      permissionAction: 'Erlauben und scannen',
     },
     eq: {
       title: 'Parametrischer 10-Band-Equalizer',
@@ -290,7 +292,7 @@ const de: Translations = {
       includeSubfolders: 'Unterordner einbeziehen',
       includeSubfoldersDesc: 'Durchsucht verschachtelte Albenordner rekursiv',
       autoScanLabel: 'Beim Start scannen',
-      autoScanDesc: 'Prüft verknüpfte Ordner beim Start auf neue Titel',
+      autoScanDesc: 'Findet neue Titel in verknüpften Ordnern beim Start oder bei der Rückkehr ins Fenster',
       autoMetaLabel: 'Cover & Texte automatisch',
       autoMetaDesc: 'Lädt fehlende Cover und Texte automatisch online',
       configuredSources: 'Konfigurierte Ordner & Pfade',

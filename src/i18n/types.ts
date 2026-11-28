@@ -167,6 +167,8 @@ export interface Translations {
     create: string;
     reconnectTitle: string;
     reconnectAction: string;
+    permissionTitle: string;
+    permissionAction: string;
     searchPlaceholder: string;
     clearSearch: string;
     sortLabel: string;

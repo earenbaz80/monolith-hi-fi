@@ -140,6 +140,8 @@ const ko: Translations = {
       create: '만들기',
       reconnectTitle: '{n}개 트랙이 폴더 접근 권한이 필요합니다',
       reconnectAction: '다시 연결',
+      permissionTitle: '라이브러리 스캔을 계속하려면 권한이 필요합니다',
+      permissionAction: '허용하고 스캔',
     },
     eq: {
       title: '10밴드 파라메트릭 이퀄라이저',
@@ -290,7 +292,7 @@ const ko: Translations = {
       includeSubfolders: '하위 폴더 포함',
       includeSubfoldersDesc: '하위 앨범 폴더까지 모두 탐색합니다',
       autoScanLabel: '시작 시 자동 스캔',
-      autoScanDesc: '앱 실행 시 연결된 폴더의 새 곡을 확인합니다',
+      autoScanDesc: '앱을 열거나 창으로 돌아올 때 연결된 폴더의 새 곡을 확인합니다',
       autoMetaLabel: '커버 및 가사 자동 검색',
       autoMetaDesc: '누락된 앨범 아트와 가사를 온라인에서 자동으로 찾습니다',
       configuredSources: '설정된 폴더 및 경로',
