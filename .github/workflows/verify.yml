@@ -21,10 +21,10 @@ jobs:
       # The verify chain never launches Electron; skip its ~100 MB download.
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # package.json asks for node >=20.19 (Vite 8 needs ^20.19 or >=22.12).
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
