@@ -213,6 +213,22 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         ? t.oled.deepOledOff
         : t.oled.deepOledAuto;
 
+  // One line for the whole readout: `AutoScrollText` scrolls it when it does not
+  // fit, so the carousel no longer pays a second row for numbers read once.
+  const readoutLine = [
+    `${track.bitDepth} / ${track.sampleRate}`,
+    deepOledActive
+      ? `${isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}${
+          deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''
+        }`
+      : `${rateReadout.tag} · ${gainMode}${
+          autoGain ? ` · AGC ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB` : ''
+        }`,
+    outputLabel ? `OUT ${outputLabel}` : null,
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
   // The two mode switches print at the free right end of each view's strip, not
   // in the audio readout row: together they took ~110px of that line and pushed
   // the readout into a third row, which the carousel then had to pay for.
@@ -382,39 +398,15 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         </svg>
 
         <div className="oled-bay relative z-10 px-5 sm:px-6 pt-3 pb-4 sm:pt-5 sm:pb-6 flex flex-col justify-between min-h-0 sm:min-h-[364px]">
-          {/* Top Row: the audio readout keeps the whole line for itself. It used
-              to share it with the OLED/3D switches, which cost it ~110px and a
-              third row; two rows is its cap now and the height it gives back
-              belongs to the carousel. */}
-          <div className="flex w-full flex-col gap-0.5 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight text-neutral-400 tabular-nums">
-            <div className="flex min-w-0 items-center gap-x-1.5">
-              <span className="text-white font-medium whitespace-nowrap">
-                {track.bitDepth} / {track.sampleRate}
-                <span className="text-neutral-600 ml-1.5" aria-hidden="true">
-                  ·
-                </span>
-              </span>
-              <span className="min-w-0 truncate" title={rateReadout.title}>
-                {deepOledActive ? (
-                  <span className="text-[var(--signal)]/90">
-                    {isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}
-                    {deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''}
-                  </span>
-                ) : (
-                  <>
-                    {rateReadout.tag} · {gainMode}
-                    {autoGain
-                      ? ` · AGC ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
-                      : ''}
-                  </>
-                )}
-              </span>
-            </div>
-            {outputLabel && (
-              <span className="min-w-0 truncate text-neutral-500" title={outputLabel}>
-                OUT {outputLabel}
-              </span>
-            )}
+          {/* Top Row: one line, scrolled by the text itself when it does not
+              fit. The second row it used to carry cost the carousel a whole
+              line for numbers that are read once. */}
+          <div className="flex w-full min-w-0 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight tabular-nums">
+            <AutoScrollText
+              text={readoutLine}
+              className="w-full"
+              textClassName={deepOledActive ? 'text-[var(--signal)]' : 'text-white/90'}
+            />
           </div>
 
           {/* Center Chamber: Toggle smoothly between Album Cover Art and OLED Lyrics Reader */}
