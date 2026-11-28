@@ -25,7 +25,7 @@ import { formatTime } from '../utils/formatTime';
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
-  /** Frequency bins for the analyzer painted behind the track identity. */
+  /** Frequency bins for the analyzer painted behind the dock. */
   getSpectrumData: () => Uint8Array;
   currentTime: number;
   duration: number;
@@ -95,8 +95,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onOpenSettings,
 }) => {
   const { t } = useI18n();
-  // The analyzer keeps the same frame budget it had in the OLED: deep OLED is
-  // about saving power, so its 165 ms cap has to follow the bars here too.
+  // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
+  // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
   const wheelElRef = useRef<HTMLDivElement | null>(null);
   const volumeRef = useRef<number>(volume);
@@ -601,29 +601,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
         <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
-          <div className="relative isolate">
-            {/* The analyzer sits in the 12px gap under the identity block, not
-                behind it: drawn as a background the bars covered the
-                "album · genre" row and washed it out (the title and artist sit
-                higher and never suffered). It still costs no height, so it
-                survives the short screens where the OLED strip was dropped. */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 -bottom-3 z-0 h-3 opacity-60"
-              style={{
-                maskImage:
-                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
-              }}
-            >
-              <WaveStrip
-                getSpectrumData={getSpectrumData}
-                isPlaying={isPlaying}
-                throttled={deepOledActive}
-              />
-            </div>
-            <div className="relative z-10">
+          <div>
+            <div>
               <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                 <AutoScrollText text={track.title} className="w-full" />
               </h1>
@@ -852,14 +831,33 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Bottom Monochrome Android Function Dock */}
-      <div className="mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
+      <div className="relative isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
+        {/* The spectrum runs behind the dock: the tallest strip in the deck, so
+            the bars are actually visible, and it sits behind buttons that carry
+            their own backgrounds instead of over a line of text. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 opacity-60"
+          style={{
+            maskImage:
+              'linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)',
+            WebkitMaskImage:
+              'linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)',
+          }}
+        >
+          <WaveStrip
+            getSpectrumData={getSpectrumData}
+            isPlaying={isPlaying}
+            throttled={deepOledActive}
+          />
+        </div>
         {dockItems.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={item.onClick}
             {...dockPress(item.id)}
-            className={`dock-item flex flex-col items-center justify-center px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
+            className={`dock-item relative z-10 flex flex-col items-center justify-center px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
               pressedDock === item.id ? 'scale-90 translate-y-[1px]' : ''
             }`}
           >

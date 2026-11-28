@@ -59,15 +59,19 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       const barWidth = Math.max(1.5, (width - gap * (bars - 1)) / bars);
       // Canvas cannot resolve CSS variables, so the accent comes resolved.
       const accentColor = themeSignal();
-      // In silence the strip is a bed, and a bed behind text is a smudge: it is
-      // kept just above invisible so a paused track reads as a dark line under
-      // the album name instead of a tint over it.
-      const idleColor = themeSignalAlpha(isPlaying ? 0.45 : 0.12);
+      // A paused analyser returns near-zero bins, which would leave the strip
+      // empty; a short resting comb keeps the element readable as a spectrum
+      // without pretending there is sound.
+      const idleColor = themeSignalAlpha(isPlaying ? 0.55 : 0.4);
 
       for (let i = 0; i < bars; i++) {
         const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / bars, 1.35) * 64));
-        // A silent strip is a thin, even bed rather than an empty box.
-        const raw = isPlaying ? data[binIndex] / 255 : 0.03;
+        // A silent strip is a short, even comb rather than an empty box. With
+        // sound the curve is amplified: most bins of a real mix sit under a
+        // third of the range, and this strip is a background, not a meter.
+        const raw = isPlaying
+          ? Math.min(1, Math.pow(data[binIndex] / 255, 0.7) * 1.7)
+          : 0.3;
         const barH = Math.max(1.5, raw * (height - 2));
 
         ctx.fillStyle = raw > 0.68 ? accentColor : idleColor;
