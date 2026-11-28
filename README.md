@@ -39,7 +39,7 @@ bun run lint         # TypeScript estricto (tsc --noEmit)
 bun run test         # Vitest: parsers, LUFS/auto-ganancia, semver, caché de metadatos
 bun run build        # build de producción en dist/
 bun run preview      # sirve dist/ en http://127.0.0.1:4173
-bun run verify       # lint + tests + chequeo de assets remotos, en ese orden
+bun run verify       # lint + chequeo de versiones + tests + chequeo de assets remotos
 ```
 
 ## Modo offline y PWA
@@ -100,6 +100,44 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   `SettingsModal`) y los 12 idiomas se cargan con `import()`; los canvas detienen su bucle RAF en pausa.
 - **Seguridad:** `contextIsolation` activo, sin `nodeIntegration`, CSP estricta en el build y
   protección contra *path traversal* en el protocolo `app://`.
+
+## Release
+
+La versión está escrita en cinco archivos y nada la deriva de otro lugar: `package.json`,
+`src/config/appInfo.ts`, `public/version.json`, `versionName`/`versionCode` de
+`android/app/build.gradle` y `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` de
+`ios/App/App.xcodeproj/project.pbxproj` (Debug y Release). No hay workflow que la inyecte al
+archivar, así que esos valores **son** lo que publica la tienda. `version:bump` los actualiza todos
+en un paso y después corre el chequeo, así que un release no depende de acordarse del quinto archivo.
+
+```bash
+bun run version:bump -- 1.0.2                  # build = actual + 1, releaseDate = hoy
+bun run version:bump -- 1.0.2 --build 3        # build explícito
+bun run version:bump -- 1.0.2 --date 2026-12-01
+```
+
+- **`<versión>`** es semver `MAJOR.MINOR.PATCH` (`1.0.2`, `2.0.0-rc.1`); `banana`, `1.0` o `1.0.1.0`
+  se rechazan sin tocar ningún archivo.
+- **`--build`** es el número de build, un entero `>= 1`. Por defecto sube el actual + 1, que es lo
+  que exigen Play y App Store en cada subida: **tiene que crecer siempre**, aunque la versión visible
+  no cambie (un reintento de subida también necesita uno nuevo).
+- **`--date`** fija `releaseDate` de `version.json` (`YYYY-MM-DD`); sin flag usa la fecha de hoy.
+- Las **notas** de la release en `public/version.json` quedan a mano: el script no las inventa.
+
+Al terminar, el propio script corre `npm run check:versions` y falla si el resultado no es coherente
+(versión malformada, fuentes desalineadas o build no válido), así que no hace falta confiar en que
+se escribió bien. `bun run verify` incluye ese mismo chequeo, y el workflow `Verify` lo corre como
+paso propio antes de los tests.
+
+Cierre de un release:
+
+```bash
+bun run verify                        # check de versiones + tests + assets
+bun run cap:sync                      # build y copia a android/ e ios/
+git commit -am "chore(release): 1.0.2"
+git tag -a v1.0.2 -m "Monolith Hi-Fi 1.0.2"
+git push origin main refs/tags/v1.0.2
+```
 
 ## Empaquetado nativo
 
