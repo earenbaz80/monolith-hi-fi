@@ -327,6 +327,18 @@ const ja: Translations = {
       removeFolderWithTracks: 'フォルダと曲を削除',
       removeFolderKeepTracks: 'フォルダのみ削除',
       removeFolderCancel: 'キャンセル',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'archive.org のアイテムのリンクを貼ると、ファイルのインポートと同じ経路で音声をダウンロードします。',
+      archiveUrlLabel: 'アイテムのリンク',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'インポート',
+      archiveResolving: '解決中…',
+      archiveCancel: 'キャンセル',
+      archiveErrorUrl:
+        'このリンクは archive.org のアイテムではありません。details ページかダウンロードリンクを使ってください。',
+      archiveErrorItem:
+        'アイテムの音声をダウンロードできませんでした。存在すること、公開されていること、音声ファイルがあることを確認してください。',
     },
   };
 

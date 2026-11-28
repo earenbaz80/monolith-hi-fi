@@ -327,6 +327,18 @@ const ko: Translations = {
       removeFolderWithTracks: '폴더와 곡 삭제',
       removeFolderKeepTracks: '폴더만 삭제',
       removeFolderCancel: '취소',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'archive.org 항목 링크를 붙여 넣으면 파일 가져오기와 같은 경로로 오디오를 내려받습니다.',
+      archiveUrlLabel: '항목 링크',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: '가져오기',
+      archiveResolving: '확인 중…',
+      archiveCancel: '취소',
+      archiveErrorUrl:
+        '이 링크는 archive.org 항목이 아닙니다. details 페이지나 다운로드 링크를 사용하세요.',
+      archiveErrorItem:
+        '항목의 오디오를 내려받지 못했습니다. 항목이 존재하고 공개되어 있으며 오디오 파일이 있는지 확인하세요.',
     },
   };
 

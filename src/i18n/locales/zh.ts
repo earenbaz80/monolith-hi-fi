@@ -327,6 +327,15 @@ const zh: Translations = {
       removeFolderWithTracks: '移除文件夹和歌曲',
       removeFolderKeepTracks: '仅移除文件夹',
       removeFolderCancel: '取消',
+      archiveTitle: 'Internet Archive',
+      archiveDesc: '粘贴 archive.org 条目链接，其音频会像导入文件一样被下载。',
+      archiveUrlLabel: '条目链接',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: '导入',
+      archiveResolving: '解析中…',
+      archiveCancel: '取消',
+      archiveErrorUrl: '该链接不是 archive.org 条目。请使用 details 页面或下载链接。',
+      archiveErrorItem: '无法下载该条目的音频。请确认条目存在、公开且包含音频文件。',
     },
   };
 

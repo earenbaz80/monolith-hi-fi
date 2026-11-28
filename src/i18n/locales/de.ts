@@ -327,6 +327,18 @@ const de: Translations = {
       removeFolderWithTracks: 'Ordner und Titel entfernen',
       removeFolderKeepTracks: 'Nur Ordner entfernen',
       removeFolderCancel: 'Abbrechen',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'Füge den Link eines archive.org-Elements ein; das Audio wird wie bei einem Dateiimport geladen.',
+      archiveUrlLabel: 'Element-Link',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'Importieren',
+      archiveResolving: 'Wird aufgelöst…',
+      archiveCancel: 'Abbrechen',
+      archiveErrorUrl:
+        'Dieser Link ist kein archive.org-Element. Nutze die details-Seite oder einen Download-Link.',
+      archiveErrorItem:
+        'Das Audio des Elements konnte nicht geladen werden. Prüfe, ob es existiert, öffentlich ist und Audiodateien enthält.',
     },
   };
 

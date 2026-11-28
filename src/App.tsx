@@ -427,6 +427,9 @@ function MonolithApp() {
     handleToggleAutoScanFolders,
     handleToggleAutoFetchMetadata,
     handleFilesSelected,
+    archiveImportBusy,
+    archiveImportError,
+    handleImportFromArchive,
     handleAddLibraryFolder,
     handleFolderInputSelected,
     handleAddLibraryPath,
@@ -1445,6 +1448,11 @@ function MonolithApp() {
               void handleRemoveLibraryFolder(folderId, options)
             }
             onTriggerImportFiles={() => fileInputRef.current?.click()}
+            onImportFromArchive={handleImportFromArchive}
+            archiveImportBusy={archiveImportBusy}
+            archiveImportError={archiveImportError}
+            importProgress={importProgress}
+            onCancelImport={handleCancelImport}
             autoCheckEnabled={autoUpdateCheck}
             onToggleAutoCheck={handleToggleAutoUpdateCheck}
             updateFeedUrl={updateFeedUrl}

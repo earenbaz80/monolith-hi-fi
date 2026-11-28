@@ -28,6 +28,16 @@ import {
 import { fileSignaturesMatch } from '../services/fileSignature';
 import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
 import {
+  acceptsDownloadedAudio,
+  archiveFileName,
+  archiveMetadataUrl,
+  buildArchiveDownloadUrl,
+  normalizeContentType,
+  parseArchiveUrl,
+  selectArchiveAudioFiles,
+} from '../services/archiveImport';
+import type { ArchiveUrlError } from '../services/archiveImport';
+import {
   normalizeLyricsStem,
   pickSidecarByStem,
   resolveLyricsSidecarUpdate,
@@ -170,6 +180,12 @@ export function useLocalLibrary({
   /** Progress of the folder import, or null when nothing is being imported. */
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const importCancelledRef = useRef<boolean>(false);
+  /** Internet Archive import: true while the item resolves or downloads. */
+  const [archiveImportBusy, setArchiveImportBusy] = useState<boolean>(false);
+  const [archiveImportError, setArchiveImportError] = useState<ArchiveUrlError | 'item' | null>(
+    null
+  );
+  const archiveAbortRef = useRef<AbortController | null>(null);
   const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
     loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
   );
@@ -1202,6 +1218,101 @@ export function useLocalLibrary({
     [handleFilesSelected, relocateMissingTracks, t.settings.sourceKindDirectory]
   );
 
+  /**
+   * Downloads the audio of an Internet Archive item and hands it to the normal
+   * file import. F1 of the downloads study: archive.org is the only source and
+   * the bytes travel the same path as a manual import, so metadata, covers,
+   * lyrics and persistence behave exactly as they do for a local file.
+   *
+   * Cancelling reuses `importCancelledRef`: no new download starts, the socket
+   * in flight is aborted, and whatever already arrived is still imported.
+   */
+  const handleImportFromArchive = useCallback(
+    async (rawUrl: string): Promise<boolean> => {
+      if (archiveAbortRef.current) return false;
+
+      const parsed = parseArchiveUrl(rawUrl);
+      if (!parsed.ok) {
+        setArchiveImportError(parsed.error);
+        return false;
+      }
+
+      const { identifier, filePath } = parsed.target;
+      const controller = new AbortController();
+      archiveAbortRef.current = controller;
+      importCancelledRef.current = false;
+      setArchiveImportError(null);
+      setArchiveImportBusy(true);
+
+      try {
+        const metadataResponse = await fetch(archiveMetadataUrl(identifier), {
+          signal: controller.signal,
+        });
+        if (!metadataResponse.ok) {
+          setArchiveImportError('item');
+          return false;
+        }
+
+        const files = selectArchiveAudioFiles(await metadataResponse.json(), filePath);
+        if (files.length === 0) {
+          setArchiveImportError('item');
+          return false;
+        }
+
+        const downloaded: File[] = [];
+        setImportProgress({ completed: 0, total: files.length, cancelled: false });
+        await runWithConcurrency({
+          items: files,
+          isCancelled: () => importCancelledRef.current,
+          onProgress: (progress) => setImportProgress(progress),
+          run: async (entry) => {
+            const response = await fetch(buildArchiveDownloadUrl(identifier, entry.name), {
+              signal: controller.signal,
+            });
+            if (!response.ok) throw new Error(`archive download ${response.status}`);
+
+            const contentType = response.headers.get('content-type');
+            const fileName = archiveFileName(entry.name, identifier);
+            // An error page served with an audio name would otherwise become a
+            // track that never plays: the header decides, not the link.
+            if (!acceptsDownloadedAudio(contentType, fileName)) {
+              throw new Error(`archive content type ${contentType ?? 'missing'}`);
+            }
+
+            const blob = await response.blob();
+            if (blob.size === 0) throw new Error('archive download is empty');
+
+            downloaded.push(
+              new File([blob], fileName, {
+                type: normalizeContentType(contentType) || blob.type || 'application/octet-stream',
+              })
+            );
+          },
+        });
+
+        if (downloaded.length === 0) {
+          setArchiveImportError('item');
+          return false;
+        }
+
+        // Files that arrived before a cancel are still imported: they are
+        // already downloaded, and throwing them away would waste the transfer.
+        await handleFilesSelected(downloaded);
+        return true;
+      } catch {
+        // Aborting is a cancel, not a failure worth reporting.
+        if (!controller.signal.aborted) setArchiveImportError('item');
+        return false;
+      } finally {
+        archiveAbortRef.current = null;
+        setArchiveImportBusy(false);
+        setImportProgress(null);
+        importCancelledRef.current = false;
+      }
+    },
+    [handleFilesSelected]
+  );
+
   const handleAddLibraryPath = useCallback(async (rawPath: string) => {
     const trimmed = rawPath.trim();
     if (!trimmed) return;
@@ -1413,9 +1524,13 @@ export function useLocalLibrary({
     }
   };
 
-  /** Stops the import loop; the files already probed keep their tracks. */
+  /**
+   * Stops the import loop; the files already probed keep their tracks. A
+   * download does not poll the flag, so its socket is aborted as well.
+   */
   const handleCancelImport = useCallback(() => {
     importCancelledRef.current = true;
+    archiveAbortRef.current?.abort();
   }, []);
 
   /**
@@ -1447,6 +1562,9 @@ export function useLocalLibrary({
     handleToggleAutoScanFolders,
     handleToggleAutoFetchMetadata,
     handleFilesSelected,
+    archiveImportBusy,
+    archiveImportError,
+    handleImportFromArchive,
     handleAddLibraryFolder,
     handleFolderInputSelected,
     handleAddLibraryPath,

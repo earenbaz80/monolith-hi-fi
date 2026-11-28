@@ -327,6 +327,18 @@ const ar: Translations = {
       removeFolderWithTracks: 'إزالة المجلد والمقاطع',
       removeFolderKeepTracks: 'إزالة المجلد فقط',
       removeFolderCancel: 'إلغاء',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'ألصق رابط عنصر من archive.org وسيُنزَّل صوته بالمسار نفسه الذي يستخدمه استيراد الملفات.',
+      archiveUrlLabel: 'رابط العنصر',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'استيراد',
+      archiveResolving: 'جارٍ التحليل…',
+      archiveCancel: 'إلغاء',
+      archiveErrorUrl:
+        'هذا الرابط ليس عنصرًا على archive.org. استخدم صفحة details أو رابط تنزيل.',
+      archiveErrorItem:
+        'تعذر تنزيل صوت العنصر. تحقق من وجوده وأنه عام ويحتوي على ملفات صوتية.',
     },
   };
 

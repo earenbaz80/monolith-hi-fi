@@ -327,6 +327,18 @@ const it: Translations = {
       removeFolderWithTracks: 'Rimuovi cartella e brani',
       removeFolderKeepTracks: 'Rimuovi solo la cartella',
       removeFolderCancel: 'Annulla',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'Incolla il link di un elemento archive.org: l’audio viene scaricato come in un import di file.',
+      archiveUrlLabel: 'Link dell’elemento',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'Importa',
+      archiveResolving: 'Risoluzione…',
+      archiveCancel: 'Annulla',
+      archiveErrorUrl:
+        'Quel link non è un elemento archive.org. Usa la pagina details o un link di download.',
+      archiveErrorItem:
+        'Non è stato possibile scaricare l’audio dell’elemento. Controlla che esista, sia pubblico e contenga file audio.',
     },
   };
 

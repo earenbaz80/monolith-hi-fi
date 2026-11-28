@@ -327,6 +327,17 @@ const hi: Translations = {
       removeFolderWithTracks: 'फ़ोल्डर और ट्रैक हटाएं',
       removeFolderKeepTracks: 'केवल फ़ोल्डर हटाएं',
       removeFolderCancel: 'रद्द करें',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'archive.org किसी आइटम का लिंक चिपकाएँ; उसका ऑडियो फ़ाइल आयात वाले रास्ते से ही डाउनलोड होगा।',
+      archiveUrlLabel: 'आइटम लिंक',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'आयात करें',
+      archiveResolving: 'हल किया जा रहा है…',
+      archiveCancel: 'रद्द करें',
+      archiveErrorUrl: 'यह लिंक archive.org आइटम नहीं है। details पेज या डाउनलोड लिंक इस्तेमाल करें।',
+      archiveErrorItem:
+        'आइटम का ऑडियो डाउनलोड नहीं हो सका। जाँचें कि वह मौजूद है, सार्वजनिक है और उसमें ऑडियो फ़ाइलें हैं।',
     },
   };
 

@@ -366,5 +366,14 @@ export interface Translations {
     removeFolderWithTracks: string;
     removeFolderKeepTracks: string;
     removeFolderCancel: string;
+    archiveTitle: string;
+    archiveDesc: string;
+    archiveUrlLabel: string;
+    archiveUrlPlaceholder: string;
+    archiveImportBtn: string;
+    archiveResolving: string;
+    archiveCancel: string;
+    archiveErrorUrl: string;
+    archiveErrorItem: string;
   };
 }

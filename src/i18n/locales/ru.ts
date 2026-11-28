@@ -327,6 +327,18 @@ const ru: Translations = {
       removeFolderWithTracks: 'Удалить папку и треки',
       removeFolderKeepTracks: 'Удалить только папку',
       removeFolderCancel: 'Отмена',
+      archiveTitle: 'Internet Archive',
+      archiveDesc:
+        'Вставьте ссылку на элемент archive.org — аудио скачается тем же путём, что и при импорте файлов.',
+      archiveUrlLabel: 'Ссылка на элемент',
+      archiveUrlPlaceholder: 'https://archive.org/details/…',
+      archiveImportBtn: 'Импортировать',
+      archiveResolving: 'Разбор ссылки…',
+      archiveCancel: 'Отмена',
+      archiveErrorUrl:
+        'Эта ссылка не является элементом archive.org. Используйте страницу details или ссылку на скачивание.',
+      archiveErrorItem:
+        'Не удалось скачать аудио элемента. Проверьте, что он существует, открыт и содержит аудиофайлы.',
     },
   };
 

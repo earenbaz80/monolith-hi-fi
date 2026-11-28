@@ -29,8 +29,11 @@ function contentSecurityPolicy(): Plugin {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: data:",
     'worker-src \'self\' blob:',
-    // Metadata lookups: iTunes, MusicBrainz, Cover Art Archive, LRCLIB, Lyrics.ovh.
-    "connect-src 'self' https://itunes.apple.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh",
+    // Metadata lookups: iTunes, MusicBrainz, Cover Art Archive, LRCLIB,
+    // Lyrics.ovh. Internet Archive imports hit archive.org, and its downloads
+    // redirect to per-cluster hosts (ia######.us.archive.org), so the wildcard
+    // has to cover the subdomains too.
+    "connect-src 'self' https://itunes.apple.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
   ].join('; ');
 
   return {
