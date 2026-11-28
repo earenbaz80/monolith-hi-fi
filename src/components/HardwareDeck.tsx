@@ -602,8 +602,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
         <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
           <div>
-            <div>
-              <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+            <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                 <AutoScrollText text={track.title} className="w-full" />
               </h1>
               <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal)] leading-tight mt-0.5">
@@ -617,7 +616,6 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 </span>
                 <span className="shrink-0">{track.genre}</span>
               </div>
-            </div>
           </div>
 
           {/* Biometric DSP + Dark Mode Tactile Keys with Deep Physical Elevation */}

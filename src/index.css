@@ -450,9 +450,9 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     margin-block: 4px;
   }
 
-  /* The audio readout holds two rows now that the OLED/3D switches left its
-     line (55.5 -> 41px), and those 14px are the covers' and not padding's:
-     covers 134 -> 148 and the track 146 -> 160. */
+  /* The audio readout is a single line now: the OLED/3D switches left its row
+     and the output device joined it, so the covers and the track take the
+     height the second line used to cost (covers 134 -> 148, track 146 -> 160). */
   .oled-track {
     height: 160px;
   }
@@ -533,7 +533,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * dropping it plus the board's outer padding hands that height to the stage,
  * which then follows the viewport exactly to zero scroll instead of bottoming
  * out at a 140px floor. The spectrum bars are not part of this trade: they are
- * painted behind the deck's track identity and cost the screen no height.
+ * painted behind the dock, which may not shrink, so they cost no height either.
  */
 @media (max-width: 639px) and (max-height: 762px) {
   .oled-clock {
