@@ -147,6 +147,7 @@ const es: Translations = {
       bulkRefreshTitle: '{n} archivos cambiaron en disco. ¿Releer sus metadatos?',
       bulkRefreshAction: 'Releer',
       bulkRefreshDismiss: 'Mantener datos',
+      missingRemoveAction: 'Quitar {n} faltantes',
     },
     eq: {
       title: 'Ecualizador Paramétrico 10 Bandas',

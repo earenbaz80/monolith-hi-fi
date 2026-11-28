@@ -147,6 +147,7 @@ const hi: Translations = {
       bulkRefreshTitle: 'डिस्क पर {n} फ़ाइलें बदल गईं। मेटाडेटा फिर से पढ़ें?',
       bulkRefreshAction: 'फिर से पढ़ें',
       bulkRefreshDismiss: 'मौजूदा डेटा रखें',
+      missingRemoveAction: 'गायब {n} हटाएं',
     },
     eq: {
       title: '10-बैंड पैरामेट्रिक इक्वलाइज़र',

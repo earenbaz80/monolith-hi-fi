@@ -147,6 +147,7 @@ const ar: Translations = {
       bulkRefreshTitle: 'تغيّر {n} ملف على القرص. هل تريد إعادة قراءة البيانات الوصفية؟',
       bulkRefreshAction: 'إعادة القراءة',
       bulkRefreshDismiss: 'الإبقاء على البيانات الحالية',
+      missingRemoveAction: 'إزالة {n} مفقود',
     },
     eq: {
       title: 'معادل صوتي 10 نطاقات',

@@ -411,6 +411,8 @@ function MonolithApp() {
     libraryFolders,
     isScanningLibrary,
     libraryPermissionPending,
+    missingTrackCount,
+    handleRemoveMissingTracks,
     bulkRefreshPendingCount,
     handleAcceptBulkRefresh,
     handleDismissBulkRefresh,
@@ -1114,6 +1116,8 @@ function MonolithApp() {
                                 bulkRefreshPendingCount={bulkRefreshPendingCount}
                                 onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
                                 onDismissBulkRefresh={handleDismissBulkRefresh}
+                                missingTrackCount={missingTrackCount}
+                                onRemoveMissingTracks={handleRemoveMissingTracks}
                                 onRelinkSources={() => relinkSourcesRef.current?.()}
                               />
                             )}
@@ -1320,6 +1324,8 @@ function MonolithApp() {
                         bulkRefreshPendingCount={bulkRefreshPendingCount}
                         onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
                         onDismissBulkRefresh={handleDismissBulkRefresh}
+                        missingTrackCount={missingTrackCount}
+                        onRemoveMissingTracks={handleRemoveMissingTracks}
                         onRelinkSources={() => relinkSourcesRef.current?.()}
                       />
                     )}

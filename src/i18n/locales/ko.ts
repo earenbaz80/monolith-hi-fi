@@ -147,6 +147,7 @@ const ko: Translations = {
       bulkRefreshTitle: '디스크에서 {n}개 파일이 변경되었습니다. 메타데이터를 다시 읽을까요?',
       bulkRefreshAction: '다시 읽기',
       bulkRefreshDismiss: '현재 데이터 유지',
+      missingRemoveAction: '없는 항목 {n}개 제거',
     },
     eq: {
       title: '10밴드 파라메트릭 이퀄라이저',

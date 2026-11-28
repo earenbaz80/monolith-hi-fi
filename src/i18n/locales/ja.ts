@@ -147,6 +147,7 @@ const ja: Translations = {
       bulkRefreshTitle: 'ディスク上の{n}ファイルが変更されました。メタデータを再読み込みしますか？',
       bulkRefreshAction: '再読み込み',
       bulkRefreshDismiss: '現在のデータを保持',
+      missingRemoveAction: '欠落{n}件を削除',
     },
     eq: {
       title: '10バンド パラメトリックEQ',

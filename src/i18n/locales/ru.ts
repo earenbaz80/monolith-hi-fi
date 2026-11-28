@@ -147,6 +147,7 @@ const ru: Translations = {
       bulkRefreshTitle: '{n} файлов изменились на диске. Перечитать метаданные?',
       bulkRefreshAction: 'Перечитать',
       bulkRefreshDismiss: 'Оставить данные',
+      missingRemoveAction: 'Убрать {n} отсутствующих',
     },
     eq: {
       title: '10-полосный параметрический эквалайзер',

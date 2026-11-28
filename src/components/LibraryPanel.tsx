@@ -74,6 +74,9 @@ interface LibraryPanelProps {
   bulkRefreshPendingCount: number;
   onAcceptBulkRefresh: () => void;
   onDismissBulkRefresh: () => void;
+  /** Tracks the last scan flagged as missing; they can be dropped in one step. */
+  missingTrackCount: number;
+  onRemoveMissingTracks: () => void;
   onRelinkSources: () => void;
 }
 
@@ -155,6 +158,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   bulkRefreshPendingCount,
   onAcceptBulkRefresh,
   onDismissBulkRefresh,
+  missingTrackCount,
+  onRemoveMissingTracks,
   onRelinkSources,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -166,6 +171,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   const [isOrganizingActivePlaylist, setIsOrganizingActivePlaylist] = useState(false);
   const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
+  const [isConfirmingMissingRemoval, setIsConfirmingMissingRemoval] = useState(false);
 
   const [assigningTrackId, setAssigningTrackId] = useState<string | null>(null);
   const [quickListName, setQuickListName] = useState('');
@@ -379,6 +385,40 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <span>{t.lib.reconnectTitle.replace('{n}', String(pendingSourceCount))}</span>
             </button>
           )}
+
+          {missingTrackCount > 0 &&
+            (isConfirmingMissingRemoval ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRemoveMissingTracks();
+                    setIsConfirmingMissingRemoval(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t.lib.confirm}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingMissingRemoval(false)}
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/15 dark:border-white/15 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                >
+                  {t.lib.cancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsConfirmingMissingRemoval(true)}
+                title={t.lib.missingRemoveAction.replace('{n}', String(missingTrackCount))}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/40 hover:bg-red-500/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{t.lib.missingRemoveAction.replace('{n}', String(missingTrackCount))}</span>
+              </button>
+            ))}
 
           {missingCoversCount > 0 && (
             <button

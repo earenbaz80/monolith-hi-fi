@@ -147,6 +147,7 @@ const zh: Translations = {
       bulkRefreshTitle: '磁盘上有 {n} 个文件发生变化。要重新读取元数据吗？',
       bulkRefreshAction: '重新读取',
       bulkRefreshDismiss: '保留当前数据',
+      missingRemoveAction: '移除 {n} 个缺失',
     },
     eq: {
       title: '10段参量均衡器',

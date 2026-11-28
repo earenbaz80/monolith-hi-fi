@@ -101,7 +101,9 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   reproducción). Las firmas viejas `nombre::tamaño` se actualizan en el lugar sin duplicar la pista.
   Los `.lrc` de la carpeta entran en el mismo diff (`lyricsSidecar.ts`): se adjuntan si aparecen, se
   refrescan si su firma cambia y se limpian si se borran, recordando en la pista la ruta y la firma
-  del sidecar que aportó la letra.
+  del sidecar que aportó la letra. Las pistas marcadas como faltantes se pueden quitar en bloque
+  desde el panel (con confirmación): la acción borra su registro y las saca de las listas y de
+  recientes en un solo paso (`libraryCleanup.ts`).
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

@@ -34,6 +34,11 @@ import {
   type LyricsSidecarPatch,
 } from '../services/lyricsSidecar';
 import {
+  prunePlaylists,
+  pruneRecentHistory,
+  selectMissingTrackIds,
+} from '../services/libraryCleanup';
+import {
   planPresenceRefresh,
   selectPresenceUpdates,
   type PresenceEntry,
@@ -349,6 +354,12 @@ export function useLocalLibrary({
   // "reconnect" for them would promise something a rescan cannot deliver.
   const pendingSourceCount = useMemo(
     () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl && !t.sourceMissing).length,
+    [tracks]
+  );
+
+  /** Tracks the last rescan could not find; they can be dropped in one step. */
+  const missingTrackCount = useMemo(
+    () => tracks.filter((t) => t.sourceMissing).length,
     [tracks]
   );
 
@@ -1193,17 +1204,24 @@ export function useLocalLibrary({
     setLibraryFolders((prev) => prev.filter((f) => f.id !== folderId));
   }, []);
 
+  /** Drops a track's record and the blob URLs that only it was using. */
+  const forgetTrackResources = (track: Track) => {
+    void deleteLocalTrack(track.id);
+    if (track.fileSignature) {
+      knownFileSignaturesRef.current.delete(track.fileSignature);
+    }
+    if (track.objectUrl) {
+      URL.revokeObjectURL(track.objectUrl);
+    }
+    if (track.coverUrl && track.coverUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(track.coverUrl);
+    }
+  };
+
   const handleRemoveTrack = (id: string) => {
-    void deleteLocalTrack(id);
     const target = tracksRef.current.find((t) => t.id === id);
-    if (target?.fileSignature) {
-      knownFileSignaturesRef.current.delete(target.fileSignature);
-    }
-    if (target?.objectUrl) {
-      URL.revokeObjectURL(target.objectUrl);
-    }
-    if (target?.coverUrl && target.coverUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(target.coverUrl);
+    if (target) {
+      forgetTrackResources(target);
     }
 
     // The next state is computed before updating: starting playback inside a
@@ -1227,9 +1245,34 @@ export function useLocalLibrary({
     setRecentHistory((prev) => prev.filter((item) => item.trackId !== id));
   };
 
+  /**
+   * Removes every track flagged missing by the last scan, together with its
+   * playlist memberships and recent sessions, in a single update.
+   */
+  const handleRemoveMissingTracks = useCallback(() => {
+    const missing = tracksRef.current.filter((track) => track.sourceMissing);
+    if (missing.length === 0) return;
+
+    const removedIds = new Set(selectMissingTrackIds(missing));
+    missing.forEach(forgetTrackResources);
+
+    const remaining = tracksRef.current.filter((track) => !removedIds.has(track.id));
+    setTracks(remaining);
+    // Only the playing track needs a replacement; the player ignores any other
+    // id, and calling it once keeps a single handoff for the whole batch.
+    const currentId = currentTrackIdRef.current;
+    if (removedIds.has(currentId)) {
+      onTrackRemovedRef.current(currentId, remaining);
+    }
+
+    setPlaylists((prev) => prunePlaylists(prev, removedIds, Date.now()));
+    setRecentHistory((prev) => pruneRecentHistory(prev, removedIds));
+  }, [currentTrackIdRef, setPlaylists, setRecentHistory]);
+
   return {
     tracks,
     pendingSourceCount,
+    missingTrackCount,
     libraryFolders,
     isScanningLibrary,
     libraryPermissionPending,
@@ -1250,6 +1293,7 @@ export function useLocalLibrary({
     handleScanAllFolders,
     handleRemoveLibraryFolder,
     handleRemoveTrack,
+    handleRemoveMissingTracks,
     downloadingCoverIds,
     isBatchDownloadingCovers,
     coverErrors,
