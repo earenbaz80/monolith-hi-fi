@@ -1,4 +1,4 @@
-import { parseFileSignature } from './fileSignature';
+import { nameSizeKey, parseFileSignature } from './fileSignature';
 
 /**
  * Relocating a linked folder that changed path.
@@ -34,10 +34,6 @@ export interface RelocationEntry {
   folderId: string;
   relativePath: string;
   fileSignature: string;
-}
-
-function nameSizeKey(name: string, size: number): string {
-  return `${name.toLowerCase()}::${size}`;
 }
 
 /**

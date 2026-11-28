@@ -99,6 +99,10 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   solo cuando además cambió el tamaño, y si un rescan encuentra más de 10 archivos así la UI pide
   confirmación antes de releerlos (la operación reemplaza los `objectUrl` y puede cortar la
   reproducción). Las firmas viejas `nombre::tamaño` se actualizan en el lugar sin duplicar la pista.
+  Un archivo movido dentro de la carpeta se reconoce por nombre y tamaño, la misma regla que el
+  reubicado, porque copiar y borrar cambia el mtime: la pista cambia de ruta en vez de quedar
+  faltante mientras el archivo entra como una segunda fila. El pase de presencia corre antes del
+  import justamente para que ese archivo no se vuelva a importar (`libraryPresence.ts`).
   Los `.lrc` de la carpeta entran en el mismo diff (`lyricsSidecar.ts`): se adjuntan si aparecen, se
   refrescan si su firma cambia y se limpian si se borran, recordando en la pista la ruta y la firma
   del sidecar que aportó la letra. Import, refresco y borrado usan la misma regla de emparejado

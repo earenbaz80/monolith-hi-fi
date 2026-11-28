@@ -944,16 +944,12 @@ export function useLocalLibrary({
         folder.handle,
         includeSubfoldersRef.current
       );
-      const result = await handleFilesSelected(scanned.files, {
-        sourceFolderId: folder.id,
-        folderName: folder.name,
-        relativePaths: scanned.relativePaths,
-        linkedHandle: true,
-      });
-
       // This scan knows which paths still exist: tracks pointing into the
       // folder whose file is gone become "missing", while returning or edited
       // files get their source reattached (and reread if the bytes changed).
+      // It runs before the import on purpose: a file moved inside the folder is
+      // the same audio under another path, and importing it first would leave
+      // the old track missing plus a duplicate row.
       const presence = selectPresenceUpdates({
         tracks: tracksRef.current,
         folderId: folder.id,
@@ -965,6 +961,25 @@ export function useLocalLibrary({
             fileSignature: computeFileSignature(file),
           })),
       });
+
+      // Files paired with a track under another path belong to it: the import
+      // must not add them again.
+      const movedFiles = new Set<File>();
+      for (const entry of [...presence.relink, ...presence.edited]) {
+        if (entry.pathChanged) movedFiles.add(entry.file);
+      }
+
+      const result = await handleFilesSelected(
+        movedFiles.size > 0
+          ? scanned.files.filter((file) => !movedFiles.has(file))
+          : scanned.files,
+        {
+          sourceFolderId: folder.id,
+          folderName: folder.name,
+          relativePaths: scanned.relativePaths,
+          linkedHandle: true,
+        }
+      );
 
       // Most passes touch a handful of files and can update them right away.
       // A pass that changes many at once (a folder copied over the library) is

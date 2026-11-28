@@ -12,10 +12,14 @@ const MTIME = 1_700_000_000_000;
 
 function entry(relativePath: string, fileSignature?: string): ScannedFileEntry {
   const name = relativePath.split('/').pop() ?? relativePath;
+  const signature = fileSignature ?? `${name}::100::${MTIME}`;
+  // Moved files are paired by the size the browser reports on the File, so the
+  // stub has to carry the same one its signature describes.
+  const segments = signature.split('::');
   return {
-    file: { name } as unknown as File,
+    file: { name, size: Number(segments[segments.length - 2]) } as unknown as File,
     relativePath,
-    fileSignature: fileSignature ?? `${name}::100::${MTIME}`,
+    fileSignature: signature,
   };
 }
 
@@ -102,6 +106,7 @@ describe('selectPresenceUpdates', () => {
         relativePath: 'album/01.wav',
         fileSignature: `01.wav::100::${MTIME}`,
         metadataChanged: false,
+        pathChanged: false,
       },
     ]);
   });
@@ -135,6 +140,7 @@ describe('selectPresenceUpdates', () => {
         relativePath: 'album/01.wav',
         fileSignature: '01.wav::120::1700000090000',
         metadataChanged: true,
+        pathChanged: false,
       },
     ]);
   });
@@ -161,6 +167,7 @@ describe('selectPresenceUpdates', () => {
         relativePath: 'album/01.wav',
         fileSignature: '01.wav::100::1700000900000',
         metadataChanged: false,
+        pathChanged: false,
       },
     ]);
   });
@@ -263,6 +270,7 @@ describe('selectPresenceUpdates', () => {
         relativePath: 'discos nuevos/02.wav',
         fileSignature: `02.wav::2048::${MTIME}`,
         metadataChanged: false,
+        pathChanged: true,
       },
     ]);
     expect(result.missingTrackIds).toEqual([]);
@@ -286,6 +294,131 @@ describe('selectPresenceUpdates', () => {
     expect(result.edited).toEqual([]);
   });
 
+  it('relinks a file moved inside the folder even though the copy changed the mtime', () => {
+    // Copy + delete: same bytes, new modification time, another path.
+    const moved = entry('Otros/02 tema.wav', `02 tema.wav::2048::1700000900000`);
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'moved',
+          relativePath: 'Album/02 tema.wav',
+          fileSignature: `02 tema.wav::2048::${MTIME}`,
+        }),
+      ],
+      files: [moved],
+    });
+
+    expect(result.missingTrackIds).toEqual([]);
+    expect(result.relink).toEqual([]);
+    expect(result.edited).toEqual([
+      {
+        trackId: 'moved',
+        file: moved.file,
+        relativePath: 'otros/02 tema.wav',
+        fileSignature: `02 tema.wav::2048::1700000900000`,
+        metadataChanged: false,
+        pathChanged: true,
+      },
+    ]);
+  });
+
+  it('relinks a missing track whose file came back under another path with a new mtime', () => {
+    const back = entry('Otros/02.wav', `02.wav::2048::1700000900000`);
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'back',
+          relativePath: 'Album/02.wav',
+          fileSignature: `02.wav::2048::${MTIME}`,
+          sourceMissing: true,
+        }),
+      ],
+      files: [back],
+    });
+
+    expect(result.missingTrackIds).toEqual([]);
+    expect(result.relink).toEqual([
+      {
+        trackId: 'back',
+        file: back.file,
+        relativePath: 'otros/02.wav',
+        fileSignature: `02.wav::2048::1700000900000`,
+        metadataChanged: false,
+        pathChanged: true,
+      },
+    ]);
+  });
+
+  it('does not guess between two files with the same name and size', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'ambiguous',
+          relativePath: 'Album/01.wav',
+          fileSignature: `01.wav::100::${MTIME}`,
+        }),
+      ],
+      files: [
+        entry('A/01.wav', '01.wav::100::1700000900001'),
+        entry('B/01.wav', '01.wav::100::1700000900002'),
+      ],
+    });
+
+    expect(result.missingTrackIds).toEqual(['ambiguous']);
+    expect(result.edited).toEqual([]);
+    expect(result.relink).toEqual([]);
+  });
+
+  it('does not attach a moved file that another track already points at', () => {
+    const shared = entry('Album/02.wav', '02.wav::100::1700000900000');
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'present',
+          relativePath: 'Album/02.wav',
+          fileSignature: `02.wav::100::${MTIME}`,
+        }),
+        track({
+          id: 'moved',
+          relativePath: 'Album/03.wav',
+          fileSignature: `02.wav::100::${MTIME}`,
+        }),
+      ],
+      files: [shared],
+    });
+
+    expect(result.missingTrackIds).toEqual(['moved']);
+    // The present track still owns the file; only its signature is upgraded.
+    expect(result.edited.map((item) => item.trackId)).toEqual(['present']);
+  });
+
+  it('hands a moved file to only one of two tracks with the same name and size', () => {
+    const moved = entry('Otros/01.wav', '01.wav::100::1700000900000');
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'primera',
+          relativePath: 'Album/01.wav',
+          fileSignature: `01.wav::100::${MTIME}`,
+        }),
+        track({
+          id: 'segunda',
+          relativePath: 'Copia/01.wav',
+          fileSignature: `01.wav::100::${MTIME}`,
+        }),
+      ],
+      files: [moved],
+    });
+
+    expect(result.edited.map((item) => item.trackId)).toEqual(['primera']);
+    expect(result.missingTrackIds).toEqual(['segunda']);
+  });
+
   it('reports every track missing when the folder comes back empty', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
@@ -307,6 +440,7 @@ function presenceEntry(trackId: string, metadataChanged: boolean): PresenceEntry
     relativePath: 'album/a.wav',
     fileSignature: `a.wav::100::${MTIME}`,
     metadataChanged,
+    pathChanged: false,
   };
 }
 

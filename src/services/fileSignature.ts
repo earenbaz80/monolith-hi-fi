@@ -53,6 +53,14 @@ export function isLegacyFileSignature(signature: string): boolean {
 }
 
 /**
+ * Name and size, lowercased name: the identity that survives a copy or a move.
+ * The modification time does not, so it cannot be part of this key.
+ */
+export function nameSizeKey(name: string, size: number): string {
+  return `${name.toLowerCase()}::${size}`;
+}
+
+/**
  * Whether the file behind the signature really changed its bytes, judged only
  * by what survives a copy: name and size.
  *
