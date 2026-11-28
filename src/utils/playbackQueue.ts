@@ -46,6 +46,50 @@ export function findPlayableTrack<T extends QueueTrackLike>({
   return null;
 }
 
+/**
+ * Reorders the queue by dragging one row onto another position. The queue is a
+ * value here: every operation returns a new array, and an unusable index leaves
+ * the order untouched instead of throwing.
+ */
+export function moveQueueItem<T>(queue: T[], from: number, to: number): T[] {
+  if (from === to) return [...queue];
+  if (from < 0 || from >= queue.length || to < 0 || to >= queue.length) return [...queue];
+
+  const next = [...queue];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+/** Removes one entry; the queue itself decides nothing about playback. */
+export function removeQueueItemAt<T>(queue: T[], index: number): T[] {
+  if (index < 0 || index >= queue.length) return [...queue];
+  return [...queue.slice(0, index), ...queue.slice(index + 1)];
+}
+
+/**
+ * "Play next": the track goes right after the one that is playing, and an
+ * occurrence already in the queue moves there instead of being duplicated.
+ * With no current track in the queue it goes first, which is what the caller
+ * asked for either way.
+ */
+export function insertAfterCurrent<T extends QueueTrackLike>(
+  queue: T[],
+  track: T,
+  currentId: T['id']
+): T[] {
+  const rest = queue.filter((item) => item.id !== track.id);
+  const currentIndex = rest.findIndex((item) => item.id === currentId);
+  const next = [...rest];
+  next.splice(currentIndex === -1 ? 0 : currentIndex + 1, 0, track);
+  return next;
+}
+
+/** "Add to queue": the track moves to the end, once. */
+export function appendQueueItem<T extends QueueTrackLike>(queue: T[], track: T): T[] {
+  return [...queue.filter((item) => item.id !== track.id), track];
+}
+
 export interface ResolvePlayableInput<T extends QueueTrackLike> {
   queue: T[];
   /** Track the caller asked for: a row tap, a restore, a hand-off. */

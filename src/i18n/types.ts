@@ -46,6 +46,7 @@ export interface Translations {
     deck: string;
     tracksShort: string;
     eqShort: string;
+    queueShort: string;
     dacShort: string;
     toDark: string;
     toLight: string;
@@ -194,6 +195,14 @@ export interface Translations {
     sortAlbum: string;
     sortAdded: string;
     sortPlays: string;
+    queueTitle: string;
+    queueClose: string;
+    queueEmpty: string;
+    queueMoveUp: string;
+    queueMoveDown: string;
+    queueRemove: string;
+    playNext: string;
+    addToQueue: string;
     noResults: string;
   };
   eq: {

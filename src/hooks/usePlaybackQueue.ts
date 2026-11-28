@@ -10,8 +10,12 @@ import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from 
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
 import {
+  appendQueueItem,
   computeNextTrackId,
   findPlayableTrack,
+  insertAfterCurrent,
+  moveQueueItem,
+  removeQueueItemAt,
   resolvePlayableTrackId,
 } from '../utils/playbackQueue';
 
@@ -259,7 +263,7 @@ export function usePlaybackQueue({
       .filter((t): t is Track => Boolean(t));
   }, [activePlaylist, tracks]);
 
-  const playbackQueue = useMemo(() => {
+  const containerQueue = useMemo(() => {
     if (
       activePlaylist &&
       activeQueueTracks.length > 0 &&
@@ -269,6 +273,66 @@ export function usePlaybackQueue({
     }
     return tracks;
   }, [activePlaylist, activeQueueTracks, currentTrack.id, tracks]);
+
+  /**
+   * Editing the queue builds a manual order from whatever is playing now; it
+   * lives until the container changes, because a reordered list belongs to the
+   * queue it was built from and not to the next playlist the user opens.
+   */
+  const [manualQueue, setManualQueue] = useState<Track[] | null>(null);
+
+  useEffect(() => {
+    setManualQueue(null);
+  }, [activePlaylistId]);
+
+  const playbackQueue = useMemo(() => {
+    if (!manualQueue) return containerQueue;
+    // A track removed from the library leaves the manual order as well.
+    const byId = new Map(tracks.map((track) => [track.id, track]));
+    return manualQueue
+      .map((track) => byId.get(track.id))
+      .filter((track): track is Track => Boolean(track));
+  }, [containerQueue, manualQueue, tracks]);
+
+  const editQueue = useCallback(
+    (update: (queue: Track[]) => Track[]) => {
+      setManualQueue((prev) => update(prev ?? containerQueue));
+    },
+    [containerQueue]
+  );
+
+  const handleQueueMove = useCallback(
+    (from: number, to: number) => editQueue((queue) => moveQueueItem(queue, from, to)),
+    [editQueue]
+  );
+
+  const handleQueueRemove = useCallback(
+    (index: number) => editQueue((queue) => removeQueueItemAt(queue, index)),
+    [editQueue]
+  );
+
+  const queueTrack = useCallback(
+    (trackId: string): Track | null => tracks.find((track) => track.id === trackId) ?? null,
+    [tracks]
+  );
+
+  const handlePlayNext = useCallback(
+    (trackId: string) => {
+      const track = queueTrack(trackId);
+      if (!track) return;
+      editQueue((queue) => insertAfterCurrent(queue, track, currentTrackId));
+    },
+    [currentTrackId, editQueue, queueTrack]
+  );
+
+  const handleAddToQueue = useCallback(
+    (trackId: string) => {
+      const track = queueTrack(trackId);
+      if (!track) return;
+      editQueue((queue) => appendQueueItem(queue, track));
+    },
+    [editQueue, queueTrack]
+  );
 
   useEffect(() => {
     try {
@@ -1012,6 +1076,10 @@ export function usePlaybackQueue({
     repeat,
     setRepeat,
     playbackQueue,
+    handleQueueMove,
+    handleQueueRemove,
+    handlePlayNext,
+    handleAddToQueue,
     upcomingTrack,
     playTrackById,
     handleNext,

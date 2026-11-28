@@ -4,6 +4,7 @@ import {
   Cpu,
   FileText,
   ListMusic,
+  ListOrdered,
   Moon,
   Pause,
   Play,
@@ -57,6 +58,8 @@ interface HardwareDeckProps {
   onToggleDark: () => void;
   onToggleLyrics: () => void;
   onOpenSettings: () => void;
+  /** Opens the editable queue: what plays next, in order. */
+  onOpenQueue: () => void;
 }
 
 export const HardwareDeck: React.FC<HardwareDeckProps> = ({
@@ -93,6 +96,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onToggleDark,
   onToggleLyrics,
   onOpenSettings,
+  onOpenQueue,
 }) => {
   const { t } = useI18n();
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
@@ -287,7 +291,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   });
 
   const dockItems: {
-    id: ActiveTab | 'settings';
+    id: ActiveTab | 'settings' | 'queue';
     label: string;
     icon: React.ReactNode;
     onClick: () => void;
@@ -314,6 +318,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       icon: <Activity className="w-7 h-7" />,
       onClick: () => onSelectTab('spectrum'),
       active: activeTab === 'spectrum',
+    },
+    {
+      id: 'queue',
+      label: t.app.queueShort,
+      icon: <ListOrdered className="w-7 h-7" />,
+      onClick: onOpenQueue,
+      active: false,
     },
     {
       id: 'settings',

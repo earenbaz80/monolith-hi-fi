@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendQueueItem,
   computeNextTrackId,
   findPlayableTrack,
+  insertAfterCurrent,
+  moveQueueItem,
+  removeQueueItemAt,
   resolvePlayableTrackId,
 } from '../src/utils/playbackQueue';
 
@@ -499,5 +503,61 @@ describe('computeNextTrackId — queue edge cases', () => {
       manual: true,
     });
     expect(next).toBe(2);
+  });
+});
+
+describe('editing the queue', () => {
+  it('moves a track forward and back', () => {
+    expect(moveQueueItem(threeTracks, 0, 2).map((t) => t.id)).toEqual(['b', 'c', 'a']);
+    expect(moveQueueItem(threeTracks, 2, 0).map((t) => t.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('leaves the order alone when the move is a no-op or out of bounds', () => {
+    expect(moveQueueItem(threeTracks, 1, 1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(moveQueueItem(threeTracks, -1, 1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(moveQueueItem(threeTracks, 1, 9).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('never mutates the queue it was given', () => {
+    const original = queue('a', 'b', 'c');
+    const moved = moveQueueItem(original, 0, 1);
+
+    expect(original.map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(moved.map((t) => t.id)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('removes the entry at an index', () => {
+    expect(removeQueueItemAt(threeTracks, 1).map((t) => t.id)).toEqual(['a', 'c']);
+    expect(removeQueueItemAt(threeTracks, 0).map((t) => t.id)).toEqual(['b', 'c']);
+  });
+
+  it('ignores a removal outside the queue', () => {
+    expect(removeQueueItemAt(threeTracks, -1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(removeQueueItemAt(threeTracks, 3).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('plays a track next, right after the current one', () => {
+    const next = insertAfterCurrent(threeTracks, { id: 'z' }, 'a');
+    expect(next.map((t) => t.id)).toEqual(['a', 'z', 'b', 'c']);
+  });
+
+  it('moves an already queued track to "next" instead of duplicating it', () => {
+    const next = insertAfterCurrent(threeTracks, { id: 'c' }, 'a');
+    expect(next.map((t) => t.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('puts "next" first when the current track is not in the queue', () => {
+    const next = insertAfterCurrent(threeTracks, { id: 'z' }, 'missing');
+    expect(next.map((t) => t.id)).toEqual(['z', 'a', 'b', 'c']);
+  });
+
+  it('appends a track at the end, once', () => {
+    expect(appendQueueItem(threeTracks, { id: 'z' }).map((t) => t.id)).toEqual(['a', 'b', 'c', 'z']);
+    expect(appendQueueItem(threeTracks, { id: 'a' }).map((t) => t.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('starts a queue from nothing', () => {
+    expect(appendQueueItem([], { id: 'z' }).map((t) => t.id)).toEqual(['z']);
+    expect(insertAfterCurrent([], { id: 'z' }, 'a').map((t) => t.id)).toEqual(['z']);
   });
 });

@@ -15,6 +15,7 @@ import { HiFiAudioEngine } from './audio/hifiEngine';
 import { AmbientGlow } from './components/AmbientGlow';
 import { AutoScrollText } from './components/AutoScrollText';
 import { CyberOledScreen } from './components/CyberOledScreen';
+import { QueuePanel } from './components/QueuePanel';
 import { HardwareDeck } from './components/HardwareDeck';
 import {
   applyPlaylistRestore,
@@ -407,6 +408,10 @@ function MonolithApp() {
     repeat,
     setRepeat,
     playbackQueue,
+    handleQueueMove,
+    handleQueueRemove,
+    handlePlayNext,
+    handleAddToQueue,
     playTrackById,
     handleNext,
     handlePrev,
@@ -567,6 +572,7 @@ function MonolithApp() {
 
   // Settings Menu & Automatic/Manual Update Checker state
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false);
   const [hapticFeedback, setHapticFeedback] = useState<boolean>(() =>
     loadInitialBooleanSetting(HAPTIC_FEEDBACK_STORAGE_KEY, true)
   );
@@ -1073,6 +1079,7 @@ function MonolithApp() {
                       onToggleDark={() => toggleStudioTheme()}
                       onToggleLyrics={handleToggleLyrics}
                       onOpenSettings={() => setIsSettingsOpen(true)}
+                      onOpenQueue={() => setIsQueueOpen(true)}
                     />
                   </div>
 
@@ -1181,6 +1188,8 @@ function MonolithApp() {
                                 onDismissBulkRefresh={handleDismissBulkRefresh}
                                 missingTrackCount={missingTrackCount}
                                 onRemoveMissingTracks={handleRemoveMissingTracks}
+                                onPlayNext={handlePlayNext}
+                                onAddToQueue={handleAddToQueue}
                                 libraryHealth={libraryHealth}
                                 onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                                 importProgress={importProgress}
@@ -1393,6 +1402,8 @@ function MonolithApp() {
                         onDismissBulkRefresh={handleDismissBulkRefresh}
                         missingTrackCount={missingTrackCount}
                         onRemoveMissingTracks={handleRemoveMissingTracks}
+                        onPlayNext={handlePlayNext}
+                        onAddToQueue={handleAddToQueue}
                         libraryHealth={libraryHealth}
                         onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                         importProgress={importProgress}
@@ -1522,6 +1533,16 @@ function MonolithApp() {
             onCheckUpdatesNow={() => void runUpdateCheck()}
           />
         </div>
+        <QueuePanel
+          isOpen={isQueueOpen}
+          onClose={() => setIsQueueOpen(false)}
+          queue={playbackQueue}
+          currentTrackId={currentTrackId}
+          isPlaying={isPlaying}
+          onSelectTrack={(trackId) => playTrackById(trackId, 0, isPlaying)}
+          onMove={handleQueueMove}
+          onRemove={handleQueueRemove}
+        />
       </MotionConfig>
     </DeepOledProvider>
   );

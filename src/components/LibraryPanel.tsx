@@ -88,6 +88,10 @@ interface LibraryPanelProps {
   /** Tracks the last scan flagged as missing; they can be dropped in one step. */
   missingTrackCount: number;
   onRemoveMissingTracks: () => void;
+  /** Puts the track right after the one playing. */
+  onPlayNext: (trackId: string) => void;
+  /** Appends the track to the end of the queue. */
+  onAddToQueue: (trackId: string) => void;
   /** Counts of the failures the import cannot show in place. */
   libraryHealth: LibraryHealth;
   onRefreshLibraryHealth: () => void;
@@ -158,6 +162,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDismissBulkRefresh,
   missingTrackCount,
   onRemoveMissingTracks,
+  onPlayNext,
+  onAddToQueue,
   libraryHealth,
   onRefreshLibraryHealth,
   importProgress,
@@ -1453,6 +1459,37 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               : 'border-black/10 dark:border-white/10'
                           }`}
                         >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onPlayNext(trk.id)}
+                              title={t.lib.playNext}
+                              aria-label={`${t.lib.playNext}: ${trk.title}`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                isCurrent
+                                  ? 'bg-[var(--signal)] text-white'
+                                  : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
+                              }`}
+                            >
+                              <Play className="w-3 h-3" />
+                              <span>{t.lib.playNext}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onAddToQueue(trk.id)}
+                              title={t.lib.addToQueue}
+                              aria-label={`${t.lib.addToQueue}: ${trk.title}`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                isCurrent
+                                  ? 'bg-white/10 text-neutral-200 hover:bg-white/20'
+                                  : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
+                              }`}
+                            >
+                              <ListPlus className="w-3 h-3" />
+                              <span>{t.lib.addToQueue}</span>
+                            </button>
+                          </div>
+
                           <div className="flex items-center justify-between gap-2">
                             <span
                               className={`text-[11px] font-semibold ${
