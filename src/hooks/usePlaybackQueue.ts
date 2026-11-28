@@ -936,6 +936,28 @@ export function usePlaybackQueue({
     engineRef.current?.preloadNextTrack(upcomingTrack);
   }, [currentTrack.id, engineRef, isNearEndForPreload, isPlaying, repeat, upcomingTrack]);
 
+  /**
+   * Gapless: the engine schedules the next file on the context clock, so the
+   * seam is armed only while this queue really means to advance into it. A
+   * sleep timer that stops at the end, a paused deck or no next file disarms
+   * it, and the engine cancels the seam on every other transport command.
+   */
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (
+      !isPlaying ||
+      !upcomingTrack ||
+      upcomingTrack.sourceType !== 'file' ||
+      sleepStopsBeforeAdvance(sleepTimer, currentTrack, upcomingTrack)
+    ) {
+      engine.cancelGaplessJoin();
+      return;
+    }
+    engine.scheduleGaplessJoin(upcomingTrack);
+    return () => engine.cancelGaplessJoin();
+  }, [currentTrack, engineRef, isPlaying, sleepTimer, upcomingTrack]);
+
   // Trigger smooth pre-end crossfade before track finishes when crossfadeDuration > 0
   useEffect(() => {
     if (!isPlaying || crossfadeDuration <= 0) return;

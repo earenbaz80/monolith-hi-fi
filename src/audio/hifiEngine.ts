@@ -1,6 +1,13 @@
 import { EQ_BANDS } from '../data/tracks';
 import { GainMode, SynthPreset, Track } from '../types/audio';
 import { isSupportedPcmRate } from '../utils/audioFormat';
+import { buffersToEvict, estimatePcmBytes, pcmBytes } from '../utils/audioBufferBudget';
+import {
+  GAPLESS_COMMIT_LEAD_SECONDS,
+  GAPLESS_MIN_SECONDS,
+  gaplessSourceEnd,
+  planGaplessJoin,
+} from '../utils/gaplessJoin';
 import {
   computeAutoGainTrimDb,
   dbToLinear,
@@ -21,8 +28,18 @@ const GAIN_MULTIPLIER: Record<GainMode, number> = {
 
 const DEFAULT_CROSSFADE_SECONDS = 2.0;
 const CURVE_STEPS = 32;
-/** Longest a crossfade waits for the incoming deck before starting anyway. */
-const INCOMING_READY_TIMEOUT_MS = 1200;
+/** A source is never scheduled in the past: a cold start gets this much air. */
+const START_LEAD_SECONDS = 0.02;
+/** How often the context clock is mirrored into the UI while a file plays. */
+const POSITION_TICK_MS = 250;
+/**
+ * Decoded PCM budget. A buffer is the only way to land a start on an exact
+ * sample, and it costs its whole file in RAM: one track has to fit, and only
+ * the playing, the joined and one recently played file stay cached.
+ */
+const MAX_TRACK_BUFFER_BYTES = 320 * 1024 * 1024;
+const MAX_CACHED_BUFFER_BYTES = 480 * 1024 * 1024;
+const MAX_CACHED_BUFFERS = 3;
 
 /**
  * A rate change closes the graph and builds another one, so no node survives to
@@ -75,8 +92,21 @@ export function scheduleFadeCurve(
 
 interface DeckSlot {
   gainNode: GainNode | null;
-  audioEl: HTMLAudioElement | null;
-  mediaSource: MediaElementAudioSourceNode | null;
+  /** File transport: one decoded buffer, playing through one source node. */
+  source: AudioBufferSourceNode | null;
+  buffer: AudioBuffer | null;
+  /** Bumped on every start/stop, so a stale decode cannot start a source. */
+  sourceToken: number;
+  /** Context time the running source was told to start. */
+  startedAt: number;
+  /** Buffer offset it started from; a seek moves it. */
+  startOffset: number;
+  /** Position while paused; null while a source is scheduled or running. */
+  pausedAt: number | null;
+  trackId: string | null;
+  trackUrl: string | null;
+  onEnded: (() => void) | null;
+  onTimeUpdate: ((time: number, duration: number) => void) | null;
   synthInterval: number | null;
   /** Index of the next musical step that has not been scheduled yet. */
   synthStep: number;
@@ -88,15 +118,21 @@ interface DeckSlot {
   synthAnchorSeconds: number;
   synthRunning: boolean;
   fadeCleanupTimer: number | null;
-  preloadedTrackId: string | null;
-  preloadedUrl: string | null;
 }
 
 function createEmptyDeck(): DeckSlot {
   return {
     gainNode: null,
-    audioEl: null,
-    mediaSource: null,
+    source: null,
+    buffer: null,
+    sourceToken: 0,
+    startedAt: 0,
+    startOffset: 0,
+    pausedAt: null,
+    trackId: null,
+    trackUrl: null,
+    onEnded: null,
+    onTimeUpdate: null,
     synthInterval: null,
     synthStep: 0,
     synthPreset: null,
@@ -105,8 +141,6 @@ function createEmptyDeck(): DeckSlot {
     synthAnchorSeconds: 0,
     synthRunning: false,
     fadeCleanupTimer: null,
-    preloadedTrackId: null,
-    preloadedUrl: null,
   };
 }
 
@@ -135,8 +169,28 @@ export class HiFiAudioEngine {
   private decks: DeckSlot[] = [createEmptyDeck(), createEmptyDeck()];
   private activeDeckIndex = 0;
   private hasActiveAudio = false;
-  /** Crossfade waiting for the incoming deck's audio to be ready. */
-  private pendingCrossfade: (() => void) | null = null;
+  /**
+   * Decoded PCM, keyed by object URL. This is the transport's memory: the file
+   * that is sounding, the one being joined, and at most one recently played.
+   */
+  private decoded = new Map<string, { buffer: AudioBuffer; bytes: number; lastUsed: number }>();
+  private decodedBytes = 0;
+  private decoding = new Map<string, Promise<AudioBuffer | null>>();
+  /** Mirrors the context clock into the UI while a file is playing. */
+  private positionTimer: number | null = null;
+  /** Incremented by every start/pause: a decode that lands late is discarded. */
+  private startToken = 0;
+  /** Seam armed or scheduled on the context clock. */
+  private seam: {
+    trackId: string;
+    url: string;
+    timer: number | null;
+    committed: boolean;
+  } | null = null;
+  /** File the seam should join once the active deck is actually running. */
+  private pendingSeamTrack: Track | null = null;
+  /** Track the seam started: the app's next startTrack adopts it. */
+  private seamTrackId: string | null = null;
 
   private volume = 0.75;
   private gainMode: GainMode = 'HIGH';
@@ -203,7 +257,10 @@ export class HiFiAudioEngine {
     this.decks = [createEmptyDeck(), createEmptyDeck()];
     this.activeDeckIndex = 0;
     this.hasActiveAudio = false;
-    this.pendingCrossfade = null;
+    // A buffer decoded at the old rate would play at the wrong speed here, and
+    // a seam belongs to the timeline of the graph that is being closed.
+    this.clearDecodedBuffers();
+    this.cancelGaplessJoin();
     void previous.close().catch(() => {});
     return true;
   }
@@ -317,60 +374,226 @@ export class HiFiAudioEngine {
     return this.ctx;
   }
 
-  private ensureDeckAudioElement(deck: DeckSlot): HTMLAudioElement {
-    const ctx = this.ensureContext();
-    if (!deck.audioEl) {
-      deck.audioEl = new Audio();
-      deck.audioEl.crossOrigin = 'anonymous';
-      deck.audioEl.preload = 'auto';
-      deck.mediaSource = ctx.createMediaElementSource(deck.audioEl);
-      if (deck.gainNode) {
-        deck.mediaSource.connect(deck.gainNode);
-      }
+  /**
+   * Decodes a file into the rate the graph runs at.
+   *
+   * `decodeAudioData` resamples to the context, so the buffer plays at the
+   * graph's rate and `source.start(when)` can land on a sample. The promise is
+   * shared: a preload and the start that follows it wait on the same decode.
+   */
+  private decodeTrack(track: Track): Promise<AudioBuffer | null> {
+    const url = track.objectUrl;
+    if (!url) return Promise.resolve(null);
+    const cached = this.decoded.get(url);
+    if (cached) {
+      cached.lastUsed = Date.now();
+      return Promise.resolve(cached.buffer);
     }
-    return deck.audioEl;
+    const inFlight = this.decoding.get(url);
+    if (inFlight) return inFlight;
+
+    const task = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const ctx = this.ensureContext();
+        // Refuse before decoding what the budget cannot hold: building the
+        // buffer only to drop it would pay the exact peak this avoids.
+        const expected = estimatePcmBytes({
+          durationSeconds: track.duration,
+          sampleRate: ctx.sampleRate,
+          channels: 2,
+        });
+        if (expected > MAX_TRACK_BUFFER_BYTES) return null;
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        const encoded = await response.arrayBuffer();
+        const buffer = await ctx.decodeAudioData(encoded);
+        this.rememberDecoded(url, buffer);
+        return buffer;
+      } catch {
+        return null;
+      } finally {
+        this.decoding.delete(url);
+      }
+    })();
+
+    this.decoding.set(url, task);
+    return task;
+  }
+
+  private rememberDecoded(url: string, buffer: AudioBuffer): void {
+    const existing = this.decoded.get(url);
+    if (existing) this.decodedBytes -= existing.bytes;
+    const bytes = pcmBytes({
+      sampleRate: buffer.sampleRate,
+      length: buffer.length,
+      channels: buffer.numberOfChannels,
+    });
+    this.decoded.set(url, { buffer, bytes, lastUsed: Date.now() });
+    this.decodedBytes += bytes;
+    this.evictDecodedBuffers();
+  }
+
+  /** Drops decoded files nothing is using, oldest use first. */
+  private evictDecodedBuffers(): void {
+    const keep = new Set<string>();
+    for (const deck of this.decks) {
+      if (deck.trackUrl) keep.add(deck.trackUrl);
+    }
+    const victims = buffersToEvict(
+      [...this.decoded].map(([url, entry]) => ({
+        url,
+        bytes: entry.bytes,
+        lastUsed: entry.lastUsed,
+      })),
+      { maxBytes: MAX_CACHED_BUFFER_BYTES, maxEntries: MAX_CACHED_BUFFERS, keep }
+    );
+    for (const url of victims) {
+      const entry = this.decoded.get(url);
+      if (!entry) continue;
+      this.decoded.delete(url);
+      this.decodedBytes -= entry.bytes;
+    }
+  }
+
+  private clearDecodedBuffers(): void {
+    this.decoded.clear();
+    this.decodedBytes = 0;
   }
 
   /**
-   * Pre-buffers the upcoming audio file into the standby deck so crossfades
-   * and track transitions start instantaneously with zero decode hitch.
+   * Decodes the upcoming file ahead of time: the crossfade and the gapless seam
+   * both need the buffer in memory before the outgoing track ends. A file for
+   * another rate is left alone here, because it would rebuild the graph.
    */
   public preloadNextTrack(track: Track | null | undefined): void {
     if (!this.ctx || !track || track.sourceType !== 'file' || !track.objectUrl) return;
-    // A deck lives in the current context: a file with another rate loads when
-    // the graph adopts that rate instead of being buffered to be resampled.
     if (track.sourceSampleRate && this.ctx.sampleRate !== track.sourceSampleRate) return;
-    // Nothing to do when a deck already holds these bytes: repeating the load
-    // would only re-buffer the same file (or add a spare for nothing).
-    if (this.decks.some((deck) => deck.preloadedUrl === track.objectUrl && deck.audioEl)) return;
-    // Any deck that is not playing and not fading can take the buffer. When all
-    // of them are busy a spare is added, so an interrupt still finds a deck
-    // with the next track already decoded instead of starting from scratch.
-    const standbyIdx = this.decks.findIndex(
-      (deck, index) => index !== this.activeDeckIndex && !this.isDeckBusy(deck)
+    void this.decodeTrack(track);
+  }
+
+  /**
+   * Arms the seam to `next`, if this pair can be joined at all.
+   *
+   * The commit is a timer inside the scheduler's horizon, not a check on every
+   * frame: a hidden tab's timers are throttled, and the join itself is placed
+   * with `source.start(end)`, so the only thing that has to be on time is the
+   * decision. The planner owns the decision (paused, already joined, same track,
+   * missing buffer, other rate, unreadable remainder).
+   */
+  public scheduleGaplessJoin(next: Track | null | undefined): void {
+    this.pendingSeamTrack = next ?? null;
+    this.disarmSeam();
+    this.armGaplessJoin();
+  }
+
+  /** Drops the seam and forgets the track it was for. */
+  public cancelGaplessJoin(): void {
+    this.pendingSeamTrack = null;
+    this.disarmSeam();
+  }
+
+  private disarmSeam(): void {
+    const seam = this.seam;
+    this.seam = null;
+    if (!seam) return;
+    if (seam.timer !== null) window.clearTimeout(seam.timer);
+    if (!seam.committed) return;
+    // A committed seam has a source on a standby deck. Once the app adopted it
+    // the deck is the active one, and the seam belongs to the timeline it is
+    // playing: leave it alone.
+    const index = this.decks.findIndex(
+      (deck, deckIndex) => deckIndex !== this.activeDeckIndex && deck.trackId === seam.trackId
     );
-    const standbyDeck = standbyIdx === -1 ? this.addSpareDeck() : this.decks[standbyIdx];
-    if (
-      standbyDeck.preloadedTrackId === track.id &&
-      standbyDeck.preloadedUrl === track.objectUrl &&
-      standbyDeck.audioEl
-    ) {
+    if (index === -1) return;
+    this.clearFadeTimer(this.decks[index]);
+    this.clearDeck(this.decks[index]);
+  }
+
+  private armGaplessJoin(): void {
+    const next = this.pendingSeamTrack;
+    if (!next || next.sourceType !== 'file' || !next.objectUrl) return;
+    const ctx = this.ctx;
+    const activeDeck = this.decks[this.activeDeckIndex];
+    if (!ctx || !activeDeck.source || !activeDeck.buffer) return;
+    // With a crossfade set, the transition belongs to the crossfade.
+    if (this.crossfadeSeconds > 0) return;
+    const end = gaplessSourceEnd({
+      startedAt: activeDeck.startedAt,
+      startOffset: activeDeck.startOffset,
+      duration: activeDeck.buffer.duration,
+    });
+    const remaining = end - ctx.currentTime;
+    if (!Number.isFinite(remaining) || remaining <= GAPLESS_MIN_SECONDS) return;
+    const delay = Math.max(0, (remaining - GAPLESS_COMMIT_LEAD_SECONDS) * 1000);
+    this.seam = {
+      trackId: next.id,
+      url: next.objectUrl,
+      committed: false,
+      timer: window.setTimeout(() => this.commitGaplessJoin(next), delay),
+    };
+  }
+
+  private commitGaplessJoin(next: Track): void {
+    const seam = this.seam;
+    const ctx = this.ctx;
+    if (!seam || !ctx || seam.url !== next.objectUrl) return;
+    const activeDeck = this.decks[this.activeDeckIndex];
+    if (!activeDeck.source || !activeDeck.buffer) {
+      this.disarmSeam();
       return;
     }
+    const buffer = this.decoded.get(seam.url)?.buffer ?? null;
+    const end = gaplessSourceEnd({
+      startedAt: activeDeck.startedAt,
+      startOffset: activeDeck.startOffset,
+      duration: activeDeck.buffer.duration,
+    });
+    const decision = planGaplessJoin({
+      remainingSeconds: end - ctx.currentTime,
+      nextReady: buffer !== null,
+      sameRate: buffer !== null && buffer.sampleRate === ctx.sampleRate,
+      sameTrack: activeDeck.trackUrl === seam.url,
+      alreadyJoined: seam.committed,
+      playing: true,
+      leadSeconds: GAPLESS_COMMIT_LEAD_SECONDS,
+    });
 
-    this.stopDeckSynthLoop(standbyDeck);
-    const el = this.ensureDeckAudioElement(standbyDeck);
-    el.pause();
-    el.onended = null;
-    el.ontimeupdate = null;
-    el.preload = 'auto';
-    if (el.src !== track.objectUrl) {
-      el.src = track.objectUrl;
+    if (!buffer) {
+      this.disarmSeam();
+      return;
     }
-    el.currentTime = 0;
-    el.load();
-    standbyDeck.preloadedTrackId = track.id;
-    standbyDeck.preloadedUrl = track.objectUrl;
+    if (decision.join || decision.reason === 'late') {
+      // The join is placed on the exact end either way; if the decision landed
+      // past it, `start` clamps a past instant to "now".
+      this.startSeamSource(next, buffer, end);
+      return;
+    }
+    if (decision.reason === 'early') {
+      // Timers are coalesced and throttled, so this one can fire anywhere. The
+      // seam stays armed and the position ticker retries until the window is
+      // open, instead of losing the join because a timer was late.
+      return;
+    }
+    this.disarmSeam();
+  }
+
+  private startSeamSource(next: Track, buffer: AudioBuffer, when: number): void {
+    const seam = this.seam;
+    if (!seam) return;
+    const ctx = this.ensureContext();
+    const { deck } = this.acquireIncomingDeck();
+    this.clearFadeTimer(deck);
+    this.clearDeck(deck);
+    if (deck.gainNode) {
+      deck.gainNode.gain.cancelScheduledValues(ctx.currentTime);
+      deck.gainNode.gain.setValueAtTime(1, ctx.currentTime);
+    }
+    // No fade across the seam: the samples are contiguous with the outgoing
+    // buffer, so any dip heard there is in the music, never in the player.
+    this.startSource(deck, next, buffer, 0, Math.max(when, ctx.currentTime));
+    seam.committed = true;
+    seam.timer = null;
+    this.seamTrackId = next.id;
   }
 
   public getActualSampleRate(): number {
@@ -602,10 +825,20 @@ export class HiFiAudioEngine {
     onTimeUpdate?: (time: number, duration: number) => void,
     crossfade = false
   ): void {
+    // The seam already started this exact track on the context clock; the app is
+    // only catching up with state. Adopting keeps the sample-exact join instead
+    // of restarting the file a few milliseconds after it began.
+    if (this.seamTrackId === track.id && this.adoptSeam(track, onEnded, onTimeUpdate)) {
+      return;
+    }
+    this.seamTrackId = null;
+
     // Any newer transport command supersedes a fade still waiting to restart,
-    // and a sleep ramp belongs to the track it was fading.
+    // a scheduled seam belongs to the track it was joining, and a sleep ramp
+    // belongs to the track it was fading.
     this.cancelRateChangeTransition();
     this.cancelSleepFade();
+    this.cancelGaplessJoin();
 
     // A rate change tears the graph down before the new deck exists, so there is
     // nothing left to crossfade. Fading the outgoing deck first turns the seam
@@ -624,8 +857,6 @@ export class HiFiAudioEngine {
       // The fade is the last sound this deck makes; the AGC must not chase it.
       this.hasActiveAudio = false;
       this.stopAgcMonitor();
-      // A crossfade still waiting on a buffer has no decks to run on any more.
-      this.flushPendingCrossfade();
 
       const transitionId = ++this.rateChangeTransitionId;
       this.pendingRateChangeTimer = window.setTimeout(() => {
@@ -637,6 +868,45 @@ export class HiFiAudioEngine {
     }
 
     this.startTrackNow(track, seekSeconds, onEnded, onTimeUpdate, crossfade);
+  }
+
+  /**
+   * Adopts a track the seam already started: same source, same position on the
+   * context clock, only the callbacks are new. Returns false when there is no
+   * such source, so the caller starts the track normally.
+   */
+  private adoptSeam(
+    track: Track,
+    onEnded?: () => void,
+    onTimeUpdate?: (time: number, duration: number) => void
+  ): boolean {
+    const index = this.decks.findIndex((deck) => deck.trackId === track.id && deck.source !== null);
+    if (index === -1) return false;
+
+    const deck = this.decks[index];
+    const previous = this.decks[this.activeDeckIndex];
+    this.seam = null;
+    this.seamTrackId = null;
+    this.activeDeckIndex = index;
+
+    if (previous !== deck) {
+      // The outgoing deck already played its last sample; a hard zero is a cut
+      // of silence, not of music.
+      this.clearFadeTimer(previous);
+      if (previous.gainNode && this.ctx) {
+        previous.gainNode.gain.cancelScheduledValues(this.ctx.currentTime);
+        previous.gainNode.gain.setValueAtTime(0, this.ctx.currentTime);
+      }
+      this.clearDeck(previous);
+    }
+
+    deck.onEnded = onEnded ?? null;
+    deck.onTimeUpdate = onTimeUpdate ?? null;
+    this.hasActiveAudio = true;
+    this.startAgcMonitor();
+    this.startPositionTicker();
+    onTimeUpdate?.(this.deckPosition(deck), deck.buffer?.duration ?? track.duration);
+    return true;
   }
 
   /** True when starting a file at `rate` would close the graph and build another. */
@@ -667,13 +937,63 @@ export class HiFiAudioEngine {
     // half of it before the first sample reaches the DAC.
     const rateChanged = this.adoptSampleRate(track.sourceSampleRate);
     if (rateChanged) crossfade = false;
+    this.ensureContext();
+    this.syncTrackLoudness(track, true);
+    const token = ++this.startToken;
+
+    if (track.sourceType === 'file') {
+      if (!track.objectUrl) {
+        // The library lost the file: the queue advances instead of leaving a
+        // deck waiting for audio that will never arrive.
+        onEnded?.();
+        return;
+      }
+      void this.decodeTrack(track).then((buffer) => {
+        // A newer transport command won while this file decoded.
+        if (token !== this.startToken) return;
+        if (!buffer) {
+          onEnded?.();
+          return;
+        }
+        this.startDecodedTrack(
+          track,
+          buffer,
+          seekSeconds,
+          onEnded,
+          onTimeUpdate,
+          crossfade,
+          fadeInSeconds
+        );
+      });
+      return;
+    }
+
+    this.startSynthTrack(track, seekSeconds, crossfade);
+  }
+
+  /**
+   * Starts a decoded file. Every number handed to the graph here is a context
+   * time, so the start and the fade ramps are scheduled instead of awaited.
+   */
+  private startDecodedTrack(
+    track: Track,
+    buffer: AudioBuffer,
+    seekSeconds: number,
+    onEnded: (() => void) | undefined,
+    onTimeUpdate: ((time: number, duration: number) => void) | undefined,
+    crossfade: boolean,
+    fadeInSeconds: number
+  ): void {
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
-    this.syncTrackLoudness(track, true);
-    // A crossfade held back by a slow buffer must not resurrect over this one.
-    this.flushPendingCrossfade();
+    const offset = Math.max(0, Math.min(seekSeconds, Math.max(0, buffer.duration - 0.001)));
 
-    if (crossfade && this.hasActiveAudio && this.crossfadeSeconds > 0) {
+    if (
+      crossfade &&
+      this.hasActiveAudio &&
+      this.crossfadeSeconds > 0 &&
+      this.decks[this.activeDeckIndex].source
+    ) {
       const fadeDur = this.crossfadeSeconds;
       const outgoingDeck = this.decks[this.activeDeckIndex];
 
@@ -681,31 +1001,33 @@ export class HiFiAudioEngine {
       // it mid-fade drops its whole remaining level in one sample, which is the
       // dip heard when a third track interrupts a crossfade. A spare deck takes
       // the new track instead and the fading one reaches silence on its own.
-      const { index: incomingIdx, deck: incomingDeck } = this.acquireIncomingDeck(track);
-
-      // Clear any previous fade cleanup on incoming deck and stop it cleanly before starting new track
+      const { index: incomingIdx, deck: incomingDeck } = this.acquireIncomingDeck();
       this.clearFadeTimer(incomingDeck);
-      this.stopDeckPlayback(incomingDeck);
-
-      // Detach progress/ended callbacks from outgoing deck so it fades silently in background
-      if (outgoingDeck.audioEl) {
-        outgoingDeck.audioEl.onended = null;
-        outgoingDeck.audioEl.ontimeupdate = null;
-      }
+      this.clearDeck(incomingDeck);
       this.clearFadeTimer(outgoingDeck);
 
-      // Switch active deck, then run the equal-power pair once the incoming
-      // deck can actually produce sound.
+      // Switch active deck, then run the equal-power pair over the two buffers.
       this.activeDeckIndex = incomingIdx;
-      this.beginPlaybackOnDeck(incomingDeck, track, seekSeconds, onEnded, onTimeUpdate);
-      this.scheduleCrossfade(outgoingDeck, incomingDeck, fadeDur);
+      if (incomingDeck.gainNode) incomingDeck.gainNode.gain.setValueAtTime(1, now);
+      this.startSource(
+        incomingDeck,
+        track,
+        buffer,
+        offset,
+        now + START_LEAD_SECONDS,
+        onEnded,
+        onTimeUpdate
+      );
+      this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
 
       this.hasActiveAudio = true;
       this.startAgcMonitor();
+      this.startPositionTicker();
+      if (this.pendingSeamTrack) this.armGaplessJoin();
       return;
     }
 
-    // Immediate non-crossfaded start: stop both decks cleanly
+    // Immediate non-crossfaded start: stop both decks cleanly.
     this.stopAllDecks();
     const activeDeck = this.decks[this.activeDeckIndex];
     if (activeDeck.gainNode) {
@@ -721,50 +1043,50 @@ export class HiFiAudioEngine {
       }
     }
 
-    this.beginPlaybackOnDeck(activeDeck, track, seekSeconds, onEnded, onTimeUpdate);
+    const startAt = fadeInSeconds > 0 ? now : now + START_LEAD_SECONDS;
+    this.startSource(activeDeck, track, buffer, offset, startAt, onEnded, onTimeUpdate);
     this.hasActiveAudio = true;
     this.startAgcMonitor();
+    this.startPositionTicker();
+    if (this.pendingSeamTrack) this.armGaplessJoin();
   }
 
-  /**
-   * Starts the crossfade as soon as both decks can sound. A deck whose element
-   * still has to buffer (a spare taking a third track) would otherwise spend the
-   * first part of its fade-in muted, which is heard as a hole in the mix, so the
-   * outgoing deck keeps its level until then instead of fading into silence.
-   */
-  private scheduleCrossfade(outgoingDeck: DeckSlot, incomingDeck: DeckSlot, fadeDur: number): void {
-    this.flushPendingCrossfade();
-    const el = incomingDeck.audioEl;
-    const canSound = !el || el.readyState >= 2 || incomingDeck.synthRunning;
-    if (canSound) {
-      this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
+  /** The synth transport is unchanged: it already schedules on the clock. */
+  private startSynthTrack(track: Track, seekSeconds: number, crossfade: boolean): void {
+    const ctx = this.ensureContext();
+    const now = ctx.currentTime;
+
+    if (
+      crossfade &&
+      this.hasActiveAudio &&
+      this.crossfadeSeconds > 0 &&
+      this.decks[this.activeDeckIndex].synthRunning
+    ) {
+      const fadeDur = this.crossfadeSeconds;
+      const outgoingDeck = this.decks[this.activeDeckIndex];
+      const { index, deck } = this.acquireIncomingDeck();
+      this.clearFadeTimer(deck);
+      this.clearDeck(deck);
+      this.clearFadeTimer(outgoingDeck);
+      this.activeDeckIndex = index;
+      if (deck.gainNode) deck.gainNode.gain.setValueAtTime(1, now);
+      if (track.synthPreset) this.startSynthLoop(deck, track.synthPreset, seekSeconds);
+      this.runCrossfade(outgoingDeck, deck, fadeDur);
+
+      this.hasActiveAudio = true;
+      this.startAgcMonitor();
       return;
     }
 
-    let fired = false;
-    const run = () => {
-      if (fired) return;
-      fired = true;
-      el.removeEventListener('loadeddata', run);
-      el.removeEventListener('canplay', run);
-      window.clearTimeout(timer);
-      if (this.pendingCrossfade === run) this.pendingCrossfade = null;
-      // A rate change rebuilt the graph and dropped both decks: their gain nodes
-      // belong to a closed context and there is nothing left to fade.
-      if (!this.decks.includes(outgoingDeck) || !this.decks.includes(incomingDeck)) return;
-      this.runCrossfade(outgoingDeck, incomingDeck, fadeDur);
-    };
-    const timer = window.setTimeout(run, INCOMING_READY_TIMEOUT_MS);
-    el.addEventListener('loadeddata', run);
-    el.addEventListener('canplay', run);
-    this.pendingCrossfade = run;
-  }
-
-  /** Runs a crossfade that was waiting on the incoming deck, if there is one. */
-  private flushPendingCrossfade(): void {
-    const pending = this.pendingCrossfade;
-    this.pendingCrossfade = null;
-    pending?.();
+    this.stopAllDecks();
+    const activeDeck = this.decks[this.activeDeckIndex];
+    if (activeDeck.gainNode) {
+      activeDeck.gainNode.gain.cancelScheduledValues(now);
+      activeDeck.gainNode.gain.setValueAtTime(1.0, now);
+    }
+    if (track.synthPreset) this.startSynthLoop(activeDeck, track.synthPreset, seekSeconds);
+    this.hasActiveAudio = true;
+    this.startAgcMonitor();
   }
 
   private runCrossfade(outgoingDeck: DeckSlot, incomingDeck: DeckSlot, fadeDur: number): void {
@@ -785,7 +1107,7 @@ export class HiFiAudioEngine {
 
     outgoingDeck.fadeCleanupTimer = window.setTimeout(() => {
       outgoingDeck.fadeCleanupTimer = null;
-      this.stopDeckPlayback(outgoingDeck);
+      this.clearDeck(outgoingDeck);
     }, fadeDur * 1000 + 60);
 
     if (incomingDeck.gainNode) {
@@ -798,59 +1120,128 @@ export class HiFiAudioEngine {
     }
   }
 
-  private beginPlaybackOnDeck(
+  /**
+   * Schedules one decoded file on a deck.
+   *
+   * `when` and `offset` go straight to `start(when, offset)`: the start lands
+   * on a sample of the context clock, which is what makes a seam exact and a
+   * seek instant (no re-buffer, no element load).
+   */
+  private startSource(
     deck: DeckSlot,
     track: Track,
-    seekSeconds: number,
+    buffer: AudioBuffer,
+    offset: number,
+    when: number,
     onEnded?: () => void,
     onTimeUpdate?: (time: number, duration: number) => void
   ): void {
-    if (track.sourceType === 'file' && track.objectUrl) {
-      const el = this.ensureDeckAudioElement(deck);
-      el.preload = 'auto';
-      const sameSource = el.src === track.objectUrl;
-      // Re-assigning the same URL restarts the buffering of a deck that is still
-      // loading (the spare preloaded for this track), so only change the source
-      // when it is actually a different file.
-      if (!sameSource) {
-        el.src = track.objectUrl;
+    const ctx = this.ensureContext();
+    this.stopSource(deck);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    if (deck.gainNode) source.connect(deck.gainNode);
+
+    const token = ++deck.sourceToken;
+    deck.source = source;
+    deck.buffer = buffer;
+    deck.trackId = track.id;
+    deck.trackUrl = track.objectUrl ?? null;
+    deck.startedAt = when;
+    deck.startOffset = offset;
+    deck.pausedAt = null;
+    deck.onEnded = onEnded ?? null;
+    deck.onTimeUpdate = onTimeUpdate ?? null;
+
+    // Natural end only: `stopSource` detaches this before stopping, so a pause
+    // or a seek can never look like a track that finished.
+    source.onended = () => {
+      if (deck.sourceToken !== token) return;
+      deck.source = null;
+      deck.pausedAt = buffer.duration;
+      deck.onTimeUpdate?.(buffer.duration, buffer.duration);
+      const ended = deck.onEnded;
+      deck.onEnded = null;
+      ended?.();
+    };
+
+    source.start(when, offset);
+  }
+
+  /** Stops the running source of a deck, keeping its buffer for a resume. */
+  private stopSource(deck: DeckSlot): void {
+    const source = deck.source;
+    deck.sourceToken += 1;
+    deck.source = null;
+    deck.onEnded = null;
+    if (!source) return;
+    source.onended = null;
+    try {
+      source.stop();
+    } catch {
+      // A source that was never started has nothing to stop.
+    }
+    try {
+      source.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  }
+
+  /** Full teardown of a deck: source, buffer reference and callbacks. */
+  private clearDeck(deck: DeckSlot): void {
+    this.stopSource(deck);
+    deck.buffer = null;
+    deck.trackId = null;
+    deck.trackUrl = null;
+    deck.onTimeUpdate = null;
+    deck.startOffset = 0;
+    deck.startedAt = 0;
+    deck.pausedAt = null;
+    this.stopDeckSynthLoop(deck);
+  }
+
+  /**
+   * Position of a deck on the context clock. A buffer has no playhead, so it is
+   * the offset it started from plus the time the context has played since
+   * `startedAt` (clamped at zero for a start scheduled a few ms ahead).
+   */
+  private deckPosition(deck: DeckSlot): number {
+    if (!deck.buffer) return 0;
+    if (deck.source && this.ctx) {
+      const elapsed = Math.max(0, this.ctx.currentTime - deck.startedAt);
+      return Math.min(deck.buffer.duration, deck.startOffset + elapsed);
+    }
+    return Math.min(deck.buffer.duration, deck.pausedAt ?? deck.startOffset);
+  }
+
+  /**
+   * Mirrors the context clock into the UI. `timeupdate` used to do this for the
+   * media element; a buffer has no events, so the transport reads its own
+   * position (and retries arming a seam that had to wait for the source).
+   */
+  private startPositionTicker(): void {
+    if (this.positionTimer !== null) return;
+    this.positionTimer = window.setInterval(() => {
+      // The ticker is the seam's safety net: it arms the join once the deck is
+      // actually running, and commits it as soon as the window is open, so a
+      // coalesced timer can delay the decision but never the seam itself.
+      const next = this.pendingSeamTrack;
+      if (next) {
+        if (!this.seam) this.armGaplessJoin();
+        else if (!this.seam.committed) this.commitGaplessJoin(next);
       }
-      const alreadyLoaded = sameSource && el.readyState >= 1;
-      deck.preloadedTrackId = track.id;
-      deck.preloadedUrl = track.objectUrl;
+      const deck = this.decks[this.activeDeckIndex];
+      if (!deck.source || !deck.buffer || !deck.onTimeUpdate) return;
+      deck.onTimeUpdate(this.deckPosition(deck), deck.buffer.duration);
+    }, POSITION_TICK_MS);
+  }
 
-      const applyInitialSeek = () => {
-        if (seekSeconds > 0 || Math.abs(el.currentTime - seekSeconds) > 0.05) {
-          try {
-            el.currentTime = seekSeconds;
-          } catch {
-            // ignore seek before readyState
-          }
-        }
-      };
-
-      if (alreadyLoaded) {
-        applyInitialSeek();
-      } else if (seekSeconds > 0) {
-        el.addEventListener('loadedmetadata', applyInitialSeek, { once: true });
-      } else {
-        applyInitialSeek();
-      }
-
-      el.onended = () => {
-        onEnded?.();
-      };
-      el.ontimeupdate = () => {
-        onTimeUpdate?.(el.currentTime, isFinite(el.duration) ? el.duration : track.duration);
-      };
-      void el.play().catch(() => {
-        // Autoplay or decode fallback handled gracefully
-      });
-    } else if (track.synthPreset) {
-      deck.preloadedTrackId = null;
-      deck.preloadedUrl = null;
-      deck.synthPreset = track.synthPreset;
-      this.startSynthLoop(deck, track.synthPreset, seekSeconds);
+  private stopPositionTicker(): void {
+    if (this.positionTimer !== null) {
+      window.clearInterval(this.positionTimer);
+      this.positionTimer = null;
     }
   }
 
@@ -912,23 +1303,30 @@ export class HiFiAudioEngine {
   }
 
   public pause(): void {
-    // A rate-change fade waiting on its timer must not resume playback later.
+    // A rate-change fade waiting on its timer must not resume playback later,
+    // and a decode still in flight must not start after a pause.
     this.cancelRateChangeTransition();
+    this.startToken += 1;
     // Pausing during a sleep ramp keeps the fade for later; the level comes back.
     this.cancelSleepFade();
-    // Stop every background deck (a fading one or a spare) and pause the active one
+    this.cancelGaplessJoin();
+    // Stop every background deck (a fading one or a spare) and park the active one
     this.decks.forEach((deck, index) => {
       if (index === this.activeDeckIndex) return;
       this.clearFadeTimer(deck);
-      this.stopDeckPlayback(deck);
+      this.clearDeck(deck);
     });
 
     const activeDeck = this.decks[this.activeDeckIndex];
     this.clearFadeTimer(activeDeck);
-    if (activeDeck.audioEl && !activeDeck.audioEl.paused) {
-      activeDeck.audioEl.pause();
+    if (activeDeck.source) {
+      // A buffer has no element to pause: its position is read off the clock and
+      // the source is dropped. Play builds a new one at the same offset.
+      activeDeck.pausedAt = this.deckPosition(activeDeck);
+      this.stopSource(activeDeck);
     }
     this.stopDeckSynthLoop(activeDeck);
+    this.stopPositionTicker();
     this.hasActiveAudio = false;
     this.stopAgcMonitor();
   }
@@ -949,21 +1347,24 @@ export class HiFiAudioEngine {
     }
 
     if (track.sourceType === 'file') {
-      if (activeDeck.audioEl && activeDeck.audioEl.src === track.objectUrl) {
-        if (onEnded) activeDeck.audioEl.onended = onEnded;
-        if (onTimeUpdate) {
-          const el = activeDeck.audioEl;
-          el.ontimeupdate = () => {
-            onTimeUpdate(el.currentTime, isFinite(el.duration) ? el.duration : track.duration);
-          };
+      const token = ++this.startToken;
+      const startAt = ctx.currentTime + START_LEAD_SECONDS;
+      void this.decodeTrack(track).then((buffer) => {
+        if (token !== this.startToken) return;
+        if (!buffer) {
+          onEnded?.();
+          return;
         }
-        if (Math.abs(activeDeck.audioEl.currentTime - currentTime) > 0.5) {
-          activeDeck.audioEl.currentTime = currentTime;
+        const offset = Math.max(
+          0,
+          Math.min(currentTime, Math.max(0, buffer.duration - 0.001))
+        );
+        if (activeDeck.gainNode) {
+          activeDeck.gainNode.gain.setValueAtTime(1.0, this.ensureContext().currentTime);
         }
-        void activeDeck.audioEl.play().catch(() => {});
-      } else {
-        this.beginPlaybackOnDeck(activeDeck, track, currentTime, onEnded, onTimeUpdate);
-      }
+        this.startSource(activeDeck, track, buffer, offset, startAt, onEnded, onTimeUpdate);
+        this.startPositionTicker();
+      });
     } else if (track.synthPreset) {
       activeDeck.synthPreset = track.synthPreset;
       this.startSynthLoop(activeDeck, track.synthPreset, currentTime);
@@ -973,10 +1374,40 @@ export class HiFiAudioEngine {
   }
 
   public seek(track: Track, seconds: number): void {
+    // A seek owns the timeline from here: a seam armed for the old position
+    // would start the next file in the wrong place. The track is still the one
+    // the queue means to leave, so the ticker arms a new seam for the new end.
+    this.disarmSeam();
     const activeDeck = this.decks[this.activeDeckIndex];
-    if (track.sourceType === 'file' && activeDeck.audioEl) {
-      activeDeck.audioEl.currentTime = seconds;
-    } else if (activeDeck.synthPreset) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    if (track.sourceType === 'file' && activeDeck.buffer) {
+      const duration = activeDeck.buffer.duration;
+      const offset = Math.max(0, Math.min(seconds, Math.max(0, duration - 0.001)));
+      if (!activeDeck.source) {
+        // Paused: only the position moves; Play starts a source from there.
+        activeDeck.pausedAt = offset;
+        activeDeck.startOffset = offset;
+        return;
+      }
+      // A buffer has no playhead: seeking replaces the source with one that
+      // starts at the requested sample. Nothing is decoded or fetched again.
+      const onEnded = activeDeck.onEnded;
+      const onTimeUpdate = activeDeck.onTimeUpdate;
+      this.startSource(
+        activeDeck,
+        track,
+        activeDeck.buffer,
+        offset,
+        ctx.currentTime + START_LEAD_SECONDS,
+        onEnded ?? undefined,
+        onTimeUpdate ?? undefined
+      );
+      return;
+    }
+
+    if (activeDeck.synthPreset) {
       // Re-anchor the scheduler so the audio actually jumps with the UI.
       this.startSynthLoop(activeDeck, activeDeck.synthPreset, seconds);
     }
@@ -995,7 +1426,7 @@ export class HiFiAudioEngine {
    */
   private isDeckBusy(deck: DeckSlot): boolean {
     if (deck.fadeCleanupTimer !== null) return true;
-    if (deck.audioEl && !deck.audioEl.paused) return true;
+    if (deck.source !== null) return true;
     return deck.synthRunning;
   }
 
@@ -1004,18 +1435,13 @@ export class HiFiAudioEngine {
    * audible. When every other deck is still busy the pool grows by one, which
    * is what keeps a third-track interrupt from silencing a running fade.
    */
-  private acquireIncomingDeck(track: Track): { index: number; deck: DeckSlot } {
+  private acquireIncomingDeck(): { index: number; deck: DeckSlot } {
     const idle: { index: number; deck: DeckSlot }[] = [];
     for (let index = 0; index < this.decks.length; index++) {
       if (index === this.activeDeckIndex) continue;
       const deck = this.decks[index];
       if (!this.isDeckBusy(deck)) idle.push({ index, deck });
     }
-
-    // Prefer the deck that already buffered this track: starting on a deck whose
-    // element must still load would run the fade-in while it is silent.
-    const ready = idle.find(({ deck }) => deck.preloadedUrl === track.objectUrl && deck.audioEl);
-    if (ready) return ready;
     if (idle.length > 0) return idle[0];
 
     const deck = this.addSpareDeck();
@@ -1045,31 +1471,18 @@ export class HiFiAudioEngine {
       if (index === this.activeDeckIndex) continue;
       const deck = this.decks[index];
       this.clearFadeTimer(deck);
-      this.stopDeckPlayback(deck);
-      deck.mediaSource?.disconnect();
+      this.clearDeck(deck);
       deck.gainNode?.disconnect();
-      deck.mediaSource = null;
       deck.gainNode = null;
       this.decks.splice(index, 1);
       if (index < this.activeDeckIndex) this.activeDeckIndex -= 1;
     }
   }
 
-  private stopDeckPlayback(deck: DeckSlot): void {
-    if (deck.audioEl) {
-      deck.audioEl.pause();
-      deck.audioEl.onended = null;
-      deck.audioEl.ontimeupdate = null;
-    }
-    deck.preloadedTrackId = null;
-    deck.preloadedUrl = null;
-    this.stopDeckSynthLoop(deck);
-  }
-
   private stopAllDecks(): void {
     this.decks.forEach((deck) => {
       this.clearFadeTimer(deck);
-      this.stopDeckPlayback(deck);
+      this.clearDeck(deck);
     });
     this.releaseSpareDecks();
   }
@@ -1275,7 +1688,10 @@ export class HiFiAudioEngine {
 
   public dispose(): void {
     this.stopAgcMonitor();
+    this.stopPositionTicker();
+    this.cancelGaplessJoin();
     this.stopAllDecks();
+    this.clearDecodedBuffers();
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;
