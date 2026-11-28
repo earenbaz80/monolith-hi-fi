@@ -37,5 +37,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Runs before the tests so a version bump that misses one source (package.json,
+      # appInfo.ts, version.json, Gradle or the Xcode project) fails fast and by name.
+      - name: Check versions
+        run: npm run check:versions
+
       - name: Verify
         run: npm run verify
