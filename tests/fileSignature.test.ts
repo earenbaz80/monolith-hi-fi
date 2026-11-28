@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fileContentChanged,
   fileSignaturesMatch,
   isLegacyFileSignature,
   parseFileSignature,
@@ -61,6 +62,31 @@ describe('parseFileSignature', () => {
   it('flags only two-segment signatures as legacy', () => {
     expect(isLegacyFileSignature('tema.flac::1024')).toBe(true);
     expect(isLegacyFileSignature('tema.flac::1024::1700000000000')).toBe(false);
+  });
+});
+
+describe('fileContentChanged', () => {
+  it('ignores a new modification time when the size is the same', () => {
+    expect(fileContentChanged('a.flac::10::5', 'a.flac::10::999')).toBe(false);
+  });
+
+  it('reports a change when the size differs', () => {
+    expect(fileContentChanged('a.flac::10::5', 'a.flac::11::5')).toBe(true);
+    expect(fileContentChanged('a.flac::10', 'a.flac::11::5')).toBe(true);
+  });
+
+  it('reports a change when the file was replaced by another one', () => {
+    expect(fileContentChanged('a.flac::10::5', 'b.flac::10::5')).toBe(true);
+  });
+
+  it('keeps a legacy signature with the same size as unchanged', () => {
+    expect(fileContentChanged('a.flac::10', 'a.flac::10::999')).toBe(false);
+  });
+
+  it('has no baseline when the stored signature is absent, empty or unreadable', () => {
+    expect(fileContentChanged(undefined, 'a.flac::10::5')).toBe(false);
+    expect(fileContentChanged('', 'a.flac::10::5')).toBe(false);
+    expect(fileContentChanged('basura', 'a.flac::10::5')).toBe(false);
   });
 });
 

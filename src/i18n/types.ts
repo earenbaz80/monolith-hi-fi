@@ -171,6 +171,9 @@ export interface Translations {
     permissionAction: string;
     missingBadge: string;
     missingBadgeHint: string;
+    bulkRefreshTitle: string;
+    bulkRefreshAction: string;
+    bulkRefreshDismiss: string;
     searchPlaceholder: string;
     clearSearch: string;
     sortLabel: string;

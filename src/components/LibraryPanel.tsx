@@ -70,6 +70,10 @@ interface LibraryPanelProps {
   pendingSourceCount: number;
   /** A linked folder could not be rescanned automatically: ask for access. */
   libraryPermissionPending: boolean;
+  /** Files whose bytes changed on disk, waiting for the user to allow a reread. */
+  bulkRefreshPendingCount: number;
+  onAcceptBulkRefresh: () => void;
+  onDismissBulkRefresh: () => void;
   onRelinkSources: () => void;
 }
 
@@ -148,6 +152,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onOpenTrackLyrics,
   pendingSourceCount,
   libraryPermissionPending,
+  bulkRefreshPendingCount,
+  onAcceptBulkRefresh,
+  onDismissBulkRefresh,
   onRelinkSources,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -431,6 +438,30 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           </label>
         </div>
       </div>
+
+      {bulkRefreshPendingCount > 0 && (
+        <div className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+            {t.lib.bulkRefreshTitle.replace('{n}', String(bulkRefreshPendingCount))}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onAcceptBulkRefresh}
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
+            >
+              {t.lib.bulkRefreshAction}
+            </button>
+            <button
+              type="button"
+              onClick={onDismissBulkRefresh}
+              className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
+            >
+              {t.lib.bulkRefreshDismiss}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Multi-Container Playlist Bar */}
       <div className="py-2.5 flex items-center gap-1.5 overflow-x-auto hw-scroll px-1 -mx-1">

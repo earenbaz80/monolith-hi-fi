@@ -94,9 +94,11 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   permiso caducó, la UI ofrece reconectar en lugar de duplicar audio en IndexedDB. Cada rescan
   marca como faltantes las pistas cuyo archivo ya no está en la carpeta y las revincula solas
   cuando el archivo reaparece (por ruta o por firma, si se movió dentro de la carpeta). La
-  identidad de cada archivo es `nombre::tamaño::fecha de modificación`: un archivo editado se
-  detecta y se relee (duración, formato, etiquetas), y las firmas viejas `nombre::tamaño` se
-  actualizan en el lugar sin duplicar la pista.
+  identidad de cada archivo es `nombre::tamaño::fecha de modificación`, pero la fecha sola no
+  basta para hablar de edición: copiar o mover un archivo la cambia sin tocar sus bytes. Se relee
+  solo cuando además cambió el tamaño, y si un rescan encuentra más de 10 archivos así la UI pide
+  confirmación antes de releerlos (la operación reemplaza los `objectUrl` y puede cortar la
+  reproducción). Las firmas viejas `nombre::tamaño` se actualizan en el lugar sin duplicar la pista.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

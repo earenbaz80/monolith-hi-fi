@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BULK_METADATA_REFRESH_THRESHOLD,
+  planPresenceRefresh,
   selectPresenceUpdates,
+  type PresenceEntry,
   type PresenceTrack,
   type ScannedFileEntry,
 } from '../src/services/libraryPresence';
@@ -136,6 +139,52 @@ describe('selectPresenceUpdates', () => {
     ]);
   });
 
+  it('does not reread a copied file whose modification time changed but not its size', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'copied',
+          relativePath: 'Album/01.wav',
+          fileSignature: `01.wav::100::${MTIME}`,
+        }),
+      ],
+      files: [entry('Album/01.wav', '01.wav::100::1700000900000')],
+    });
+
+    expect(result.missingTrackIds).toEqual([]);
+    expect(result.relink).toEqual([]);
+    expect(result.edited).toEqual([
+      {
+        trackId: 'copied',
+        file: expect.anything(),
+        relativePath: 'album/01.wav',
+        fileSignature: '01.wav::100::1700000900000',
+        metadataChanged: false,
+      },
+    ]);
+  });
+
+  it('keeps a whole copied library untouched when no size changed', () => {
+    const files = ['01.wav', '02.wav', '03.wav'].map((name, i) =>
+      entry(`Album/${name}`, `${name}::${100 + i}::1700000900000`)
+    );
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: files.map((item, i) =>
+        track({
+          id: `t${i}`,
+          relativePath: item.relativePath,
+          fileSignature: `${item.file.name}::${100 + i}::${MTIME}`,
+        })
+      ),
+      files,
+    });
+
+    expect(result.edited.map((item) => item.metadataChanged)).toEqual([false, false, false]);
+    expect(result.missingTrackIds).toEqual([]);
+  });
+
   it('treats a legacy signature with a different size as an edit', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
@@ -248,5 +297,66 @@ describe('selectPresenceUpdates', () => {
     });
 
     expect(result.missingTrackIds).toEqual(['a', 'b']);
+  });
+});
+
+function presenceEntry(trackId: string, metadataChanged: boolean): PresenceEntry {
+  return {
+    trackId,
+    file: { name: 'a.wav' } as unknown as File,
+    relativePath: 'album/a.wav',
+    fileSignature: `a.wav::100::${MTIME}`,
+    metadataChanged,
+  };
+}
+
+describe('planPresenceRefresh', () => {
+  it('applies a few real edits without asking', () => {
+    const entries = [presenceEntry('a', true), presenceEntry('b', true)];
+
+    expect(planPresenceRefresh(entries)).toEqual({ apply: entries, pending: [] });
+  });
+
+  it('applies exactly the threshold without asking', () => {
+    const entries = Array.from({ length: BULK_METADATA_REFRESH_THRESHOLD }, (_, i) =>
+      presenceEntry(`t${i}`, true)
+    );
+
+    expect(planPresenceRefresh(entries).pending).toEqual([]);
+    expect(planPresenceRefresh(entries).apply).toHaveLength(BULK_METADATA_REFRESH_THRESHOLD);
+  });
+
+  it('holds every real edit back when there are more than the threshold', () => {
+    const entries = Array.from({ length: BULK_METADATA_REFRESH_THRESHOLD + 2 }, (_, i) =>
+      presenceEntry(`t${i}`, true)
+    );
+
+    const plan = planPresenceRefresh(entries);
+
+    expect(plan.apply).toEqual([]);
+    expect(plan.pending).toHaveLength(BULK_METADATA_REFRESH_THRESHOLD + 2);
+  });
+
+  it('still applies the signature-only entries of a bulk pass', () => {
+    const changed = Array.from({ length: BULK_METADATA_REFRESH_THRESHOLD + 1 }, (_, i) =>
+      presenceEntry(`changed-${i}`, true)
+    );
+    const restamped = [presenceEntry('copied-1', false), presenceEntry('copied-2', false)];
+
+    const plan = planPresenceRefresh([...changed, ...restamped]);
+
+    expect(plan.apply).toEqual(restamped);
+    expect(plan.pending).toEqual(changed);
+  });
+
+  it('honours a custom threshold', () => {
+    const entries = [presenceEntry('a', true), presenceEntry('b', true)];
+
+    expect(planPresenceRefresh(entries, { threshold: 1 }).pending).toEqual(entries);
+    expect(planPresenceRefresh(entries, { threshold: 2 }).pending).toEqual([]);
+  });
+
+  it('does nothing with no entries', () => {
+    expect(planPresenceRefresh([])).toEqual({ apply: [], pending: [] });
   });
 });

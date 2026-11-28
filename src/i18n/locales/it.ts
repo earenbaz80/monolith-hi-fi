@@ -144,6 +144,9 @@ const it: Translations = {
       permissionAction: 'Consenti e scansiona',
       missingBadge: 'Manca',
       missingBadgeHint: 'Il file non è più nella cartella collegata; riesegui la scansione quando torna',
+      bulkRefreshTitle: '{n} file sono cambiati sul disco. Rileggere i metadati?',
+      bulkRefreshAction: 'Rileggi',
+      bulkRefreshDismiss: 'Mantieni i dati',
     },
     eq: {
       title: 'Equalizzatore Parametrico 10 Bande',

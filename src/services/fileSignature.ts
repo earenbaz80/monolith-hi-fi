@@ -53,6 +53,25 @@ export function isLegacyFileSignature(signature: string): boolean {
 }
 
 /**
+ * Whether the file behind the signature really changed its bytes, judged only
+ * by what survives a copy: name and size.
+ *
+ * The modification time changes when a file is copied, moved or restored from a
+ * backup even though its bytes are identical, so on its own it proves nothing.
+ * Treating every new mtime as an edit made a copied folder reread the metadata
+ * of the whole library (and drop the playing track) for no reason.
+ */
+export function fileContentChanged(stored: string | undefined, incoming: string): boolean {
+  if (!stored) return false;
+  const a = parseFileSignature(stored);
+  const b = parseFileSignature(incoming);
+  // An unreadable baseline cannot prove a change either: the signature is
+  // rewritten and the track keeps its metadata.
+  if (!a || !b) return false;
+  return a.name !== b.name || a.size !== b.size;
+}
+
+/**
  * Whether a stored signature and a freshly computed one describe the same file.
  * A legacy stored signature matches any file with the same name and size: the
  * mtime was never recorded, so there is nothing to compare it against.

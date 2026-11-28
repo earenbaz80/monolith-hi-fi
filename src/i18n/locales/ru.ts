@@ -144,6 +144,9 @@ const ru: Translations = {
       permissionAction: 'Разрешить и сканировать',
       missingBadge: 'Нет файла',
       missingBadgeHint: 'Файла больше нет в связанной папке; повторите сканирование, когда он вернётся',
+      bulkRefreshTitle: '{n} файлов изменились на диске. Перечитать метаданные?',
+      bulkRefreshAction: 'Перечитать',
+      bulkRefreshDismiss: 'Оставить данные',
     },
     eq: {
       title: '10-полосный параметрический эквалайзер',

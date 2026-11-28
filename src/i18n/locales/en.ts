@@ -144,6 +144,9 @@ const en: Translations = {
       permissionAction: 'Allow and scan',
       missingBadge: 'Missing',
       missingBadgeHint: 'The file is no longer in the linked folder; rescan when it comes back',
+      bulkRefreshTitle: '{n} files changed on disk. Reread their metadata?',
+      bulkRefreshAction: 'Reread',
+      bulkRefreshDismiss: 'Keep current data',
     },
     eq: {
       title: '10-Band Parametric Equalizer',

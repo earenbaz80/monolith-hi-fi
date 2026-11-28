@@ -144,6 +144,9 @@ const ja: Translations = {
       permissionAction: '許可してスキャン',
       missingBadge: '欠落',
       missingBadgeHint: 'ファイルがリンクしたフォルダにありません。戻ったら再スキャンしてください',
+      bulkRefreshTitle: 'ディスク上の{n}ファイルが変更されました。メタデータを再読み込みしますか？',
+      bulkRefreshAction: '再読み込み',
+      bulkRefreshDismiss: '現在のデータを保持',
     },
     eq: {
       title: '10バンド パラメトリックEQ',

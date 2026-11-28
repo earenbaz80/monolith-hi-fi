@@ -144,6 +144,9 @@ const fr: Translations = {
       permissionAction: 'Autoriser et scanner',
       missingBadge: 'Manquant',
       missingBadgeHint: 'Le fichier n\'est plus dans le dossier lié ; relancez un scan quand il réapparaît',
+      bulkRefreshTitle: '{n} fichiers ont changé sur le disque. Relire leurs métadonnées ?',
+      bulkRefreshAction: 'Relire',
+      bulkRefreshDismiss: 'Garder les données',
     },
     eq: {
       title: 'Égaliseur Paramétrique 10 Bandes',

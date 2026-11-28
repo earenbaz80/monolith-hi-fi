@@ -144,6 +144,9 @@ const hi: Translations = {
       permissionAction: 'अनुमति दें और स्कैन करें',
       missingBadge: 'गायब',
       missingBadgeHint: 'फ़ाइल अब लिंक किए गए फ़ोल्डर में नहीं है; लौटने पर फिर से स्कैन करें',
+      bulkRefreshTitle: 'डिस्क पर {n} फ़ाइलें बदल गईं। मेटाडेटा फिर से पढ़ें?',
+      bulkRefreshAction: 'फिर से पढ़ें',
+      bulkRefreshDismiss: 'मौजूदा डेटा रखें',
     },
     eq: {
       title: '10-बैंड पैरामेट्रिक इक्वलाइज़र',

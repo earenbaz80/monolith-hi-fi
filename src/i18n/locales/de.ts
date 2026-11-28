@@ -144,6 +144,9 @@ const de: Translations = {
       permissionAction: 'Erlauben und scannen',
       missingBadge: 'Fehlt',
       missingBadgeHint: 'Die Datei ist nicht mehr im verknüpften Ordner; scanne erneut, wenn sie zurückkehrt',
+      bulkRefreshTitle: '{n} Dateien wurden auf der Festplatte geändert. Metadaten neu einlesen?',
+      bulkRefreshAction: 'Neu einlesen',
+      bulkRefreshDismiss: 'Daten behalten',
     },
     eq: {
       title: 'Parametrischer 10-Band-Equalizer',

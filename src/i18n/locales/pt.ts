@@ -144,6 +144,9 @@ const pt: Translations = {
       permissionAction: 'Permitir e escanear',
       missingBadge: 'Falta',
       missingBadgeHint: 'O arquivo não está mais na pasta vinculada; escaneie de novo quando ele voltar',
+      bulkRefreshTitle: '{n} arquivos mudaram no disco. Reler os metadados?',
+      bulkRefreshAction: 'Reler',
+      bulkRefreshDismiss: 'Manter dados',
     },
     eq: {
       title: 'Equalizador Paramétrico 10 Bandas',

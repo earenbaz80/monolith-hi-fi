@@ -1,4 +1,8 @@
-import { fileSignaturesMatch, isLegacyFileSignature } from './fileSignature';
+import {
+  fileContentChanged,
+  fileSignaturesMatch,
+  isLegacyFileSignature,
+} from './fileSignature';
 import { normalizeRelativePath } from './libraryFolderScanner';
 
 /**
@@ -49,6 +53,40 @@ export interface PresenceUpdate {
 }
 
 /**
+ * Above this many files whose bytes changed in one pass, rereading their
+ * metadata is no longer a background detail: it replaces object URLs and can
+ * interrupt playback, so the library asks first.
+ */
+export const BULK_METADATA_REFRESH_THRESHOLD = 10;
+
+export interface PresenceRefreshPlan {
+  /** Entries applied immediately: path and signature updates, few real edits. */
+  apply: PresenceEntry[];
+  /** Real edits held back until the user confirms the bulk reread. */
+  pending: PresenceEntry[];
+}
+
+/**
+ * Splits a scan's edited entries into what is safe to apply silently and what
+ * needs confirmation. Signature-only entries always go through: they are a map
+ * write and keep the library from reporting the same file on every scan.
+ */
+export function planPresenceRefresh(
+  entries: PresenceEntry[],
+  options: { threshold?: number } = {}
+): PresenceRefreshPlan {
+  const threshold = options.threshold ?? BULK_METADATA_REFRESH_THRESHOLD;
+  const changed = entries.filter((entry) => entry.metadataChanged);
+  if (changed.length <= threshold) {
+    return { apply: entries, pending: [] };
+  }
+  return {
+    apply: entries.filter((entry) => !entry.metadataChanged),
+    pending: changed,
+  };
+}
+
+/**
  * Only tracks that belong to `folderId` and can be located by path or by
  * signature take part: an imported file with neither cannot be proven missing.
  */
@@ -87,9 +125,11 @@ export function selectPresenceUpdates(params: {
         file: match.file,
         relativePath: normalizeRelativePath(match.relativePath),
         fileSignature: match.fileSignature,
-        // A legacy signature only proves the name and size, so the file is not
-        // reread; the signature is upgraded and nothing else changes.
-        metadataChanged: Boolean(stored) && !matches,
+        // Only a different name or size proves the bytes changed. A new
+        // modification time alone is what a copy leaves behind, and a legacy
+        // signature only proves the name and size: neither rereads the file,
+        // they just upgrade what is stored.
+        metadataChanged: fileContentChanged(stored, match.fileSignature),
       };
 
       if (track.sourceMissing) {

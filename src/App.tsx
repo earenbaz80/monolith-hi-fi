@@ -411,6 +411,9 @@ function MonolithApp() {
     libraryFolders,
     isScanningLibrary,
     libraryPermissionPending,
+    bulkRefreshPendingCount,
+    handleAcceptBulkRefresh,
+    handleDismissBulkRefresh,
     includeSubfolders,
     autoScanFolders,
     autoFetchMetadata,
@@ -1108,6 +1111,9 @@ function MonolithApp() {
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 pendingSourceCount={pendingSourceCount}
                                 libraryPermissionPending={libraryPermissionPending}
+                                bulkRefreshPendingCount={bulkRefreshPendingCount}
+                                onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
+                                onDismissBulkRefresh={handleDismissBulkRefresh}
                                 onRelinkSources={() => relinkSourcesRef.current?.()}
                               />
                             )}
@@ -1311,6 +1317,9 @@ function MonolithApp() {
                         onOpenTrackLyrics={handleOpenTrackLyrics}
                         pendingSourceCount={pendingSourceCount}
                         libraryPermissionPending={libraryPermissionPending}
+                        bulkRefreshPendingCount={bulkRefreshPendingCount}
+                        onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
+                        onDismissBulkRefresh={handleDismissBulkRefresh}
                         onRelinkSources={() => relinkSourcesRef.current?.()}
                       />
                     )}

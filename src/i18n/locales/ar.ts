@@ -144,6 +144,9 @@ const ar: Translations = {
       permissionAction: 'السماح والفحص',
       missingBadge: 'مفقود',
       missingBadgeHint: 'الملف لم يعد في المجلد المرتبط؛ أعد الفحص عند عودته',
+      bulkRefreshTitle: 'تغيّر {n} ملف على القرص. هل تريد إعادة قراءة البيانات الوصفية؟',
+      bulkRefreshAction: 'إعادة القراءة',
+      bulkRefreshDismiss: 'الإبقاء على البيانات الحالية',
     },
     eq: {
       title: 'معادل صوتي 10 نطاقات',

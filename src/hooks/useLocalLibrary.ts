@@ -25,7 +25,11 @@ import {
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
-import { selectPresenceUpdates } from '../services/libraryPresence';
+import {
+  planPresenceRefresh,
+  selectPresenceUpdates,
+  type PresenceEntry,
+} from '../services/libraryPresence';
 import { readRefreshedTrackMetadata } from '../services/localTrackRefresh';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { scanFoldersSequentially, shouldRescanOnFocus } from '../services/libraryRescan';
@@ -136,6 +140,13 @@ export function useLocalLibrary({
   const lastAutoScanAtRef = useRef<number>(0);
   /** Linked folders whose read permission could not be restored automatically. */
   const [libraryPermissionPending, setLibraryPermissionPending] = useState<boolean>(false);
+  /**
+   * Real file edits held back because a single pass found too many to reread
+   * silently; the library panel asks before touching their metadata.
+   */
+  const [bulkRefreshEntries, setBulkRefreshEntries] = useState<PresenceEntry[]>([]);
+  const bulkRefreshEntriesRef = useRef<PresenceEntry[]>(bulkRefreshEntries);
+  bulkRefreshEntriesRef.current = bulkRefreshEntries;
   const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
     loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
   );
@@ -669,6 +680,71 @@ export function useLocalLibrary({
     ]
   );
 
+  /**
+   * Applies the presence entries of a scan. The path and signature are always
+   * refreshed; the metadata (duration, format, tags) is reread only when the
+   * bytes changed and `rereadEdits` is on. That reread replaces the object URL
+   * of the track, so it is the part a bulk change defers.
+   */
+  const applyPresenceRefresh = useCallback(
+    async (entries: PresenceEntry[], rereadEdits: boolean): Promise<void> => {
+      // Entries can outlive their track (removed while the bulk prompt was up):
+      // applying them would create an object URL nobody ever revokes.
+      const live = entries.filter((entry) =>
+        tracksRef.current.some((trk) => trk.id === entry.trackId)
+      );
+      if (live.length === 0) return;
+
+      const prepared = await Promise.all(
+        live.map(async (entry) => {
+          const previous = tracksRef.current.find((trk) => trk.id === entry.trackId);
+          const reread = rereadEdits && entry.metadataChanged;
+          // A signature-only upgrade reuses the URL that is already loaded;
+          // a real edit needs a fresh snapshot of the file.
+          const objectUrl =
+            previous?.objectUrl && !reread ? previous.objectUrl : URL.createObjectURL(entry.file);
+          const metadata = reread
+            ? await readRefreshedTrackMetadata({
+                file: entry.file,
+                objectUrl,
+                fallbackSampleRate: sampleRate,
+              })
+            : null;
+          return { entry, objectUrl, metadata, previousUrl: previous?.objectUrl };
+        })
+      );
+
+      for (const item of prepared) {
+        if (item.previousUrl && item.previousUrl !== item.objectUrl) {
+          URL.revokeObjectURL(item.previousUrl);
+        }
+        void updateLocalTrackMetadata(item.entry.trackId, {
+          ...(item.metadata ?? {}),
+          relativePath: item.entry.relativePath,
+          fileSignature: item.entry.fileSignature,
+          sourceMissing: false,
+        });
+      }
+
+      const refreshedByTrackId = new Map(prepared.map((item) => [item.entry.trackId, item]));
+      setTracks((prev) =>
+        prev.map((trk) => {
+          const item = refreshedByTrackId.get(trk.id);
+          if (!item) return trk;
+          return {
+            ...trk,
+            ...(item.metadata ?? {}),
+            objectUrl: item.objectUrl,
+            relativePath: item.entry.relativePath,
+            fileSignature: item.entry.fileSignature,
+            sourceMissing: false,
+          };
+        })
+      );
+    },
+    [sampleRate]
+  );
+
   const scanDirectoryHandle = useCallback(
     async (folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean): Promise<boolean> => {
       if (!folder.handle) return false;
@@ -704,57 +780,17 @@ export function useLocalLibrary({
           })),
       });
 
-      const refreshEntries = [...presence.relink, ...presence.edited];
-      if (refreshEntries.length > 0) {
-        const prepared = await Promise.all(
-          refreshEntries.map(async (entry) => {
-            const previous = tracksRef.current.find((trk) => trk.id === entry.trackId);
-            // A signature-only upgrade reuses the URL that is already playing;
-            // a real edit needs a fresh snapshot of the file.
-            const objectUrl =
-              previous?.objectUrl && !entry.metadataChanged
-                ? previous.objectUrl
-                : URL.createObjectURL(entry.file);
-            const metadata = entry.metadataChanged
-              ? await readRefreshedTrackMetadata({
-                  file: entry.file,
-                  objectUrl,
-                  fallbackSampleRate: sampleRate,
-                })
-              : null;
-            return { entry, objectUrl, metadata, previousUrl: previous?.objectUrl };
-          })
-        );
-
-        for (const item of prepared) {
-          if (item.previousUrl && item.previousUrl !== item.objectUrl) {
-            URL.revokeObjectURL(item.previousUrl);
-          }
-          void updateLocalTrackMetadata(item.entry.trackId, {
-            ...(item.metadata ?? {}),
-            relativePath: item.entry.relativePath,
-            fileSignature: item.entry.fileSignature,
-            sourceMissing: false,
-          });
-        }
-
-        const refreshedByTrackId = new Map(
-          prepared.map((item) => [item.entry.trackId, item])
-        );
-        setTracks((prev) =>
-          prev.map((trk) => {
-            const item = refreshedByTrackId.get(trk.id);
-            if (!item) return trk;
-            return {
-              ...trk,
-              ...(item.metadata ?? {}),
-              objectUrl: item.objectUrl,
-              relativePath: item.entry.relativePath,
-              fileSignature: item.entry.fileSignature,
-              sourceMissing: false,
-            };
-          })
-        );
+      // Most passes touch a handful of files and can update them right away.
+      // A pass that changes many at once (a folder copied over the library) is
+      // held back: rereading all of it would stall the UI and cut playback.
+      const plan = planPresenceRefresh(presence.edited);
+      await applyPresenceRefresh([...presence.relink, ...plan.apply], true);
+      if (plan.pending.length > 0) {
+        setBulkRefreshEntries((prev) => {
+          const merged = new Map(prev.map((entry) => [entry.trackId, entry]));
+          plan.pending.forEach((entry) => merged.set(entry.trackId, entry));
+          return [...merged.values()];
+        });
       }
 
       if (presence.missingTrackIds.length > 0) {
@@ -780,9 +816,30 @@ export function useLocalLibrary({
       setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
       return true;
     },
-    [handleFilesSelected, sampleRate]
+    [applyPresenceRefresh, handleFilesSelected]
   );
   scanDirectoryHandleRef.current = scanDirectoryHandle;
+
+  const handleAcceptBulkRefresh = useCallback(async () => {
+    const entries = bulkRefreshEntriesRef.current;
+    if (entries.length === 0) return;
+    setBulkRefreshEntries([]);
+    setIsScanningLibrary(true);
+    try {
+      await applyPresenceRefresh(entries, true);
+    } finally {
+      setIsScanningLibrary(false);
+    }
+  }, [applyPresenceRefresh]);
+
+  const handleDismissBulkRefresh = useCallback(() => {
+    const entries = bulkRefreshEntriesRef.current;
+    if (entries.length === 0) return;
+    setBulkRefreshEntries([]);
+    // The files did change on disk; only the reread is skipped. Storing the new
+    // signature keeps the same files from being offered again on every scan.
+    void applyPresenceRefresh(entries, false);
+  }, [applyPresenceRefresh]);
 
   const handleAddLibraryFolder = useCallback(async () => {
     const picked = await pickDirectoryHandle();
@@ -1078,6 +1135,9 @@ export function useLocalLibrary({
     libraryFolders,
     isScanningLibrary,
     libraryPermissionPending,
+    bulkRefreshPendingCount: bulkRefreshEntries.length,
+    handleAcceptBulkRefresh,
+    handleDismissBulkRefresh,
     includeSubfolders,
     autoScanFolders,
     autoFetchMetadata,

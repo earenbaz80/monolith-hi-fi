@@ -144,6 +144,9 @@ const zh: Translations = {
       permissionAction: '允许并扫描',
       missingBadge: '缺失',
       missingBadgeHint: '文件已不在关联文件夹中；文件恢复后请重新扫描',
+      bulkRefreshTitle: '磁盘上有 {n} 个文件发生变化。要重新读取元数据吗？',
+      bulkRefreshAction: '重新读取',
+      bulkRefreshDismiss: '保留当前数据',
     },
     eq: {
       title: '10段参量均衡器',

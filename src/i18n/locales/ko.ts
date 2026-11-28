@@ -144,6 +144,9 @@ const ko: Translations = {
       permissionAction: '허용하고 스캔',
       missingBadge: '없음',
       missingBadgeHint: '연결된 폴더에 파일이 없습니다. 파일이 돌아오면 다시 스캔하세요',
+      bulkRefreshTitle: '디스크에서 {n}개 파일이 변경되었습니다. 메타데이터를 다시 읽을까요?',
+      bulkRefreshAction: '다시 읽기',
+      bulkRefreshDismiss: '현재 데이터 유지',
     },
     eq: {
       title: '10밴드 파라메트릭 이퀄라이저',
