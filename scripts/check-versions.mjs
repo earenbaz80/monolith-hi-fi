@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails when the version sources disagree with each other.
+ * Fails when a version source is malformed or the sources disagree with each other.
  *
  * The version is written in five places: package.json, src/config/appInfo.ts,
  * public/version.json, android/app/build.gradle and the iOS project. Nothing
@@ -115,36 +115,74 @@ all(
 ).forEach((value, index) => builds.push([`pbxproj CURRENT_PROJECT_VERSION #${index + 1}`, value]));
 
 /**
- * Echoes the values and records one problem per field whose values disagree.
- * `numeric` compares build numbers as numbers so "02" and "2" do not differ.
+ * Semantic version, as semver.org defines it: MAJOR.MINOR.PATCH, each without
+ * leading zeros, plus optional pre-release (-rc.1) and build metadata (+5).
+ * Equality alone is not enough: "1.0.1.0" or "banana" in all five files would
+ * agree with each other and still be rejected by the stores.
  */
-function compare(label, entries, numeric) {
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+/** Build number: App Store Connect and Play require a positive integer. */
+const POSITIVE_INTEGER = /^\d+$/;
+
+/**
+ * Echoes the values, then records a problem for each malformed value and one
+ * more if the well-formed ones disagree. `normalize` decides equality, so build
+ * numbers compare as numbers ("02" and "2" are the same build, "0" is invalid).
+ */
+function compare(label, entries, normalize, isValid, expectation) {
   const known = entries.filter(([, value]) => value !== null && value !== undefined);
+  const valid = [];
   for (const [source, value] of known) {
-    console.log(`${label.padEnd(8)} ${String(value).padEnd(10)} ${source}`);
+    const ok = isValid(value);
+    console.log(`${label.padEnd(8)} ${String(value).padEnd(10)} ${source}${ok ? '' : '  <-- invalid'}`);
+    if (ok) valid.push([source, value]);
+    else problems.push(`${label}: ${source} has the malformed value "${value}" (${expectation})`);
   }
-  const normalize = (value) => {
-    if (!numeric) return String(value);
-    const number = Number(value);
-    return Number.isFinite(number) ? number : String(value);
-  };
-  const distinct = new Set(known.map(([, value]) => normalize(value)));
+  const distinct = new Set(valid.map(([, value]) => normalize(value)));
   if (distinct.size > 1) {
     problems.push(
-      `${label}: sources disagree -> ${known.map(([s, v]) => `${s}=${v}`).join(', ')}`,
+      `${label}: sources disagree -> ${valid.map(([s, v]) => `${s}=${v}`).join(', ')}`,
     );
   }
-  return [...distinct];
+  return valid.map(([, value]) => value);
 }
 
-const versionValues = compare('version', versions, false);
-compare('build', builds, true);
+const isValidVersion = (value) => SEMVER.test(String(value).trim());
+const isValidBuild = (value) => {
+  const text = String(value).trim();
+  return POSITIVE_INTEGER.test(text) && Number(text) >= 1;
+};
+
+/** "02" and "2" are the same build; a non-numeric value is never grouped. */
+const buildIdentity = (value) => {
+  const text = String(value).trim();
+  return POSITIVE_INTEGER.test(text) ? String(Number(text)) : text;
+};
+
+const versionValues = compare(
+  'version',
+  versions,
+  (value) => String(value).trim(),
+  isValidVersion,
+  'expected MAJOR.MINOR.PATCH, e.g. 1.0.1',
+);
+compare(
+  'build',
+  builds,
+  buildIdentity,
+  isValidBuild,
+  'expected an integer >= 1, e.g. 2',
+);
 
 if (problems.length > 0) {
-  console.error('\nFAILED: the version sources are not consistent.');
+  console.error('\nFAILED: the version sources are not valid or not consistent.');
   for (const problem of problems) console.error(`  - ${problem}`);
   console.error('\nUpdate every source to the same value (see scripts/check-versions.mjs).');
   process.exit(1);
 }
 
-console.log(`\nOK: version ${versionValues[0]} in ${versions.length} sources, build number consistent.`);
+console.log(
+  `\nOK: version ${versionValues[0]} in ${versions.length} sources, build number a positive integer.`,
+);
