@@ -313,6 +313,10 @@ const fr: Translations = {
       tracksCountLabel: '{n} pistes',
       lastScanLabel: 'Dernière analyse',
       neverScanned: 'Jamais analysé',
+      removeFolderQuestion: 'Que faire des {n} pistes de ce dossier ?',
+      removeFolderWithTracks: 'Retirer dossier et pistes',
+      removeFolderKeepTracks: 'Retirer le dossier seulement',
+      removeFolderCancel: 'Annuler',
     },
   };
 

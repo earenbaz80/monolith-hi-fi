@@ -17,6 +17,17 @@ export function selectMissingTrackIds(
 }
 
 /**
+ * Tracks that came from a linked folder. Once the folder is unlinked they can
+ * never be rescanned, so the caller decides whether they leave with it.
+ */
+export function selectFolderTrackIds(
+  tracks: Pick<Track, 'id' | 'sourceFolderId'>[],
+  folderId: string
+): string[] {
+  return tracks.filter((track) => track.sourceFolderId === folderId).map((track) => track.id);
+}
+
+/**
  * Playlists keep their name and order; only the removed ids leave, and only the
  * lists that actually held one are marked as updated.
  */

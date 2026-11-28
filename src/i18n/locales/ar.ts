@@ -313,6 +313,10 @@ const ar: Translations = {
       tracksCountLabel: '{n} مقاطع',
       lastScanLabel: 'آخر فحص',
       neverScanned: 'لم يُفحص بعد',
+      removeFolderQuestion: 'ماذا نفعل بمقاطع هذا المجلد ({n})؟',
+      removeFolderWithTracks: 'إزالة المجلد والمقاطع',
+      removeFolderKeepTracks: 'إزالة المجلد فقط',
+      removeFolderCancel: 'إلغاء',
     },
   };
 

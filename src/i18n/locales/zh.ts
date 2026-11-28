@@ -313,6 +313,10 @@ const zh: Translations = {
       tracksCountLabel: '{n} 首',
       lastScanLabel: '上次扫描',
       neverScanned: '未扫描',
+      removeFolderQuestion: '如何处理此文件夹的 {n} 首歌曲？',
+      removeFolderWithTracks: '移除文件夹和歌曲',
+      removeFolderKeepTracks: '仅移除文件夹',
+      removeFolderCancel: '取消',
     },
   };
 

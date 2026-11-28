@@ -313,6 +313,10 @@ const hi: Translations = {
       tracksCountLabel: '{n} ट्रैक',
       lastScanLabel: 'अंतिम स्कैन',
       neverScanned: 'स्कैन नहीं हुआ',
+      removeFolderQuestion: 'इस फ़ोल्डर के {n} ट्रैक का क्या करें?',
+      removeFolderWithTracks: 'फ़ोल्डर और ट्रैक हटाएं',
+      removeFolderKeepTracks: 'केवल फ़ोल्डर हटाएं',
+      removeFolderCancel: 'रद्द करें',
     },
   };
 

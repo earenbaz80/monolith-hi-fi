@@ -352,5 +352,9 @@ export interface Translations {
     tracksCountLabel: string;
     lastScanLabel: string;
     neverScanned: string;
+    removeFolderQuestion: string;
+    removeFolderWithTracks: string;
+    removeFolderKeepTracks: string;
+    removeFolderCancel: string;
   };
 }

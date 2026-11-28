@@ -313,6 +313,10 @@ const ko: Translations = {
       tracksCountLabel: '{n}곡',
       lastScanLabel: '최근 스캔',
       neverScanned: '미실행',
+      removeFolderQuestion: '이 폴더의 {n}곡을 어떻게 할까요?',
+      removeFolderWithTracks: '폴더와 곡 삭제',
+      removeFolderKeepTracks: '폴더만 삭제',
+      removeFolderCancel: '취소',
     },
   };
 

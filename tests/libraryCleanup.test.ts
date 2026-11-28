@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   prunePlaylists,
   pruneRecentHistory,
+  selectFolderTrackIds,
   selectMissingTrackIds,
 } from '../src/services/libraryCleanup';
 import type { Playlist, RecentPlaybackEntry } from '../src/types/audio';
@@ -30,6 +31,31 @@ describe('selectMissingTrackIds', () => {
 
   it('returns nothing for an empty library', () => {
     expect(selectMissingTrackIds([])).toEqual([]);
+  });
+});
+
+describe('selectFolderTrackIds', () => {
+  it('picks the tracks of that folder, in library order', () => {
+    expect(
+      selectFolderTrackIds(
+        [
+          { id: 'a', sourceFolderId: 'carpeta-1' },
+          { id: 'b', sourceFolderId: 'carpeta-2' },
+          { id: 'c', sourceFolderId: 'carpeta-1' },
+        ],
+        'carpeta-1'
+      )
+    ).toEqual(['a', 'c']);
+  });
+
+  it('does not match a folder whose id merely starts the same', () => {
+    expect(
+      selectFolderTrackIds([{ id: 'a', sourceFolderId: 'carpeta-10' }], 'carpeta-1')
+    ).toEqual([]);
+  });
+
+  it('leaves out tracks with no folder', () => {
+    expect(selectFolderTrackIds([{ id: 'suelta' }], 'carpeta-1')).toEqual([]);
   });
 });
 

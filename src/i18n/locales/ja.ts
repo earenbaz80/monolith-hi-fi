@@ -313,6 +313,10 @@ const ja: Translations = {
       tracksCountLabel: '{n} 曲',
       lastScanLabel: '最終スキャン',
       neverScanned: '未スキャン',
+      removeFolderQuestion: 'このフォルダの {n} 曲をどうしますか？',
+      removeFolderWithTracks: 'フォルダと曲を削除',
+      removeFolderKeepTracks: 'フォルダのみ削除',
+      removeFolderCancel: 'キャンセル',
     },
   };
 

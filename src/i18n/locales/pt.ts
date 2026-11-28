@@ -313,6 +313,10 @@ const pt: Translations = {
       tracksCountLabel: '{n} faixas',
       lastScanLabel: 'Último scan',
       neverScanned: 'Não escaneado',
+      removeFolderQuestion: 'O que fazer com as {n} faixas desta pasta?',
+      removeFolderWithTracks: 'Remover pasta e faixas',
+      removeFolderKeepTracks: 'Remover apenas a pasta',
+      removeFolderCancel: 'Cancelar',
     },
   };
 

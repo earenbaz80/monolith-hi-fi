@@ -1435,7 +1435,9 @@ function MonolithApp() {
             onAddLibraryPath={(pathLabel) => void handleAddLibraryPath(pathLabel)}
             onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
             onScanAllFolders={() => void handleScanAllFolders()}
-            onRemoveLibraryFolder={(folderId) => void handleRemoveLibraryFolder(folderId)}
+            onRemoveLibraryFolder={(folderId, options) =>
+              void handleRemoveLibraryFolder(folderId, options)
+            }
             onTriggerImportFiles={() => fileInputRef.current?.click()}
             autoCheckEnabled={autoUpdateCheck}
             onToggleAutoCheck={handleToggleAutoUpdateCheck}

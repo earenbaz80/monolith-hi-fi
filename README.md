@@ -111,6 +111,9 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   recientes en un solo paso (`libraryCleanup.ts`). Si la carpeta vinculada cambia de ruta y se
   vuelve a elegir, las pistas faltantes se reubican emparejándolas por nombre y tamaño
   (`libraryRelocation.ts`) y conservan su id, así que listas e historial siguen apuntando a ellas.
+  Quitar una carpeta vinculada pregunta qué hacer con sus pistas: si se elige quitarlas, se borran
+  con su registro, sus listas y el historial (`selectFolderTrackIds`), en lugar de quedar sin
+  carpeta y fuera de todo escaneo; la otra opción las deja en la biblioteca tal cual.
   La cola de reproducción saltea las pistas faltantes al avanzar, retroceder o barajar
   (`utils/playbackQueue.ts`), en lugar de entregarle al motor un archivo que ya no está, y pedir
   una pista faltante (fila, traspaso desde la biblioteca, play sobre la actual) salta a la siguiente

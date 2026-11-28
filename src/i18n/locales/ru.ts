@@ -313,6 +313,10 @@ const ru: Translations = {
       tracksCountLabel: '{n} треков',
       lastScanLabel: 'Скан',
       neverScanned: 'Не сканировалось',
+      removeFolderQuestion: 'Что сделать с {n} треками этой папки?',
+      removeFolderWithTracks: 'Удалить папку и треки',
+      removeFolderKeepTracks: 'Удалить только папку',
+      removeFolderCancel: 'Отмена',
     },
   };
 

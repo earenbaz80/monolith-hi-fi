@@ -93,7 +93,7 @@ interface SettingsModalProps {
   onAddLibraryPath: (pathLabel: string) => void;
   onRescanFolder: (folderId: string) => void;
   onScanAllFolders: () => void;
-  onRemoveLibraryFolder: (folderId: string) => void;
+  onRemoveLibraryFolder: (folderId: string, options?: { removeTracks?: boolean }) => void;
   onTriggerImportFiles: () => void;
   autoCheckEnabled: boolean;
   onToggleAutoCheck: () => void;
@@ -171,6 +171,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [feedDraft, setFeedDraft] = useState(updateFeedUrl);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
+  const [confirmingFolderRemovalId, setConfirmingFolderRemovalId] = useState<string | null>(null);
   const [pathDraft, setPathDraft] = useState('');
   const crossfadeId = useId();
   const outputSelectId = useId();
@@ -942,10 +943,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }
 
                       return (
-                        <div
-                          key={folder.id}
-                          className="py-2.5 flex items-center justify-between gap-2.5"
-                        >
+                        <div key={folder.id} className="py-2.5">
+                          <div className="flex items-center justify-between gap-2.5">
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <Folder className="w-4 h-4 text-[var(--signal)] mt-0.5 shrink-0" />
                             <div className="min-w-0 flex-1">
@@ -992,7 +991,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                             <button
                               type="button"
-                              onClick={() => onRemoveLibraryFolder(folder.id)}
+                              onClick={() => setConfirmingFolderRemovalId(folder.id)}
                               title={t.settings.removeFolder}
                               aria-label={t.settings.removeFolder}
                               className="p-1.5 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
@@ -1000,6 +999,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
+                          </div>
+
+                          {confirmingFolderRemovalId === folder.id && (
+                            <div className="mt-2 ml-6 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] text-neutral-500 dark:text-neutral-400 mr-1">
+                                {t.settings.removeFolderQuestion.replace(
+                                  '{n}',
+                                  String(folder.trackCount)
+                                )}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmingFolderRemovalId(null);
+                                  onRemoveLibraryFolder(folder.id, { removeTracks: true });
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/40 hover:bg-red-500/20 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                {t.settings.removeFolderWithTracks}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmingFolderRemovalId(null);
+                                  onRemoveLibraryFolder(folder.id);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                {t.settings.removeFolderKeepTracks}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingFolderRemovalId(null)}
+                                title={t.settings.removeFolderCancel}
+                                aria-label={t.settings.removeFolderCancel}
+                                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}

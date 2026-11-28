@@ -313,6 +313,10 @@ const de: Translations = {
       tracksCountLabel: '{n} Titel',
       lastScanLabel: 'Letzter Scan',
       neverScanned: 'Nicht gescannt',
+      removeFolderQuestion: 'Was soll mit den {n} Titeln dieses Ordners passieren?',
+      removeFolderWithTracks: 'Ordner und Titel entfernen',
+      removeFolderKeepTracks: 'Nur Ordner entfernen',
+      removeFolderCancel: 'Abbrechen',
     },
   };
 
