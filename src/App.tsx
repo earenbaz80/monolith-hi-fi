@@ -50,6 +50,7 @@ import {
 } from './utils/outputDevices';
 import { isNativeShell } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
+import { DEFAULT_WAVE_STYLE, parseWaveStyle, WaveStyle } from './utils/waveStyle';
 
 // Secondary views are split into their own chunks: the player deck is the only
 // screen needed for first paint, and each panel is a large tree of its own.
@@ -101,6 +102,7 @@ const AUTO_UPDATE_STORAGE_KEY = 'monolith-auto-update-v1';
 const UPDATE_FEED_STORAGE_KEY = 'monolith-update-feed-v1';
 const HAPTIC_FEEDBACK_STORAGE_KEY = 'monolith-haptic-feedback-v1';
 const DOCK_FLOATING_STORAGE_KEY = 'monolith-dock-floating-v1';
+const WAVE_STYLE_STORAGE_KEY = 'monolith-wave-style-v1';
 const OLED_DEPTH_STORAGE_KEY = 'monolith-oled-depth-v1';
 // Shared idle frame: analyser callbacks run every animation frame, so returning a
 // fresh buffer per call would allocate thousands of arrays per minute.
@@ -589,6 +591,22 @@ function MonolithApp() {
   const handleToggleHapticFeedback = useCallback(() => {
     setHapticFeedback((prev) => !prev);
   }, []);
+
+  const [waveStyle, setWaveStyle] = useState<WaveStyle>(() => {
+    try {
+      return parseWaveStyle(localStorage.getItem(WAVE_STYLE_STORAGE_KEY));
+    } catch {
+      return DEFAULT_WAVE_STYLE;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WAVE_STYLE_STORAGE_KEY, waveStyle);
+    } catch {
+      // ignore storage errors
+    }
+  }, [waveStyle]);
   const [dockFloatingBevels, setDockFloatingBevels] = useState<boolean>(() =>
     loadInitialBooleanSetting(DOCK_FLOATING_STORAGE_KEY, false)
   );
@@ -1047,6 +1065,8 @@ function MonolithApp() {
                       track={currentTrack}
                       isPlaying={isPlaying}
                       getSpectrumData={getSpectrum}
+                      getWaveformData={getWaveform}
+                      waveStyle={waveStyle}
                       currentTime={currentTime}
                       duration={duration}
                       onSeek={handleSeek}
@@ -1475,6 +1495,8 @@ function MonolithApp() {
             onClose={() => setIsSettingsOpen(false)}
             theme={theme}
             onSetTheme={setTheme}
+            waveStyle={waveStyle}
+            onSetWaveStyle={setWaveStyle}
             hapticFeedback={hapticFeedback}
             onToggleHapticFeedback={handleToggleHapticFeedback}
             dockFloatingBevels={dockFloatingBevels}

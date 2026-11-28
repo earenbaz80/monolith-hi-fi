@@ -22,12 +22,17 @@ import { useI18n } from '../context/LanguageContext';
 import { AutoScrollText } from './AutoScrollText';
 import { WaveStrip } from './WaveStrip';
 import { formatTime } from '../utils/formatTime';
+import { WaveStyle } from '../utils/waveStyle';
 
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
   /** Frequency bins for the analyzer painted behind the dock. */
   getSpectrumData: () => Uint8Array;
+  /** Time-domain samples, used by the trace styles. */
+  getWaveformData: () => Uint8Array;
+  /** Shape of the dock analyzer, chosen in Settings. */
+  waveStyle: WaveStyle;
   currentTime: number;
   duration: number;
   onSeek: (seconds: number) => void;
@@ -66,6 +71,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   track,
   isPlaying,
   getSpectrumData,
+  getWaveformData,
+  waveStyle,
   currentTime,
   duration,
   onSeek,
@@ -859,6 +866,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         >
           <WaveStrip
             getSpectrumData={getSpectrumData}
+            getWaveformData={getWaveformData}
+            style={waveStyle}
             isPlaying={isPlaying}
             throttled={deepOledActive}
           />

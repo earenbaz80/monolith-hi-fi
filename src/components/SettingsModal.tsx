@@ -36,6 +36,7 @@ import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
+import { WAVE_STYLES, WaveStyle } from '../utils/waveStyle';
 import type { LibraryBackupStatus } from '../utils/libraryBackup';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
@@ -44,6 +45,58 @@ export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 const THEME_BRAND: Record<'phosphor' | 'amber', string> = {
   phosphor: 'CRT Phosphor',
   amber: 'CRT Amber',
+};
+
+const WAVE_STYLE_LABEL: Record<
+  WaveStyle,
+  'waveStyleBars' | 'waveStyleMirror' | 'waveStyleLed' | 'waveStyleScope' | 'waveStyleRibbon'
+> = {
+  bars: 'waveStyleBars',
+  mirror: 'waveStyleMirror',
+  led: 'waveStyleLed',
+  scope: 'waveStyleScope',
+  ribbon: 'waveStyleRibbon',
+};
+
+/** Tiny shape previews: the choice is visual, so a label alone would not do. */
+const WAVE_GLYPHS: Record<WaveStyle, React.ReactNode> = {
+  bars: (
+    <g>
+      <rect x="2" y="9" width="2" height="7" />
+      <rect x="6" y="5" width="2" height="11" />
+      <rect x="10" y="7" width="2" height="9" />
+      <rect x="14" y="3" width="2" height="13" />
+      <rect x="18" y="8" width="1.5" height="8" />
+    </g>
+  ),
+  mirror: (
+    <g>
+      <rect x="2" y="7" width="2" height="6" />
+      <rect x="2" y="2.5" width="2" height="3" />
+      <rect x="2" y="14.5" width="2" height="3" />
+      <rect x="7" y="4" width="2" height="12" />
+      <rect x="12" y="6.5" width="2" height="7" />
+      <rect x="17" y="5" width="2" height="10" />
+    </g>
+  ),
+  led: (
+    <g>
+      <rect x="3" y="4" width="2" height="2" />
+      <rect x="3" y="8" width="2" height="2" />
+      <rect x="3" y="12" width="2" height="2" />
+      <rect x="8" y="2" width="2" height="2" />
+      <rect x="8" y="6" width="2" height="2" />
+      <rect x="8" y="10" width="2" height="2" />
+      <rect x="8" y="14" width="2" height="2" />
+      <rect x="13" y="5" width="2" height="2" />
+      <rect x="13" y="9" width="2" height="2" />
+      <rect x="13" y="13" width="2" height="2" />
+      <rect x="18" y="7" width="1.5" height="2" />
+      <rect x="18" y="11" width="1.5" height="2" />
+    </g>
+  ),
+  scope: <polyline points="1,11 4,5 7,14 10,7 13,13 16,6 19,10" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />,
+  ribbon: <path d="M1 10 L5 5 L9 12 L13 7 L19 10 L13 14 L9 9 L5 15 Z" />,
 };
 
 const THEME_SWATCHES: { id: ThemeId; chassis: string; accent: string }[] = [
@@ -59,6 +112,8 @@ interface SettingsModalProps {
   onClose: () => void;
   theme: ThemeId;
   onSetTheme: (theme: ThemeId) => void;
+  waveStyle: WaveStyle;
+  onSetWaveStyle: (style: WaveStyle) => void;
   hapticFeedback: boolean;
   onToggleHapticFeedback: () => void;
   dockFloatingBevels: boolean;
@@ -123,6 +178,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   theme,
   onSetTheme,
+  waveStyle,
+  onSetWaveStyle,
   hapticFeedback,
   onToggleHapticFeedback,
   dockFloatingBevels,
@@ -485,6 +542,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                         />
                         <span className="truncate">{themeLabel(option.id)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Dock analyzer shape */}
+              <div className="py-3.5">
+                <div className="text-xs font-semibold">{t.settings.waveStyleLabel}</div>
+
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {WAVE_STYLES.map((styleId) => {
+                    const active = styleId === waveStyle;
+                    return (
+                      <button
+                        key={styleId}
+                        type="button"
+                        onClick={() => onSetWaveStyle(styleId)}
+                        aria-pressed={active}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--signal)] bg-white dark:bg-[#090A0C] text-[#111317] dark:text-white shadow-sm'
+                            : 'border-transparent bg-[#E2E5EC] dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 20 20"
+                          className={`w-4 h-4 shrink-0 ${active ? 'text-[var(--signal)]' : 'text-current'}`}
+                          fill="currentColor"
+                        >
+                          {WAVE_GLYPHS[styleId]}
+                        </svg>
+                        <span className="truncate">{t.settings[WAVE_STYLE_LABEL[styleId]]}</span>
                       </button>
                     );
                   })}

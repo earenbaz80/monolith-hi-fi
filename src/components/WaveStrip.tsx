@@ -1,10 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { fitCanvas, watchCanvasSize } from '../utils/canvasSurface';
 import { themeSignal, themeSignalAlpha } from '../utils/theme';
+import { WaveStyle } from '../utils/waveStyle';
 
 interface WaveStripProps {
   /** Frequency bins, asked once per frame; the engine owns the analyser. */
   getSpectrumData: () => Uint8Array;
+  /** Time-domain samples (128 = silence), for the trace styles. */
+  getWaveformData: () => Uint8Array;
+  style: WaveStyle;
   isPlaying: boolean;
   /**
    * Deep OLED drops frames to save battery. Required on purpose: the OLED strip
@@ -28,15 +32,181 @@ const BIN_GAIN = 1.1;
 /** Deep OLED frame budget, in ms. */
 const THROTTLE_MS = 165;
 
+interface Frame {
+  width: number;
+  height: number;
+}
+
+/** Normalised bar level for bin `index`, resting when nothing is playing. */
+function barLevel(spectrum: Uint8Array, index: number, playing: boolean): number {
+  const binIndex = Math.min(spectrum.length - 1, Math.floor(Math.pow(index / BARS, 1.35) * 64));
+  if (!playing) return RESTING_BAR;
+  return Math.min(1, Math.pow((spectrum[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN);
+}
+
+/** Vertical gradient shared by every shape: dense at the base, bright at the tip. */
+function signalGradient(
+  ctx: CanvasRenderingContext2D,
+  { height }: Frame,
+  playing: boolean
+): CanvasGradient {
+  const gradient = ctx.createLinearGradient(0, height, 0, 0);
+  gradient.addColorStop(0, themeSignalAlpha(playing ? 0.14 : 0.24));
+  gradient.addColorStop(0.5, themeSignalAlpha(playing ? 0.5 : 0.4));
+  gradient.addColorStop(1, themeSignal());
+  return gradient;
+}
+
+/** Bottom-anchored comb. */
+function paintBars(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+  const { width, height } = frame;
+  const gap = 2;
+  const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
+  ctx.fillStyle = signalGradient(ctx, frame, playing);
+
+  for (let i = 0; i < BARS; i++) {
+    const raw = barLevel(spectrum, i, playing);
+    const barH = Math.max(1.5, raw * (height - 6));
+    ctx.fillRect(i * (barWidth + gap), height - barH, barWidth, barH);
+  }
+}
+
+/** The same comb reflected around the middle, with a hairline axis. */
+function paintMirror(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+  const { width, height } = frame;
+  const gap = 2;
+  const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
+  const axis = height / 2;
+  ctx.fillStyle = signalGradient(ctx, frame, playing);
+
+  for (let i = 0; i < BARS; i++) {
+    const raw = barLevel(spectrum, i, playing);
+    // Height is the half strip, so the reflected shape never eats the axis.
+    const barH = Math.max(1, raw * (axis - 4));
+    const x = i * (barWidth + gap);
+    ctx.fillRect(x, axis - barH, barWidth, barH);
+    ctx.fillRect(x, axis, barWidth, barH);
+  }
+
+  ctx.fillStyle = themeSignalAlpha(playing ? 0.35 : 0.22);
+  ctx.fillRect(0, Math.round(axis), width, 1);
+}
+
+/** Segmented columns: a VU ladder instead of a continuous bar. */
+function paintLed(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+  const { width, height } = frame;
+  const gap = 2;
+  const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
+  const step = 3;
+  const blockHeight = 2;
+
+  for (let i = 0; i < BARS; i++) {
+    const raw = barLevel(spectrum, i, playing);
+    const litHeight = Math.max(blockHeight, raw * (height - 6));
+    const x = i * (barWidth + gap);
+    for (let y = height - blockHeight; y > height - litHeight - blockHeight; y -= step) {
+      // Blocks brighten towards the tip, which is where the eye lands.
+      const depth = (height - y) / Math.max(1, height);
+      ctx.fillStyle = themeSignalAlpha(Math.min(0.95, 0.2 + depth * 0.9));
+      ctx.fillRect(x, y, barWidth, blockHeight);
+    }
+  }
+}
+
+/** Samples of the time domain as y positions across the strip. */
+function tracePoints(wave: Uint8Array, frame: Frame): { x: number; y: number }[] {
+  const { width, height } = frame;
+  const axis = height / 2;
+  const amplitude = axis - 4;
+  const count = Math.min(wave.length, 96);
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const sample = ((wave[i] ?? 128) - 128) / 128;
+    points.push({ x: (i / (count - 1)) * width, y: axis - sample * amplitude });
+  }
+  return points;
+}
+
+function strokeTrace(
+  ctx: CanvasRenderingContext2D,
+  points: { x: number; y: number }[],
+  color: string,
+  lineWidth: number,
+  blur: number
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    if (index === 0) ctx.moveTo(point.x, point.y);
+    else ctx.lineTo(point.x, point.y);
+  });
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+/** One glowing oscilloscope line. */
+function paintScope(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  wave: Uint8Array,
+  playing: boolean
+): void {
+  const points = tracePoints(wave, frame);
+  const accent = themeSignal();
+  // A soft pass underneath reads as phosphor; the crisp pass on top keeps it sharp.
+  strokeTrace(ctx, points, themeSignalAlpha(playing ? 0.22 : 0.16), 5, 10);
+  strokeTrace(ctx, points, accent, 1.5, 4);
+
+  ctx.fillStyle = themeSignalAlpha(0.28);
+  ctx.fillRect(0, Math.round(frame.height / 2), frame.width, 1);
+}
+
+/** The trace mirrored into a filled band. */
+function paintRibbon(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  wave: Uint8Array,
+  playing: boolean
+): void {
+  const points = tracePoints(wave, frame);
+  const axis = frame.height / 2;
+  const gradient = ctx.createLinearGradient(0, 0, 0, frame.height);
+  gradient.addColorStop(0, themeSignalAlpha(playing ? 0.5 : 0.34));
+  gradient.addColorStop(0.5, themeSignalAlpha(playing ? 0.16 : 0.12));
+  gradient.addColorStop(1, themeSignalAlpha(playing ? 0.5 : 0.34));
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  points.forEach((point) => ctx.lineTo(point.x, point.y));
+  for (let i = points.length - 1; i >= 0; i--) {
+    ctx.lineTo(points[i].x, axis + (axis - points[i].y));
+  }
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  strokeTrace(ctx, points, themeSignal(), 1.25, 6);
+}
+
 /**
- * Spectrum bars for use as a layer, not as a row.
+ * Spectrum bars and waveform traces for use as a layer, not as a row.
  *
  * The OLED used to own a 40px band for this, which is exactly the height the
  * short-screen layout needed back. As the background of a box the caller sizes
- * it costs no layout at all: the bars grow from the bottom edge of that box and
- * a paused track paints a resting comb instead of waking the loop for nothing.
+ * it costs no layout at all: shapes grow from the edges of that box and a paused
+ * track paints a resting comb (or a flat trace) instead of waking the loop for
+ * nothing.
  */
-export const WaveStrip: React.FC<WaveStripProps> = ({ getSpectrumData, isPlaying, throttled }) => {
+export const WaveStrip: React.FC<WaveStripProps> = ({
+  getSpectrumData,
+  getWaveformData,
+  style,
+  isPlaying,
+  throttled,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -60,31 +230,17 @@ export const WaveStrip: React.FC<WaveStripProps> = ({ getSpectrumData, isPlaying
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      const data = getSpectrumData();
-      const gap = 2;
-      const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
-      // Canvas cannot resolve CSS variables, so the accent comes resolved.
-      const accentColor = themeSignal();
-      // The strip is the dock's background and its bottom 15px are the button
-      // labels, so the bars fade into that band instead of printing over it: a
-      // flat tint was legible on paper and unreadable over real audio.
-      const barGradient = ctx.createLinearGradient(0, height, 0, 0);
-      barGradient.addColorStop(0, themeSignalAlpha(isPlaying ? 0.14 : 0.24));
-      barGradient.addColorStop(0.5, themeSignalAlpha(isPlaying ? 0.5 : 0.4));
-      barGradient.addColorStop(1, accentColor);
-
-      ctx.fillStyle = barGradient;
-
-      for (let i = 0; i < BARS; i++) {
-        const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / BARS, 1.35) * 64));
-        // A paused analyser returns near-zero bins, which would leave the strip
-        // empty, so silence gets the resting comb instead of a void.
-        const raw = isPlaying
-          ? Math.min(1, Math.pow((data[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN)
-          : RESTING_BAR;
-        const barH = Math.max(1.5, raw * (height - 6));
-
-        ctx.fillRect(i * (barWidth + gap), height - barH, barWidth, barH);
+      const frame: Frame = { width, height };
+      if (style === 'bars') {
+        paintBars(ctx, frame, getSpectrumData(), isPlaying);
+      } else if (style === 'mirror') {
+        paintMirror(ctx, frame, getSpectrumData(), isPlaying);
+      } else if (style === 'led') {
+        paintLed(ctx, frame, getSpectrumData(), isPlaying);
+      } else {
+        const wave = getWaveformData();
+        if (style === 'scope') paintScope(ctx, frame, wave, isPlaying);
+        else paintRibbon(ctx, frame, wave, isPlaying);
       }
 
       ctx.restore();
@@ -120,7 +276,7 @@ export const WaveStrip: React.FC<WaveStripProps> = ({ getSpectrumData, isPlaying
       window.clearTimeout(timeoutId);
       stopWatchingSize();
     };
-  }, [getSpectrumData, isPlaying, throttled]);
+  }, [getSpectrumData, getWaveformData, isPlaying, style, throttled]);
 
   return <canvas ref={canvasRef} className="w-full h-full block" aria-hidden="true" />;
 };

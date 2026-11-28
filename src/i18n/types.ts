@@ -323,6 +323,12 @@ export interface Translations {
     appearanceTitle: string;
     themeLabel: string;
     themeDark: string;
+    waveStyleLabel: string;
+    waveStyleBars: string;
+    waveStyleMirror: string;
+    waveStyleLed: string;
+    waveStyleScope: string;
+    waveStyleRibbon: string;
     themeLight: string;
     deepOledLabel: string;
     deepOledDesc: string;
