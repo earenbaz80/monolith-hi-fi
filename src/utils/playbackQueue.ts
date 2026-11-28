@@ -46,6 +46,37 @@ export function findPlayableTrack<T extends QueueTrackLike>({
   return null;
 }
 
+export interface ResolvePlayableInput<T extends QueueTrackLike> {
+  queue: T[];
+  /** Track the caller asked for: a row tap, a restore, a hand-off. */
+  requestedId: T['id'];
+  playable?: (track: T) => boolean;
+}
+
+/**
+ * Track that should actually play for a request.
+ *
+ * A playable request is returned untouched, so tapping a normal row still plays
+ * that row. A missing one is replaced by the next playable track in the queue
+ * (wrapping around): handing the engine a file that is gone only produced
+ * silence. `null` means nothing in the queue can play; an id that is not in the
+ * queue is returned as it came.
+ */
+export function resolvePlayableTrackId<T extends QueueTrackLike>({
+  queue,
+  requestedId,
+  playable,
+}: ResolvePlayableInput<T>): T['id'] | null {
+  const index = queue.findIndex((track) => track.id === requestedId);
+  if (index === -1) return requestedId;
+
+  const isPlayable = playable ?? (() => true);
+  if (isPlayable(queue[index])) return requestedId;
+
+  const next = findPlayableTrack({ queue, startIndex: index + 1, direction: 1, playable });
+  return next ? next.id : null;
+}
+
 export interface NextTrackInput<T extends QueueTrackLike> {
   /** Queue the player is walking: the active container, or the whole library. */
   queue: T[];

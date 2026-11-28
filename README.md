@@ -111,7 +111,9 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   vuelve a elegir, las pistas faltantes se reubican emparejándolas por nombre y tamaño
   (`libraryRelocation.ts`) y conservan su id, así que listas e historial siguen apuntando a ellas.
   La cola de reproducción saltea las pistas faltantes al avanzar, retroceder o barajar
-  (`utils/playbackQueue.ts`), en lugar de entregarle al motor un archivo que ya no está.
+  (`utils/playbackQueue.ts`), en lugar de entregarle al motor un archivo que ya no está, y pedir
+  una pista faltante (fila, traspaso desde la biblioteca, play sobre la actual) salta a la siguiente
+  disponible de la cola; una pista que sí está se reproduce igual que siempre.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

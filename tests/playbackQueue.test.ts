@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { computeNextTrackId, findPlayableTrack } from '../src/utils/playbackQueue';
+import {
+  computeNextTrackId,
+  findPlayableTrack,
+  resolvePlayableTrackId,
+} from '../src/utils/playbackQueue';
 
 const queue = (...ids: string[]) => ids.map((id) => ({ id }));
 
@@ -320,6 +324,83 @@ describe('computeNextTrackId — missing tracks are skipped', () => {
         manual: true,
       })
     ).toBe('b');
+  });
+});
+
+describe('resolvePlayableTrackId', () => {
+  const queue = (...ids: string[]) => ids.map((id) => ({ id }));
+  const playable = (...ids: string[]) => (track: { id: string }) => ids.includes(track.id);
+
+  it('returns a playable request untouched', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b', 'c'),
+        requestedId: 'a',
+        playable: playable('a', 'c'),
+      })
+    ).toBe('a');
+  });
+
+  it('moves to the next playable track when the requested one is missing', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b', 'c'),
+        requestedId: 'b',
+        playable: playable('a', 'c'),
+      })
+    ).toBe('c');
+  });
+
+  it('skips several missing tracks in a row', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b', 'c', 'd'),
+        requestedId: 'b',
+        playable: playable('a', 'd'),
+      })
+    ).toBe('d');
+  });
+
+  it('wraps around when the missing track is at the end', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b', 'c'),
+        requestedId: 'c',
+        playable: playable('a'),
+      })
+    ).toBe('a');
+  });
+
+  it('returns null when nothing in the queue can play', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b'),
+        requestedId: 'a',
+        playable: () => false,
+      })
+    ).toBeNull();
+  });
+
+  it('returns an id that is not in the queue as it came', () => {
+    expect(
+      resolvePlayableTrackId({
+        queue: queue('a', 'b'),
+        requestedId: 'otra',
+        playable: playable('a', 'b'),
+      })
+    ).toBe('otra');
+  });
+
+  it('keeps the identity when no playable filter is given', () => {
+    expect(
+      resolvePlayableTrackId({ queue: queue('a', 'b'), requestedId: 'b' })
+    ).toBe('b');
+  });
+
+  it('returns the request for an empty queue', () => {
+    expect(
+      resolvePlayableTrackId({ queue: [] as { id: string }[], requestedId: 'a' })
+    ).toBe('a');
   });
 });
 

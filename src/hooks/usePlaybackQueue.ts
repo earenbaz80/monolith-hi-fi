@@ -9,7 +9,11 @@ import { useNativeMediaSession } from './useNativeMediaSession';
 import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from '../types/audio';
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
-import { computeNextTrackId, findPlayableTrack } from '../utils/playbackQueue';
+import {
+  computeNextTrackId,
+  findPlayableTrack,
+  resolvePlayableTrackId,
+} from '../utils/playbackQueue';
 
 const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
@@ -456,9 +460,21 @@ export function usePlaybackQueue({
 
   const playTrackById = useCallback(
     (trackId: string, startAt = 0, crossfade = false) => {
-      const target = tracks.find((t) => t.id === trackId);
-      if (!target) return;
-      if (!isPlayable(target)) return;
+      const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
+      // A missing track is never handed to the engine: playback moves to the
+      // next one that can actually play. A playable request keeps its id, so
+      // every other path behaves exactly as before.
+      const resolvedId = resolvePlayableTrackId({
+        queue,
+        requestedId: trackId,
+        playable: isPlayable,
+      });
+      if (resolvedId == null) return;
+
+      const target = tracks.find((t) => t.id === resolvedId);
+      if (!target || !isPlayable(target)) return;
+      // A resume point belongs to the track the caller asked for.
+      const resumeAt = resolvedId === trackId ? startAt : 0;
 
       if (target.sourceType === 'file' && !target.objectUrl) {
         // The linked folder lost its permission: ask to reconnect instead of
@@ -474,15 +490,15 @@ export function usePlaybackQueue({
       const engine = getEngine();
       autoCrossfadeFiredRef.current = false;
       setCurrentTrackId(target.id);
-      jumpTo(startAt);
+      jumpTo(resumeAt);
       setDuration(target.duration);
       setIsPlaying(true);
 
-      recordRecentPlayback(target.id, startAt, activePlaylistId);
+      recordRecentPlayback(target.id, resumeAt, activePlaylistId);
 
       engine.startTrack(
         target,
-        startAt,
+        resumeAt,
         () => handleNextRef.current(),
         (t, d) => {
           setCurrentTime(t);
@@ -500,6 +516,7 @@ export function usePlaybackQueue({
       getEngine,
       isPlayable,
       jumpTo,
+      playbackQueue,
       recordRecentPlayback,
       relinkSourcesRef,
       tracks,
@@ -681,6 +698,12 @@ export function usePlaybackQueue({
   );
 
   const startOrResumeCurrent = useCallback(() => {
+    if (!isPlayable(currentTrack)) {
+      // The current track lost its file: start the next one that can play
+      // instead of entering a "playing" state with no audio source.
+      playTrackById(currentTrack.id, 0);
+      return;
+    }
     const engine = getEngine();
     const onEnded = () => handleNextRef.current();
     const onTimeUpdate = (t: number, d: number) => {
@@ -694,7 +717,15 @@ export function usePlaybackQueue({
     }
     setIsPlaying(true);
     recordRecentPlayback(currentTrack.id, currentTime, activePlaylistId);
-  }, [activePlaylistId, currentTime, currentTrack, getEngine, recordRecentPlayback]);
+  }, [
+    activePlaylistId,
+    currentTime,
+    currentTrack,
+    getEngine,
+    isPlayable,
+    playTrackById,
+    recordRecentPlayback,
+  ]);
 
   const pauseCurrent = useCallback(() => {
     const engine = getEngine();
