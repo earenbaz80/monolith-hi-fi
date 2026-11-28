@@ -18,11 +18,14 @@ import {
 import { ActiveTab, GainMode, RepeatMode, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import { AutoScrollText } from './AutoScrollText';
+import { WaveStrip } from './WaveStrip';
 import { formatTime } from '../utils/formatTime';
 
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
+  /** Frequency bins for the analyzer painted behind the track identity. */
+  getSpectrumData: () => Uint8Array;
   currentTime: number;
   duration: number;
   onSeek: (seconds: number) => void;
@@ -58,6 +61,7 @@ interface HardwareDeckProps {
 export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   track,
   isPlaying,
+  getSpectrumData,
   currentTime,
   duration,
   onSeek,
@@ -593,20 +597,32 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
         <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
-          <div>
-            <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
-              <AutoScrollText text={track.title} className="w-full" />
-            </h1>
-            <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal)] leading-tight mt-0.5">
-              <AutoScrollText text={track.artist} className="w-full" />
-            </p>
-            <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
-            <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 min-w-0">
-              <AutoScrollText text={track.album} className="min-w-0" />
-              <span aria-hidden="true" className="shrink-0">
-                ·
-              </span>
-              <span className="shrink-0">{track.genre}</span>
+          <div className="relative isolate">
+            {/* The analyzer is a background of the identity block instead of a
+                band of its own: it costs no height, so it survives the short
+                screens where the OLED strip had to be dropped. The mask fades
+                the bars out before they reach the title. */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-7 opacity-40 [mask-image:linear-gradient(to_top,black,transparent)]"
+            >
+              <WaveStrip getSpectrumData={getSpectrumData} isPlaying={isPlaying} />
+            </div>
+            <div className="relative z-10">
+              <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+                <AutoScrollText text={track.title} className="w-full" />
+              </h1>
+              <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal)] leading-tight mt-0.5">
+                <AutoScrollText text={track.artist} className="w-full" />
+              </p>
+              <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
+              <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 min-w-0">
+                <AutoScrollText text={track.album} className="min-w-0" />
+                <span aria-hidden="true" className="shrink-0">
+                  ·
+                </span>
+                <span className="shrink-0">{track.genre}</span>
+              </div>
             </div>
           </div>
 

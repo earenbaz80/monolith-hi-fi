@@ -474,14 +474,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     display: none;
   }
 
-  /* Cheapest 24px left in the OLED: the waveform is 40px plus a 10px margin
-     and only loses vertical detail, while the row below carries the readout
-     and its scrubber is a control that may not shrink. */
-  .oled-wave {
-    height: 20px;
-    margin-bottom: 6px;
-  }
-
   /* The knob row keeps its 206px: the dial is 204px tall and may not shrink, so
      a shorter row only makes the wheel bleed over the transport buttons. */
   .knob-row {
@@ -537,13 +529,13 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 /*
  * Short phones (SE-class, 667px tall). The deck is fixed height and neither its
  * dock nor its knob may shrink, so the screen is the only thing left to give:
- * the spectrum wave and the big clock are decorative, both already reported by
- * the deck (seek times), and dropping them plus the board's outer padding hands
- * that height to the stage, which then follows the viewport exactly to zero
- * scroll instead of bottoming out at a 140px floor.
+ * the big clock is decorative, already reported by the deck (seek times), and
+ * dropping it plus the board's outer padding hands that height to the stage,
+ * which then follows the viewport exactly to zero scroll instead of bottoming
+ * out at a 140px floor. The spectrum bars are not part of this trade: they are
+ * painted behind the deck's track identity and cost the screen no height.
  */
 @media (max-width: 639px) and (max-height: 762px) {
-  .oled-wave,
   .oled-clock {
     display: none;
   }

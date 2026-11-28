@@ -972,7 +972,6 @@ function MonolithApp() {
                       lyricsError={lyricsErrors[currentTrack.id] ?? null}
                       coverLoading={downloadingCoverIds.has(currentTrack.id)}
                       coverError={coverErrors[currentTrack.id] ?? null}
-                      getSpectrumData={getSpectrum}
                       onSeek={handleSeek}
                       onToggleLyrics={handleToggleLyrics}
                       onDownloadCover={() => handleDownloadTrackCover(currentTrack.id)}
@@ -985,6 +984,7 @@ function MonolithApp() {
                     <HardwareDeck
                       track={currentTrack}
                       isPlaying={isPlaying}
+                      getSpectrumData={getSpectrum}
                       currentTime={currentTime}
                       duration={duration}
                       onSeek={handleSeek}

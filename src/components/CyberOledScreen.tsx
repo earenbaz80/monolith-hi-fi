@@ -17,10 +17,8 @@ import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
 import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
-import { fitCanvas, watchCanvasSize } from '../utils/canvasSurface';
 import { formatTime } from '../utils/formatTime';
 import { describePlaybackRate } from '../utils/rateStatus';
-import { themeSignal } from '../utils/theme';
 import { useLyricsFollow } from '../hooks/useLyricsFollow';
 import { AutoScrollText } from './AutoScrollText';
 
@@ -47,7 +45,6 @@ interface CyberOledScreenProps {
   lyricsError: string | null;
   coverLoading: boolean;
   coverError: string | null;
-  getSpectrumData: () => Uint8Array;
   onSeek: (seconds: number) => void;
   onToggleLyrics: () => void;
   onDownloadCover: () => void;
@@ -78,7 +75,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   lyricsError,
   coverLoading,
   coverError,
-  getSpectrumData,
   onSeek,
   onToggleLyrics,
   onDownloadCover,
@@ -86,8 +82,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   onSelectTrack,
   onStepTrack,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const peaksRef = useRef<number[]>(new Array(36).fill(0));
   const [failedCoverKeys, setFailedCoverKeys] = useState<Set<string>>(() => new Set());
   const [manualArtist, setManualArtist] = useState(
     track.artist === 'ARCHIVO LOCAL' ? '' : track.artist
@@ -144,7 +138,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     isFinite(duration) && duration > 0
       ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
       : 0;
-  const lastSpectrumDrawRef = useRef<number>(0);
   // A swipe starts on the carousel container and ends with a click on whichever
   // card is under the finger; without this guard that click also changes track.
   const suppressCardClickUntilRef = useRef<number>(0);
@@ -161,100 +154,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     setManualArtist(track.artist === 'ARCHIVO LOCAL' ? '' : track.artist);
     setManualTitle(track.title);
   }, [track.id, track.artist, track.title]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-
-    // One frame at the canvas' own CSS box and device pixel ratio. The bitmap is
-    // measured here, not once at mount, so the bars stay crisp when the compact
-    // height shrinks the strip, the panel changes width or the window moves to a
-    // display with another pixel ratio.
-    const drawFrame = () => {
-      const box = fitCanvas(canvas, deepOledActive ? 1 : window.devicePixelRatio || 1);
-      if (!box) return;
-      const { width, height, dpr } = box;
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, width, height);
-
-      const data = getSpectrumData();
-      const barCount = 36;
-      const gap = 3;
-      const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
-      // Canvas cannot resolve CSS variables, so the scheme accent comes resolved.
-      const accentColor = themeSignal();
-
-      for (let i = 0; i < barCount; i++) {
-        const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / barCount, 1.35) * 64));
-        const raw = isPlaying ? data[binIndex] / 255 : 0.04;
-        const barH = Math.max(2, raw * (height - 6));
-
-        if (deepOledActive) {
-          const x = i * (barWidth + gap);
-          const y = height - barH;
-          ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.36)';
-          ctx.fillRect(x, y, barWidth, barH);
-        } else {
-          if (barH > peaksRef.current[i]) {
-            peaksRef.current[i] = barH;
-          } else {
-            peaksRef.current[i] = Math.max(2, peaksRef.current[i] - 0.55);
-          }
-
-          const x = i * (barWidth + gap);
-          const y = height - barH;
-
-          ctx.fillStyle = raw > 0.68 ? accentColor : 'rgba(255, 255, 255, 0.85)';
-          ctx.fillRect(x, y, barWidth, barH);
-
-          const peakY = Math.max(1, height - peaksRef.current[i] - 2);
-          ctx.fillStyle = accentColor;
-          ctx.fillRect(x, peakY, barWidth, 1.5);
-        }
-      }
-
-      ctx.restore();
-    };
-
-    const render = (now: number) => {
-      if (deepOledActive && isPlaying && now - lastSpectrumDrawRef.current < 165) {
-        rafId = window.requestAnimationFrame(render);
-        return;
-      }
-      lastSpectrumDrawRef.current = now;
-
-      drawFrame();
-
-      // A paused analyser redraws the same static frame, so stop the loop and
-      // let the isPlaying dependency restart it. Keeping 60 fps alive while
-      // paused drains battery on phones for no visual benefit.
-      if (!isPlaying) {
-        return;
-      }
-      rafId = window.requestAnimationFrame(render);
-    };
-
-    // The compact height, the panel width and the pixel ratio all change the
-    // bitmap without touching this effect's deps, and a paused track never
-    // repaints: watch the surface and repaint on change.
-    const stopWatchingSize = watchCanvasSize(canvas, drawFrame);
-
-    lastSpectrumDrawRef.current = 0;
-    // Paint the first frame synchronously so the default 300x150 bitmap never
-    // reaches the screen even when the first animation frame is delayed.
-    drawFrame();
-    rafId = window.requestAnimationFrame(render);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      stopWatchingSize();
-    };
-  }, [deepOledActive, getSpectrumData, isPlaying]);
 
   const syncedLines = useMemo(() => {
     if (!track.syncedLyrics) return [];
@@ -1068,11 +967,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               </div>
             </div>
           )}
-
-          {/* Live Web Audio Spectrum Analyzer */}
-          <div className="oled-wave w-full h-8 sm:h-10 mb-1.5 sm:mb-2.5 px-1">
-            <canvas ref={canvasRef} className="w-full h-full block" />
-          </div>
 
           {/* Timecode readout only: the seek slider moved under the transport
               buttons in the deck, so the screen reports state and the deck owns
