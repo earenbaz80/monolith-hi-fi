@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { ChevronDown, ChevronUp, ListOrdered, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp, GripVertical, ListOrdered, X } from 'lucide-react';
 import { useI18n } from '../context/LanguageContext';
 import type { Track } from '../types/audio';
 import { formatTime } from '../utils/formatTime';
@@ -21,6 +21,11 @@ interface QueuePanelProps {
  * two edits a queue needs (move, remove). Removing the row that is playing is
  * disabled on purpose — it would leave the deck playing a track the queue no
  * longer contains.
+ *
+ * A row can be dragged onto another one, but the up/down buttons stay: they are
+ * the keyboard and touch path, and dragging is pointer sugar over the same
+ * `onMove(from, to)` the buttons call. Nothing here reorders the queue itself;
+ * the index pair leaves through `onMove` like every other edit.
  */
 export const QueuePanel: React.FC<QueuePanelProps> = ({
   isOpen,
@@ -33,6 +38,43 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   onRemove,
 }) => {
   const { t } = useI18n();
+  /** Row under the pointer's drag, and the row it would land on. */
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+
+  const clearDrag = () => {
+    setDragIndex(null);
+    setDropIndex(null);
+  };
+
+  const handleDragStart = (event: React.DragEvent<HTMLLIElement>, index: number) => {
+    setDragIndex(index);
+    setDropIndex(index);
+    event.dataTransfer.effectAllowed = 'move';
+    // A payload is what makes a drag start at all in some browsers.
+    event.dataTransfer.setData('text/plain', String(index));
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLLIElement>, index: number) => {
+    if (dragIndex === null) return;
+    // Without preventDefault the row is not a drop target.
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (index !== dropIndex) setDropIndex(index);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLLIElement>, index: number) => {
+    event.preventDefault();
+    // The dragged index travels in the payload; the row must still exist.
+    const carried = Number(event.dataTransfer.getData('text/plain'));
+    const from =
+      Number.isInteger(carried) && carried >= 0 && carried < queue.length
+        ? carried
+        : dragIndex;
+    clearDrag();
+    if (from === null || from === index) return;
+    onMove(from, index);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -90,12 +132,25 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 return (
                   <li
                     key={`${track.id}-${index}`}
-                    className={`flex items-center gap-2 px-3 py-2 ${
+                    draggable
+                    onDragStart={(event) => handleDragStart(event, index)}
+                    onDragOver={(event) => handleDragOver(event, index)}
+                    onDrop={(event) => handleDrop(event, index)}
+                    onDragEnd={clearDrag}
+                    className={`flex items-center gap-2 px-3 py-2 cursor-grab active:cursor-grabbing ${
                       isCurrent
                         ? 'bg-[#090A0C] text-white'
                         : 'text-[#111317] dark:text-[#F3F4F6]'
+                    } ${dragIndex === index ? 'opacity-50' : ''} ${
+                      dropIndex === index && dragIndex !== null && dragIndex !== index
+                        ? 'ring-2 ring-inset ring-[var(--signal)]'
+                        : ''
                     }`}
                   >
+                    <GripVertical
+                      aria-hidden="true"
+                      className={`w-3.5 h-3.5 shrink-0 ${isCurrent ? 'opacity-60' : 'opacity-35'}`}
+                    />
                     <span
                       className={`w-5 shrink-0 text-right font-mono text-[10px] tabular-nums ${
                         isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
