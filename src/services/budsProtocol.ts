@@ -286,6 +286,52 @@ export type BudsFamily =
   | 'buds3-pro'
   | 'buds3-fe';
 
+export type BudsEvidence = 'verified' | 'candidate';
+
+/**
+ * What a hardware capture has actually shown, claim by claim.
+ *
+ * A single row used to carry one word, which forced a choice between calling a
+ * whole model unconfirmed and calling it confirmed: the SM-R630 capture below
+ * proves the status layout and the EQ byte and says nothing about the numeric
+ * noise-mode values, so one word cannot be honest for it.
+ *
+ * - `statusFrames`: a third party received `0x60`/`0x61` frames from this model.
+ * - `equalizer`: an EQ preset was read or written on this model.
+ * - `noiseModes`: the model exposes mode switching on hardware. The wire values
+ *   themselves live in `NOISE_MODE_VALUES` and stay candidate for every family.
+ * - `touchpadLock`: the lock was toggled through the settings frame.
+ * - `inEarDetection`: the model reports per-bud placement.
+ *
+ * 'verified' never means "our decoder understands it": `placement` is still a
+ * raw number in `parseStatus061`, and that is deliberate.
+ */
+export interface BudsEvidenceReport {
+  readonly statusFrames: BudsEvidence;
+  readonly equalizer: BudsEvidence;
+  readonly noiseModes: BudsEvidence;
+  readonly touchpadLock: BudsEvidence;
+  readonly inEarDetection: BudsEvidence;
+}
+
+/** No capture of this model: nothing about it is confirmed. */
+const UNCONFIRMED_EVIDENCE: BudsEvidenceReport = {
+  statusFrames: 'candidate',
+  equalizer: 'candidate',
+  noiseModes: 'candidate',
+  touchpadLock: 'candidate',
+  inEarDetection: 'candidate',
+};
+
+/** Rows a third party exercised end to end on hardware keep every claim. */
+const CONFIRMED_EVIDENCE: BudsEvidenceReport = {
+  statusFrames: 'verified',
+  equalizer: 'verified',
+  noiseModes: 'verified',
+  touchpadLock: 'verified',
+  inEarDetection: 'verified',
+};
+
 export interface BudsCapabilities {
   family: BudsFamily;
   label: string;
@@ -295,8 +341,8 @@ export interface BudsCapabilities {
   equalizer: boolean;
   touchpadLock: boolean;
   inEarDetection: boolean;
-  /** 'verified' only where a third party confirmed it on hardware. */
-  evidence: 'verified' | 'candidate';
+  /** Per-claim hardware evidence; see `BudsEvidenceReport`. */
+  evidence: BudsEvidenceReport;
 }
 
 /**
@@ -313,7 +359,29 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    // SM-R630 (R630XXU0AZG2, revision 4): the 0x61 capture in
+    // tests/fixtures/budsFrames.ts reports both batteries, the case byte,
+    // coupled/primary, per-bud placement and a custom EQ preset. It never
+    // exercises the numeric noise-mode values or the touchpad lock, so those
+    // two stay candidate even though the rest of the row is now confirmed.
+    evidence: {
+      ...UNCONFIRMED_EVIDENCE,
+      statusFrames: 'verified',
+      equalizer: 'verified',
+      inEarDetection: 'verified',
+    },
+  },
+  // The FE row comes before the plain Buds3 row: "buds3fe" contains "buds3",
+  // and the table is searched in order, so the shorter key would swallow it.
+  {
+    family: 'buds3-fe',
+    label: 'Galaxy Buds3 FE',
+    matchKeys: ['buds3fe'],
+    noiseModes: ['off', 'ambient', 'anc'],
+    equalizer: true,
+    touchpadLock: true,
+    inEarDetection: true,
+    evidence: CONFIRMED_EVIDENCE,
   },
   {
     family: 'buds3',
@@ -323,17 +391,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
-  },
-  {
-    family: 'buds3-fe',
-    label: 'Galaxy Buds3 FE',
-    matchKeys: ['buds3fe'],
-    noiseModes: ['off', 'ambient', 'anc'],
-    equalizer: true,
-    touchpadLock: true,
-    inEarDetection: true,
-    evidence: 'verified',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds2-pro',
@@ -343,7 +401,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'verified',
+    evidence: CONFIRMED_EVIDENCE,
   },
   {
     family: 'buds2',
@@ -353,7 +411,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds-pro',
@@ -363,7 +421,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds-live',
@@ -373,7 +431,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds-fe',
@@ -383,7 +441,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds-core',
@@ -393,7 +451,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds-plus',
@@ -403,7 +461,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: true,
     touchpadLock: true,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
   {
     family: 'buds',
@@ -413,7 +471,7 @@ export const BUDS_CAPABILITIES: readonly BudsCapabilities[] = [
     equalizer: false,
     touchpadLock: false,
     inEarDetection: true,
-    evidence: 'candidate',
+    evidence: UNCONFIRMED_EVIDENCE,
   },
 ];
 

@@ -323,4 +323,47 @@ describe('capabilities', () => {
       expect(model?.noiseModes).toEqual(['off', 'ambient', 'anc']);
     }
   });
+
+  it('promotes only the claims the SM-R630 capture supports', () => {
+    // The 0x61 fixture proves the status layout, the EQ byte and the per-bud
+    // placement. The numeric mode values and the touchpad were never exercised
+    // by it, so they stay candidate.
+    expect(findBudsCapabilities('SM-R630')?.evidence).toEqual({
+      statusFrames: 'verified',
+      equalizer: 'verified',
+      noiseModes: 'candidate',
+      touchpadLock: 'candidate',
+      inEarDetection: 'verified',
+    });
+  });
+
+  it('keeps a model with no capture fully candidate', () => {
+    expect(findBudsCapabilities('SM-R530')?.evidence).toEqual({
+      statusFrames: 'candidate',
+      equalizer: 'candidate',
+      noiseModes: 'candidate',
+      touchpadLock: 'candidate',
+      inEarDetection: 'candidate',
+    });
+  });
+
+  it('does not downgrade the rows a third party already confirmed', () => {
+    for (const [name, family] of [
+      ['SM-R510', 'buds2-pro'],
+      ['Buds3 FE', 'buds3-fe'],
+    ] as const) {
+      const model = findBudsCapabilities(name);
+
+      // The family too: "buds3fe" contains "buds3", so a shorter key ahead of
+      // it in the table would answer with the wrong row.
+      expect(model?.family).toBe(family);
+      expect(model?.evidence).toEqual({
+        statusFrames: 'verified',
+        equalizer: 'verified',
+        noiseModes: 'verified',
+        touchpadLock: 'verified',
+        inEarDetection: 'verified',
+      });
+    }
+  });
 });
