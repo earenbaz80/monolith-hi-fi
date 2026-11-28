@@ -142,6 +142,8 @@ const hi: Translations = {
       reconnectAction: 'फिर से जोड़ें',
       permissionTitle: 'लाइब्रेरी को स्कैन जारी रखने के लिए अनुमति चाहिए',
       permissionAction: 'अनुमति दें और स्कैन करें',
+      missingBadge: 'गायब',
+      missingBadgeHint: 'फ़ाइल अब लिंक किए गए फ़ोल्डर में नहीं है; लौटने पर फिर से स्कैन करें',
     },
     eq: {
       title: '10-बैंड पैरामेट्रिक इक्वलाइज़र',

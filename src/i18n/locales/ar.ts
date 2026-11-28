@@ -142,6 +142,8 @@ const ar: Translations = {
       reconnectAction: 'إعادة الاتصال',
       permissionTitle: 'تحتاج المكتبة إذناً لمواصلة فحص المجلدات',
       permissionAction: 'السماح والفحص',
+      missingBadge: 'مفقود',
+      missingBadgeHint: 'الملف لم يعد في المجلد المرتبط؛ أعد الفحص عند عودته',
     },
     eq: {
       title: 'معادل صوتي 10 نطاقات',

@@ -142,6 +142,8 @@ const zh: Translations = {
       reconnectAction: '重新连接',
       permissionTitle: '音乐库需要授权才能继续扫描',
       permissionAction: '允许并扫描',
+      missingBadge: '缺失',
+      missingBadgeHint: '文件已不在关联文件夹中；文件恢复后请重新扫描',
     },
     eq: {
       title: '10段参量均衡器',

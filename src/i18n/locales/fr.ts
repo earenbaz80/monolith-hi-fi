@@ -142,6 +142,8 @@ const fr: Translations = {
       reconnectAction: 'Reconnecter',
       permissionTitle: 'La bibliothèque a besoin d\'une autorisation pour continuer à scanner',
       permissionAction: 'Autoriser et scanner',
+      missingBadge: 'Manquant',
+      missingBadgeHint: 'Le fichier n\'est plus dans le dossier lié ; relancez un scan quand il réapparaît',
     },
     eq: {
       title: 'Égaliseur Paramétrique 10 Bandes',

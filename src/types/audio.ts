@@ -40,6 +40,8 @@ export interface Track {
   sourceFolderId?: string;
   /** Path relative to the linked folder root, used to relink after a reload. */
   relativePath?: string;
+  /** The last rescan did not find this file in its linked folder anymore. */
+  sourceMissing?: boolean;
 }
 
 export interface EqPreset {

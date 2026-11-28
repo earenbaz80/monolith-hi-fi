@@ -91,7 +91,9 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
 
 - **Biblioteca local:** las pistas importadas desde una carpeta vinculada guardan solo la ruta
   relativa; al arrancar se rehidratan desde el *directory handle* (`libraryRehydrator.ts`) y, si el
-  permiso caducó, la UI ofrece reconectar en lugar de duplicar audio en IndexedDB.
+  permiso caducó, la UI ofrece reconectar en lugar de duplicar audio en IndexedDB. Cada rescan
+  marca como faltantes las pistas cuyo archivo ya no está en la carpeta y las revincula solas
+  cuando el archivo reaparece (por ruta o por firma, si se movió dentro de la carpeta).
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

@@ -142,6 +142,8 @@ const it: Translations = {
       reconnectAction: 'Riconnetti',
       permissionTitle: 'La libreria ha bisogno del permesso per continuare a scansionare',
       permissionAction: 'Consenti e scansiona',
+      missingBadge: 'Manca',
+      missingBadgeHint: 'Il file non è più nella cartella collegata; riesegui la scansione quando torna',
     },
     eq: {
       title: 'Equalizzatore Parametrico 10 Bande',

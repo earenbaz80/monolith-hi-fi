@@ -142,6 +142,8 @@ const pt: Translations = {
       reconnectAction: 'Reconectar',
       permissionTitle: 'A biblioteca precisa de permissão para continuar escaneando',
       permissionAction: 'Permitir e escanear',
+      missingBadge: 'Falta',
+      missingBadgeHint: 'O arquivo não está mais na pasta vinculada; escaneie de novo quando ele voltar',
     },
     eq: {
       title: 'Equalizador Paramétrico 10 Bandas',

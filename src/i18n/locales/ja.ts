@@ -142,6 +142,8 @@ const ja: Translations = {
       reconnectAction: '再接続',
       permissionTitle: 'ライブラリのスキャンを続けるには許可が必要です',
       permissionAction: '許可してスキャン',
+      missingBadge: '欠落',
+      missingBadgeHint: 'ファイルがリンクしたフォルダにありません。戻ったら再スキャンしてください',
     },
     eq: {
       title: '10バンド パラメトリックEQ',

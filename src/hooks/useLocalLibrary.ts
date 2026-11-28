@@ -24,6 +24,7 @@ import {
   updateLocalTrackMetadata,
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
+import { selectPresenceUpdates } from '../services/libraryPresence';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { scanFoldersSequentially, shouldRescanOnFocus } from '../services/libraryRescan';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
@@ -341,8 +342,10 @@ export function useLocalLibrary({
   }, [isPlayingRef]);
 
   // Local files whose folder permission expired: they need a rescan to play.
+  // Missing files are excluded: no permission grants them back, so offering
+  // "reconnect" for them would promise something a rescan cannot deliver.
   const pendingSourceCount = useMemo(
-    () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl).length,
+    () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl && !t.sourceMissing).length,
     [tracks]
   );
 
@@ -666,6 +669,68 @@ export function useLocalLibrary({
         relativePaths: scanned.relativePaths,
         linkedHandle: true,
       });
+
+      // This scan knows which paths still exist: tracks pointing into the
+      // folder whose file is gone become "missing", while tracks already
+      // flagged missing whose file is back get their source reattached now.
+      const presence = selectPresenceUpdates({
+        tracks: tracksRef.current,
+        folderId: folder.id,
+        files: scanned.files
+          .filter(isAudioFile)
+          .map((file) => ({
+            file,
+            relativePath: scanned.relativePaths.get(file) ?? file.name,
+            fileSignature: computeFileSignature(file),
+          })),
+      });
+
+      if (presence.relink.length > 0) {
+        const relinkByTrackId = new Map(
+          presence.relink.map((entry) => [
+            entry.trackId,
+            { ...entry, objectUrl: URL.createObjectURL(entry.file) },
+          ])
+        );
+
+        for (const [trackId, entry] of relinkByTrackId) {
+          const previousUrl = tracksRef.current.find((trk) => trk.id === trackId)?.objectUrl;
+          if (previousUrl) URL.revokeObjectURL(previousUrl);
+          void updateLocalTrackMetadata(trackId, {
+            relativePath: entry.relativePath,
+            fileSignature: entry.fileSignature,
+            sourceMissing: false,
+          });
+        }
+
+        setTracks((prev) =>
+          prev.map((trk) => {
+            const entry = relinkByTrackId.get(trk.id);
+            if (!entry) return trk;
+            return {
+              ...trk,
+              objectUrl: entry.objectUrl,
+              relativePath: entry.relativePath,
+              fileSignature: entry.fileSignature,
+              sourceMissing: false,
+            };
+          })
+        );
+      }
+
+      if (presence.missingTrackIds.length > 0) {
+        const missingIds = new Set(presence.missingTrackIds);
+        for (const trackId of missingIds) {
+          void updateLocalTrackMetadata(trackId, { sourceMissing: true });
+        }
+        setTracks((prev) =>
+          prev.map((trk) =>
+            missingIds.has(trk.id) && !trk.sourceMissing
+              ? { ...trk, sourceMissing: true }
+              : trk
+          )
+        );
+      }
 
       const updated: LibraryFolderRecord = {
         ...folder,

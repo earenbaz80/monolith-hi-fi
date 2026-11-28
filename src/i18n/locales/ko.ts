@@ -142,6 +142,8 @@ const ko: Translations = {
       reconnectAction: '다시 연결',
       permissionTitle: '라이브러리 스캔을 계속하려면 권한이 필요합니다',
       permissionAction: '허용하고 스캔',
+      missingBadge: '없음',
+      missingBadgeHint: '연결된 폴더에 파일이 없습니다. 파일이 돌아오면 다시 스캔하세요',
     },
     eq: {
       title: '10밴드 파라메트릭 이퀄라이저',

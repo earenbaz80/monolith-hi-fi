@@ -169,6 +169,8 @@ export interface Translations {
     reconnectAction: string;
     permissionTitle: string;
     permissionAction: string;
+    missingBadge: string;
+    missingBadgeHint: string;
     searchPlaceholder: string;
     clearSearch: string;
     sortLabel: string;

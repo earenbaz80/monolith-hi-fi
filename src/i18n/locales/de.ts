@@ -142,6 +142,8 @@ const de: Translations = {
       reconnectAction: 'Neu verbinden',
       permissionTitle: 'Die Bibliothek braucht eine Berechtigung zum Weiterscannen',
       permissionAction: 'Erlauben und scannen',
+      missingBadge: 'Fehlt',
+      missingBadgeHint: 'Die Datei ist nicht mehr im verknüpften Ordner; scanne erneut, wenn sie zurückkehrt',
     },
     eq: {
       title: 'Parametrischer 10-Band-Equalizer',

@@ -1123,6 +1123,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           <span className="font-mono text-[10px] shrink-0">
                             {trk.format} {trk.sampleRate}
                           </span>
+                          {trk.sourceMissing && (
+                            <span
+                              title={t.lib.missingBadgeHint}
+                              className="shrink-0 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            >
+                              {t.lib.missingBadge}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </button>
