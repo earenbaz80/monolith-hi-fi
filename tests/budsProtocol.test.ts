@@ -16,6 +16,8 @@ import {
   parseStatus061,
 } from '../src/services/budsProtocol';
 import {
+  CAPTURED_BUDS3PRO_061_REV4,
+  CAPTURED_EXTENDED_STATUS_061,
   EXTENDED_STATUS_061,
   NOISE_UPDATE_077_ANC,
   STATUS_060_WITHOUT_CASE,
@@ -203,6 +205,58 @@ describe('parseStatus061', () => {
 
   it('needs both battery bytes', () => {
     expect(parseStatus061([0, 0, 62])).toBeNull();
+  });
+});
+
+describe('captured 0x61 frames', () => {
+  it('reproduces the CRC and the wire bytes published with the gist capture', () => {
+    const { msgId, payload, expectedCrc, wire } = CAPTURED_EXTENDED_STATUS_061;
+
+    expect(crc16Xmodem([msgId, ...payload])).toBe(expectedCrc);
+    expect(Array.from(encodeBudsFrame({ msgId, payload }))).toEqual(wire);
+  });
+
+  it('decodes the gist capture and reports its case battery as unknown', () => {
+    const frames = decodeBudsFrames(CAPTURED_EXTENDED_STATUS_061.wire ?? []);
+
+    expect(frames).toHaveLength(1);
+    expect(frames[0].msgId).toBe(0x61);
+    expect(Array.from(frames[0].payload)).toEqual(CAPTURED_EXTENDED_STATUS_061.payload);
+
+    const status = parseStatus061(frames[0].payload);
+    expect(status?.battery).toEqual({ left: 75, right: 95, caseBattery: null });
+    expect(status?.coupled).toBe(1);
+    expect(status?.primary).toBe(0);
+    expect(status?.placement).toBe(0);
+  });
+
+  it('re-encodes the Buds 3 Pro capture byte for byte through the decoder', () => {
+    const { msgId, payload } = CAPTURED_BUDS3PRO_061_REV4;
+    const frame = encodeBudsFrame({ msgId, payload });
+
+    // 61 payload bytes: length = 1 + 61 + 2 = 64, so the frame is 68 bytes.
+    expect(payload).toHaveLength(61);
+    expect(frame.length).toBe(68);
+    expect(frame[1] | (frame[2] << 8)).toBe(0x40);
+    expect(frame[0]).toBe(FRAME_PREAMBLE);
+    expect(frame[frame.length - 1]).toBe(FRAME_POSTAMBLE);
+
+    const decoder = new BudsFrameDecoder();
+    const frames = decoder.push(frame);
+    expect(frames).toHaveLength(1);
+    expect(decoder.pendingBytes).toBe(0);
+    expect(decoder.droppedBytes).toBe(0);
+    expect(Array.from(frames[0].payload)).toEqual(payload);
+  });
+
+  it('parses the Buds 3 Pro capture at the documented offsets', () => {
+    const status = parseStatus061(CAPTURED_BUDS3PRO_061_REV4.payload);
+
+    expect(status?.battery).toEqual({ left: 92, right: 100, caseBattery: 83 });
+    expect(status?.coupled).toBe(1);
+    expect(status?.primary).toBe(0);
+    expect(status?.placement).toBe(0x23);
+    expect(status?.raw).toHaveLength(61);
   });
 });
 
