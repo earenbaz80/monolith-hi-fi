@@ -54,6 +54,8 @@ bun run verify       # lint + tests + chequeo de assets remotos, en ese orden
 | `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), español como fallback estático |
 | `electron/` | Shell de escritorio (`main.cjs` + `preload.cjs`) con protocolo propio `app://monolith` |
 | `android/`, `ios/` | Proyectos nativos generados por Capacitor |
+| `docs/push-ssh.md` | Cómo está configurado el push por SSH en la máquina de desarrollo (clave, `core.sshCommand`, verificación) |
+| `.github/workflows/verify.yml` | GitHub Actions: `npm run verify` en cada push y pull request |
 
 ## Notas de arquitectura
 
