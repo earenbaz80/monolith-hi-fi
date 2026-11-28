@@ -3,4 +3,4 @@ export const APP_VERSION = '1.0.1';
 export const APP_CREATED_DATE = '2026-11-26';
 export const AUTHOR_NAME = 'Edel Arencibia Baez';
 export const DEFAULT_UPDATE_FEED_URL = './version.json';
-export const TARGET_PLATFORMS_LABEL = 'Android · Windows · Linux · macOS';
+export const TARGET_PLATFORMS_LABEL = 'Android · iOS';
