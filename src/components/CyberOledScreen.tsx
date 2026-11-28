@@ -542,14 +542,14 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           ) : carousel3D ? (
             /* Center Hero: Interactive 3D CoverFlow Carousel (Swipe or Tap Side Covers) */
-            <div className="oled-stage my-1 sm:my-2 flex flex-col justify-between min-h-[196px]">
+            <div className="oled-stage my-1 sm:my-2 flex flex-col justify-between min-h-[204px]">
               <div
                 onPointerDown={handleCoverPointerDown}
                 onPointerMove={handleCoverPointerMove}
                 onPointerUp={finishCoverDrag}
                 onPointerCancel={finishCoverDrag}
                 aria-label={t.oled.carouselEnable}
-                className={`oled-track relative h-[192px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
+                className={`oled-track relative h-[200px] w-full flex items-center justify-center overflow-visible touch-pan-y ${
                   isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
@@ -564,10 +564,12 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     Boolean(item.coverUrl) && !failedCoverKeys.has(itemCoverKey);
 
                   // Continuous 3D CoverFlow math reacting live to swipe dragOffsetX
-                  const progress = offset + dragOffsetX / 118;
+                  // Spacing follows the card size: the covers grew, and a fixed
+                  // 94px step would bury the neighbours behind the centre one.
+                  const progress = offset + dragOffsetX / 130;
                   const absProgress = Math.abs(progress);
-                  const translateX = progress * 94;
-                  const translateZ = shouldReduceMotion || deepOledActive ? 0 : -absProgress * 92;
+                  const translateX = progress * 104;
+                  const translateZ = shouldReduceMotion || deepOledActive ? 0 : -absProgress * 100;
                   const rotateY =
                     shouldReduceMotion || deepOledActive
                       ? 0
@@ -695,7 +697,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           zIndex,
                           transformStyle: 'preserve-3d',
                         }}
-                        className="oled-cover absolute w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] select-none"
+                        className="oled-cover absolute w-[172px] h-[172px] sm:w-[194px] sm:h-[194px] select-none"
                       >
                         {cardBody}
                       </motion.div>
@@ -729,7 +731,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="oled-cover absolute w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
+                      className="oled-cover absolute w-[172px] h-[172px] sm:w-[194px] sm:h-[194px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>
@@ -827,7 +829,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     : { type: 'spring', stiffness: 360, damping: 28 }
                 }
                 style={{ perspective: deepOledActive ? 'none' : 700 }}
-                className={`oled-cover-hero relative w-[164px] h-[164px] sm:w-[176px] sm:h-[176px] shrink-0 touch-pan-y ${
+                className={`oled-cover-hero relative w-[184px] h-[184px] sm:w-[194px] sm:h-[194px] shrink-0 touch-pan-y ${
                   deepOledActive ? '' : 'drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]'
                 } ${isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'}`}
               >

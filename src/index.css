@@ -458,13 +458,13 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 
   .oled-cover {
-    width: 148px;
-    height: 148px;
+    width: 152px;
+    height: 152px;
   }
 
   .oled-cover-hero {
-    width: 128px;
-    height: 128px;
+    width: 136px;
+    height: 136px;
   }
 
   /* Even at 112px the cover leaves ~92px for the album strip while "MONOLITH
@@ -488,12 +488,13 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * instead of pushing the dock out of the frame.
  */
 @media (max-width: 639px) {
-  /* One number to tune per screen: the covers ride the stage, and the 36/28
-     insets are what the carousel already reserves for the labels. */
+  /* One number to tune per screen: the covers ride the stage. The insets are
+     only the breathing room the card keeps inside the track, and they came
+     down from 36/28 so the art, not the margin, takes the height. */
   .oled-bay {
     --oled-track: clamp(140px, calc(100dvh - 623px), 221px);
-    --oled-cover: calc(var(--oled-track) - 36px);
-    --oled-hero: calc(var(--oled-track) - 28px);
+    --oled-cover: calc(var(--oled-track) - 18px);
+    --oled-hero: calc(var(--oled-track) - 12px);
     /* The lyrics chamber keeps its own floor: it replaces the stage. */
     --oled-lyrics: clamp(150px, calc(100dvh - 622px), 222px);
   }
