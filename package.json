@@ -21,8 +21,8 @@
     "verify": "npm run lint && npm test && npm run check:remote-assets",
     "clean": "rm -rf dist",
     "cap:sync": "npm run build && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor sync",
-    "android": "npm run cap:sync && cap open android",
-    "ios": "npm run cap:sync && cap open ios",
+    "android": "npm run cap:sync && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor open android",
+    "ios": "npm run cap:sync && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor open ios",
     "desktop": "npm run build && electron .",
     "desktop:pack": "npm run build && electron-builder --dir",
     "desktop:dist": "npm run build && electron-builder"
