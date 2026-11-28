@@ -93,10 +93,12 @@ Al 28-nov-2026 el push está funcionando:
 escritura), porque cargarla como clave de cuenta no era posible desde la integración de GitHub.
 Por eso `ssh -T` responde `Hi earenbaz80/monolith-hi-fi!`: la identidad es el repositorio, así que
 sirve para este repo y no da acceso a los demás.
-- `main` está publicado con upstream (`git push -u origin main`): 41 commits y 187 archivos, con el
-remoto en `c787b49`, igual que HEAD en la máquina (verificado con `git ls-remote origin`).
-- Cada push a `main` disparó el workflow `Verify`, y los dos runs salieron en verde (16 archivos,
-117 tests): `46101437623` para `5fb038a` y `46102385854` para `c787b49`.
+- `main` está publicado con upstream (`git push -u origin main`): 58 commits y 210 archivos, con el
+remoto en `2268cf2`, igual que HEAD en la máquina (verificado con `git ls-remote origin`). El mismo
+commit lleva el tag anotado `v1.0.1`, también en el remoto.
+- Cada push dispara el workflow `Verify` (también al empujar tags, porque el `on: push` no filtra
+refs), y los últimos runs salieron en verde (16 archivos, 117 tests): `46108025160` (#10) para
+`main` y `46108025652` (#11) para el tag `v1.0.1`, ambos sobre `2268cf2`.
 - La clave **de cuenta** sigue sin cargarse. Si se agrega en <https://github.com/settings/ssh/new>,
 `ssh -T` pasa a responder `Hi earenbaz80!` y la misma clave sirve para el resto de los repos;
 la deploy key se puede borrar cuando eso pase.
