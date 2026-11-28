@@ -28,7 +28,10 @@ import { fileURLToPath } from 'node:url';
 
 import { isValidBuild, isValidVersion } from './version-rules.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+// BUMP_VERSION_ROOT lets the tests point the bump at a fixture tree; without it
+// the script writes this repository, which is what a release does.
+const ROOT = process.env.BUMP_VERSION_ROOT ?? join(SCRIPT_DIR, '..');
 const GRADLE = 'android/app/build.gradle';
 const PBXPROJ = 'ios/App/App.xcodeproj/project.pbxproj';
 
@@ -204,8 +207,11 @@ console.log(report.join('\n'));
 console.log('\nWritten. Checking the result with scripts/check-versions.mjs:');
 
 try {
-  execFileSync('sh', ['scripts/run-node.sh', 'scripts/check-versions.mjs'], {
+  // process.execPath is already a runtime that can run this file, so the check
+  // runs on the same one; CHECK_VERSIONS_ROOT keeps it looking at the same tree.
+  execFileSync(process.execPath, [join(SCRIPT_DIR, 'check-versions.mjs')], {
     cwd: ROOT,
+    env: { ...process.env, CHECK_VERSIONS_ROOT: ROOT },
     stdio: 'inherit',
   });
 } catch {

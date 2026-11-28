@@ -1,105 +1,25 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { createVersionFixture, runVersionScript } from './versionFixture';
 
 /**
  * These tests run the real CLI against fixture trees: the point of
  * scripts/check-versions.mjs is its exit code in CI, so asserting the exit code
  * and the message is what covers the behaviour that matters.
  *
- * CHECK_VERSIONS_ROOT exists for this file alone; without it the check reads the
- * repository, which is how the first test covers the current release.
+ * Without a fixture root the check reads the repository, which is how the first
+ * test covers the current release.
  */
-const projectRoot = fileURLToPath(new URL('..', import.meta.url));
-const script = join(projectRoot, 'scripts/check-versions.mjs');
-
-type Fixture = {
-  version?: string;
-  build?: string;
-  /** Per-file version overrides, to create a mismatch on purpose. */
-  versions?: Partial<Record<SourceFile, string>>;
-};
-
-type SourceFile = 'package.json' | 'appInfo' | 'version.json' | 'gradle' | 'pbxproj';
-
-function pbxproj(version: string, build: string): string {
-  return [
-    '/* Begin XCBuildConfiguration section */',
-    '\t\tbuildSettings = {',
-    `\t\t\t\tCURRENT_PROJECT_VERSION = ${build};`,
-    `\t\t\t\tMARKETING_VERSION = ${version};`,
-    '\t\t};',
-    '\t\tname = Debug;',
-    '\t\tbuildSettings = {',
-    `\t\t\t\tCURRENT_PROJECT_VERSION = ${build};`,
-    `\t\t\t\tMARKETING_VERSION = ${version};`,
-    '\t\t};',
-    '\t\tname = Release;',
-    '/* End XCBuildConfiguration section */',
-  ].join('\n');
-}
-
-/** Writes a complete, self-consistent fixture tree and returns its directory. */
-function createFixture({ version = '1.0.1', build = '2', versions = {} }: Fixture = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'check-versions-'));
-  const fileVersion = (file: SourceFile) => versions[file] ?? version;
-
-  const write = (relativePath: string, contents: string) => {
-    const target = join(root, relativePath);
-    mkdirSync(join(target, '..'), { recursive: true });
-    writeFileSync(target, contents);
-  };
-
-  write('package.json', `{\n  "name": "fixture",\n  "version": "${fileVersion('package.json')}"\n}\n`);
-  write(
-    'src/config/appInfo.ts',
-    `export const APP_NAME = 'Fixture';\nexport const APP_VERSION = '${fileVersion('appInfo')}';\n`,
-  );
-  write(
-    'public/version.json',
-    `{\n  "version": "${fileVersion('version.json')}",\n  "releaseDate": "2026-11-28",\n  "notes": ""\n}\n`,
-  );
-  write(
-    'android/app/build.gradle',
-    [
-      'android {',
-      '    defaultConfig {',
-      `        versionCode ${build}`,
-      `        versionName "${fileVersion('gradle')}"`,
-      '    }',
-      '}',
-      '',
-    ].join('\n'),
-  );
-  write(
-    'ios/App/App.xcodeproj/project.pbxproj',
-    `${pbxproj(fileVersion('pbxproj'), build)}\n`,
-  );
-
-  return root;
-}
-
-function runCheck(root?: string) {
-  const env = { ...process.env };
-  if (root) env.CHECK_VERSIONS_ROOT = root;
-  else delete env.CHECK_VERSIONS_ROOT;
-
-  // process.execPath is whatever runs the tests (Node in CI, bun locally), the
-  // same runtime scripts/run-node.sh picks for the verify chain.
-  const result = spawnSync(process.execPath, [script], { cwd: projectRoot, env, encoding: 'utf8' });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-}
-
 const fixtures: string[] = [];
-function fixture(options?: Fixture): string {
-  const root = createFixture(options);
+function fixture(options?: Parameters<typeof createVersionFixture>[0]): string {
+  const root = createVersionFixture(options);
   fixtures.push(root);
   return root;
 }
+const runCheck = (root?: string) => runVersionScript('check-versions.mjs', [], root);
 
 afterEach(() => {
   for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true });
