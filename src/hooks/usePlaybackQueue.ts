@@ -10,14 +10,24 @@ import type { GainMode, Playlist, RecentPlaybackEntry, RepeatMode, Track } from 
 import { computeAutoGainTrimDb, TARGET_LUFS } from '../utils/loudnessAnalyzer';
 import { setDesktopPlaybackActive } from '../utils/platform';
 import {
-  appendQueueItem,
+  appendQueueId,
   computeNextTrackId,
   findPlayableTrack,
-  insertAfterCurrent,
+  insertIdAfterCurrent,
   moveQueueItem,
   removeQueueItemAt,
   resolvePlayableTrackId,
 } from '../utils/playbackQueue';
+import type { StoredQueueOrder } from '../utils/queueOrderStorage';
+import {
+  LIBRARY_CONTAINER_ID,
+  QUEUE_ORDER_STORAGE_KEY,
+  parseQueueOrderStore,
+  readQueueOrder,
+  reconcileQueueOrder,
+  serializeQueueOrderStore,
+  writeQueueOrder,
+} from '../utils/queueOrderStorage';
 import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { sleepStopsBeforeAdvance } from '../utils/sleepTimer';
 
@@ -60,6 +70,30 @@ export function loadInitialVolume(): number {
     // ignore storage errors
   }
   return DEFAULT_VOLUME;
+}
+
+/** Manual queue order saved for one container, if it ever had one. */
+function loadStoredQueueOrder(containerId: string): StoredQueueOrder | null {
+  try {
+    const store = parseQueueOrderStore(localStorage.getItem(QUEUE_ORDER_STORAGE_KEY));
+    return readQueueOrder(store, containerId);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves one container's order and leaves every other container's entry alone:
+ * the map is read, one key replaced, and written back.
+ */
+function saveStoredQueueOrder(order: StoredQueueOrder): void {
+  try {
+    const store = parseQueueOrderStore(localStorage.getItem(QUEUE_ORDER_STORAGE_KEY));
+    const next = writeQueueOrder(store, order.containerId, order.trackIds);
+    localStorage.setItem(QUEUE_ORDER_STORAGE_KEY, serializeQueueOrderStore(next));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function loadInitialGainMode(): GainMode {
@@ -283,30 +317,57 @@ export function usePlaybackQueue({
   }, [activePlaylist, activeQueueTracks, currentTrack.id, tracks]);
 
   /**
-   * Editing the queue builds a manual order from whatever is playing now; it
-   * lives until the container changes, because a reordered list belongs to the
-   * queue it was built from and not to the next playlist the user opens.
+   * Editing the queue builds a manual order from whatever is playing now. The
+   * order is saved as track ids under the container that built it, so a reload
+   * comes back to the same list while another playlist never inherits an order
+   * it did not build. The container id travels inside the state: an order can
+   * never be written under a container it was not built for.
    */
-  const [manualQueue, setManualQueue] = useState<Track[] | null>(null);
+  const queueContainerId = activePlaylist?.id ?? LIBRARY_CONTAINER_ID;
+  const [queueOrder, setQueueOrder] = useState<StoredQueueOrder | null>(() =>
+    loadStoredQueueOrder(queueContainerId)
+  );
+
+  // Opening another container reads its own entry instead of carrying the
+  // previous list over; the id check keeps the first render's read intact.
+  useEffect(() => {
+    setQueueOrder((prev) =>
+      prev?.containerId === queueContainerId ? prev : loadStoredQueueOrder(queueContainerId)
+    );
+  }, [queueContainerId]);
 
   useEffect(() => {
-    setManualQueue(null);
-  }, [activePlaylistId]);
+    if (!queueOrder) return;
+    saveStoredQueueOrder(queueOrder);
+  }, [queueOrder]);
+
+  /** A saved order only applies to the container that owns it. */
+  const manualOrder = queueOrder?.containerId === queueContainerId ? queueOrder.trackIds : null;
 
   const playbackQueue = useMemo(() => {
-    if (!manualQueue) return containerQueue;
-    // A track removed from the library leaves the manual order as well.
+    if (!manualOrder) return containerQueue;
     const byId = new Map(tracks.map((track) => [track.id, track]));
-    return manualQueue
-      .map((track) => byId.get(track.id))
+    // Reading is a projection: tracks the library lost drop out and new ones
+    // join the end without rewriting the order that was saved.
+    return reconcileQueueOrder({
+      orderedIds: manualOrder,
+      containerIds: containerQueue.map((track) => track.id),
+      knownIds: tracks.map((track) => track.id),
+    })
+      .map((id) => byId.get(id))
       .filter((track): track is Track => Boolean(track));
-  }, [containerQueue, manualQueue, tracks]);
+  }, [containerQueue, manualOrder, tracks]);
 
   const editQueue = useCallback(
-    (update: (queue: Track[]) => Track[]) => {
-      setManualQueue((prev) => update(prev ?? containerQueue));
+    (update: (ids: string[]) => string[]) => {
+      setQueueOrder({
+        containerId: queueContainerId,
+        // The edit starts from what is on screen, so ids the library already
+        // lost are pruned here and never saved again.
+        trackIds: update(playbackQueue.map((track) => track.id)),
+      });
     },
-    [containerQueue]
+    [playbackQueue, queueContainerId]
   );
 
   const handleQueueMove = useCallback(
@@ -326,18 +387,16 @@ export function usePlaybackQueue({
 
   const handlePlayNext = useCallback(
     (trackId: string) => {
-      const track = queueTrack(trackId);
-      if (!track) return;
-      editQueue((queue) => insertAfterCurrent(queue, track, currentTrackId));
+      if (!queueTrack(trackId)) return;
+      editQueue((ids) => insertIdAfterCurrent(ids, trackId, currentTrackId));
     },
     [currentTrackId, editQueue, queueTrack]
   );
 
   const handleAddToQueue = useCallback(
     (trackId: string) => {
-      const track = queueTrack(trackId);
-      if (!track) return;
-      editQueue((queue) => appendQueueItem(queue, track));
+      if (!queueTrack(trackId)) return;
+      editQueue((ids) => appendQueueId(ids, trackId));
     },
     [editQueue, queueTrack]
   );

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendQueueId,
   appendQueueItem,
   computeNextTrackId,
   findPlayableTrack,
   insertAfterCurrent,
+  insertIdAfterCurrent,
   moveQueueItem,
   removeQueueItemAt,
   resolvePlayableTrackId,
@@ -559,5 +561,24 @@ describe('editing the queue', () => {
   it('starts a queue from nothing', () => {
     expect(appendQueueItem([], { id: 'z' }).map((t) => t.id)).toEqual(['z']);
     expect(insertAfterCurrent([], { id: 'z' }, 'a').map((t) => t.id)).toEqual(['z']);
+  });
+
+  // The saved manual order is a list of ids, so the same two edits exist there.
+  it('inserts an id right after the current one, once', () => {
+    expect(insertIdAfterCurrent(['a', 'b', 'c'], 'z', 'a')).toEqual(['a', 'z', 'b', 'c']);
+    expect(insertIdAfterCurrent(['a', 'b', 'c'], 'c', 'a')).toEqual(['a', 'c', 'b']);
+  });
+
+  it('puts a next id first when the current one is not in the list', () => {
+    expect(insertIdAfterCurrent(['a', 'b'], 'z', 'missing')).toEqual(['z', 'a', 'b']);
+  });
+
+  it('appends an id at the end, once, without mutating the list', () => {
+    const ids = ['a', 'b'];
+
+    expect(appendQueueId(ids, 'z')).toEqual(['a', 'b', 'z']);
+    expect(appendQueueId(ids, 'a')).toEqual(['b', 'a']);
+    expect(insertIdAfterCurrent(ids, 'z', 'a')).toEqual(['a', 'z', 'b']);
+    expect(ids).toEqual(['a', 'b']);
   });
 });

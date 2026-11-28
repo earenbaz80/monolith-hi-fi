@@ -90,6 +90,24 @@ export function appendQueueItem<T extends QueueTrackLike>(queue: T[], track: T):
   return [...queue.filter((item) => item.id !== track.id), track];
 }
 
+/**
+ * The same two edits over the queue's stored form (a list of ids). A manual
+ * order is persisted as ids, so it is edited as ids too instead of wrapping
+ * every entry in a track object just to unwrap it again.
+ */
+export function insertIdAfterCurrent(ids: string[], id: string, currentId: string): string[] {
+  const rest = ids.filter((item) => item !== id);
+  const currentIndex = rest.indexOf(currentId);
+  const next = [...rest];
+  next.splice(currentIndex === -1 ? 0 : currentIndex + 1, 0, id);
+  return next;
+}
+
+/** "Add to queue" over an id list: the id moves to the end, once. */
+export function appendQueueId(ids: string[], id: string): string[] {
+  return [...ids.filter((item) => item !== id), id];
+}
+
 export interface ResolvePlayableInput<T extends QueueTrackLike> {
   queue: T[];
   /** Track the caller asked for: a row tap, a restore, a hand-off. */
