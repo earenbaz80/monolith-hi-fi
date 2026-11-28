@@ -42,6 +42,34 @@ bun run preview      # sirve dist/ en http://127.0.0.1:4173
 bun run verify       # lint + tests + chequeo de assets remotos, en ese orden
 ```
 
+## Modo offline y PWA
+
+El build de producción emite `dist/sw.js` desde un plugin de `vite.config.ts`, que recorre `dist/`
+terminado y escribe el precache con la lista exacta de archivos. La app lo registra solo en
+producción y de forma *best-effort*: si el navegador o el shell nativo lo rechazan (el protocolo
+`app://` de Electron, por ejemplo), la app sigue funcionando igual con red.
+
+- **Qué se precachea:** todo `dist/` menos `sw.js`: `index.html`, los chunks JS, el CSS, las 14
+  fuentes, las carátulas e imágenes del bundle, `manifest.webmanifest` y `version.json`. En el
+  build actual son 52 entradas, ~8,5 MB, y la instalación ocurre en el primer arranque.
+- **Qué queda fuera:** el propio `sw.js` (se pide a la red para detectar una versión nueva), el audio
+  importado por el usuario y su biblioteca en IndexedDB (nunca pasan por la red), las carátulas y
+  letras que llegan de iTunes/MusicBrainz/lyrics.ovh (otro origen: el worker no las intercepta, así
+  que sin red esas búsquedas fallan) y cualquier archivo ajeno a `dist/`. Un `fetch` que no sea
+  navegación ni esté en la lista (por ejemplo `fetch('/')`) tampoco se sirve del caché: el shell se
+  resuelve por navegación contra `/index.html`.
+- **Chequeo de actualizaciones sin red:** `version.json` va *network-first*, así que con red siempre
+  se pide a la red (el cliente además usa `cache: 'no-store'` y un `_ts`) y una versión nueva nunca
+  queda congelada en caché; cuando la respuesta llega bien, el worker actualiza la copia guardada.
+  Sin red, ese mismo pedido devuelve la copia cacheada en lugar de fallar, así que la app arranca y
+  muestra la última versión que conocía; al volver la red, el siguiente chequeo vuelve a preguntar.
+- **Instalación:** el `manifest.webmanifest` declara `standalone`, `start_url` y `scope` en `./`, con
+  iconos de 192, 512 y un maskable de 512. Para que el navegador ofrezca *Instalar app* hay que
+  servir el build por **HTTPS o `localhost`**, que es la condición para que un service worker se
+  registre; `bun run preview` lo hace en `http://127.0.0.1:4173` y desde ahí se instala con el menú
+  del navegador. Cada build nuevo cambia el hash de la caché y `activate` borra las anteriores, así
+  que un deploy no deja dos versiones mezcladas.
+
 ## Estructura
 
 | Ruta | Contenido |
@@ -56,6 +84,8 @@ bun run verify       # lint + tests + chequeo de assets remotos, en ese orden
 | `android/`, `ios/` | Proyectos nativos generados por Capacitor |
 | `docs/push-ssh.md` | Cómo está configurado el push por SSH en la máquina de desarrollo (clave, `core.sshCommand`, verificación) |
 | `.github/workflows/verify.yml` | GitHub Actions: `npm run verify` en cada push y pull request |
+| `src/services/serviceWorker.ts` | Registro del service worker offline (solo producción, best-effort) |
+| `public/manifest.webmanifest` | Manifest de la PWA: `standalone`, scope, iconos 192/512/maskable |
 
 ## Notas de arquitectura
 
