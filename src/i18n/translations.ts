@@ -1,21 +1,21 @@
 import type { LanguageCode, Translations } from './types';
-import es from './locales/es';
+import en from './locales/en';
 
 export * from './types';
 
 /** The language the app remembers between sessions. */
 export const LANGUAGE_STORAGE_KEY = 'monolith-lang-v1';
 
-/** Spanish is bundled: it is the default and the fallback for every language. */
-export { es as fallbackTranslations };
+/** English is bundled: it is the default and the fallback for every language. */
+export { en as fallbackTranslations };
 
 /**
  * Every other language is a separate chunk loaded on demand, so the initial
  * bundle only carries the strings the current session actually renders.
  */
 const localeLoaders: Record<LanguageCode, () => Promise<{ default: Translations }>> = {
-  es: () => Promise.resolve({ default: es }),
-  en: () => import('./locales/en'),
+  en: () => Promise.resolve({ default: en }),
+  es: () => import('./locales/es'),
   fr: () => import('./locales/fr'),
   de: () => import('./locales/de'),
   pt: () => import('./locales/pt'),
@@ -33,7 +33,7 @@ const localeLoaders: Record<LanguageCode, () => Promise<{ default: Translations 
  * calling `loadTranslations`; a screen rendered outside that provider (the
  * error boundary) reads it so it does not have to wait for a network chunk.
  */
-const loadedTranslations = new Map<LanguageCode, Translations>([['es', es]]);
+const loadedTranslations = new Map<LanguageCode, Translations>([['en', en]]);
 
 export function getLoadedTranslations(code: LanguageCode): Translations | undefined {
   return loadedTranslations.get(code);
@@ -47,5 +47,5 @@ export function loadTranslations(code: LanguageCode): Promise<Translations> {
       loadedTranslations.set(code, mod.default);
       return mod.default;
     })
-    .catch(() => es);
+    .catch(() => en);
 }

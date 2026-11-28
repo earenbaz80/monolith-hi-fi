@@ -59,10 +59,10 @@ describe('error boundary text from the persisted locale', () => {
     expect(getErrorFallbackText().title).toBe('인터페이스가 멈췄습니다');
   });
 
-  it('serves Spanish immediately, since it ships in the bundle', () => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'es');
-    expect(getErrorFallbackText().title).toBe('La interfaz se detuvo');
-    expect(getErrorFallbackText().reload).toBe('Recargar');
+  it('serves English immediately, since it ships in the bundle', () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    expect(getErrorFallbackText().title).toBe('The interface stopped');
+    expect(getErrorFallbackText().reload).toBe('Reload');
   });
 
   it('falls back to the browser language when the stored code is unknown', async () => {

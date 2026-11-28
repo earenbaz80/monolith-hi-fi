@@ -2,7 +2,7 @@
   "name": "Monolith Hi-Fi",
   "short_name": "Monolith",
   "description": "Reproductor de alta fidelidad con motor Web Audio, EQ de 10 bandas y biblioteca local.",
-  "lang": "es",
+  "lang": "en",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",

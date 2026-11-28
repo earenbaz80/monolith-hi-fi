@@ -51,7 +51,7 @@ function readPersistedLocale(): LanguageCode {
     if (matched) return matched.code;
   }
 
-  return 'es';
+  return 'en';
 }
 
 function textOr(value: string | undefined, fallback: string): string {

@@ -26,7 +26,7 @@ function detectInitialLanguage(): LanguageCode {
     if (matched) return matched.code;
   }
 
-  return 'es';
+  return 'en';
 }
 
 interface LanguageContextValue {
@@ -38,7 +38,7 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: 'es',
+  lang: 'en',
   dir: 'ltr',
   setLang: () => {},
   t: fallbackTranslations,
@@ -47,7 +47,7 @@ const LanguageContext = createContext<LanguageContextValue>({
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<LanguageCode>(() => detectInitialLanguage());
-  // Spanish ships in the main bundle, so it doubles as the first paint and as
+  // English ships in the main bundle, so it doubles as the first paint and as
   // the fallback while another language chunk is still loading.
   const [t, setT] = useState<Translations>(fallbackTranslations);
 

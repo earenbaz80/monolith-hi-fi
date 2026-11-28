@@ -79,7 +79,7 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
 | `src/hooks/` | `usePlaybackQueue` (motor, cola y transporte), `useLocalLibrary` (importación, carpetas, carátulas/letras), `useEqSettings`, Media Session |
 | `src/services/` | IndexedDB de la biblioteca, escaneo de carpetas, rehidratación, metadatos online, actualizaciones |
 | `src/utils/` | Metadatos ID3/APIC/USLT, parser LRC, medición LUFS (BS.1770), detección de plataforma |
-| `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), español como fallback estático |
+| `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), inglés como default y fallback estático |
 | `electron/` | Shell de escritorio (`main.cjs` + `preload.cjs`) con protocolo propio `app://monolith` |
 | `android/`, `ios/` | Proyectos nativos generados por Capacitor |
 | `docs/push-ssh.md` | Cómo está configurado el push por SSH en la máquina de desarrollo (clave, `core.sshCommand`, verificación) |
