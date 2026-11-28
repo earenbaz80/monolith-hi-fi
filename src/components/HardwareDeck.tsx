@@ -858,8 +858,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           aria-hidden="true"
           // `inset-0` starts at the top border, so the tallest bars ended a few
           // pixels from the divider and read as cut by it. The strip now starts
-          // below the rule, so its full height is inside the dock.
-          className="pointer-events-none absolute inset-x-0 bottom-0 top-2 z-0 opacity-60"
+          // below the rule, so its full height is inside the dock, and that air
+          // follows the dock's own inset (8px, 10px from sm) instead of a fixed
+          // 8px that sat two pixels above the button row on desktop.
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-2 sm:top-2.5 z-0 opacity-60"
           style={{
             maskImage:
               'linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)',
