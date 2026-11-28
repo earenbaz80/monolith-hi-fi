@@ -185,6 +185,11 @@ const zh: Translations = {
       crossfadeOff: '0.0 s · 关闭',
       crossfadeSec: '{s} 秒',
       crossfadeAria: '曲目间交叉淡入淡出秒数',
+      sleepTimerTitle: '睡眠定时',
+      sleepTimerOff: '关闭',
+      sleepTimerTrack: '曲目结束',
+      sleepTimerAlbum: '专辑结束',
+      sleepTimerRemaining: '{time} 后停止',
       presets: {
         flat: '参考平直',
         hifi: 'Hi-Fi Harman',

@@ -185,6 +185,11 @@ const ja: Translations = {
       crossfadeOff: '0.0 s · OFF',
       crossfadeSec: '{s} 秒',
       crossfadeAria: '曲間のクロスフェード秒数',
+      sleepTimerTitle: 'スリープタイマー',
+      sleepTimerOff: 'オフ',
+      sleepTimerTrack: '曲の終わり',
+      sleepTimerAlbum: 'アルバムの終わり',
+      sleepTimerRemaining: '{time} 後に停止',
       presets: {
         flat: 'リファレンス',
         hifi: 'Hi-Fi Harman',

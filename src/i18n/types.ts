@@ -220,6 +220,11 @@ export interface Translations {
     crossfadeOff: string;
     crossfadeSec: string;
     crossfadeAria: string;
+    sleepTimerTitle: string;
+    sleepTimerOff: string;
+    sleepTimerTrack: string;
+    sleepTimerAlbum: string;
+    sleepTimerRemaining: string;
     presets: {
       flat: string;
       hifi: string;

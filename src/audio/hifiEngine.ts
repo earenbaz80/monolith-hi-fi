@@ -119,6 +119,11 @@ export class HiFiAudioEngine {
   private preAutoGainAnalyser: AnalyserNode | null = null;
   private autoGainNode: GainNode | null = null;
   private masterGain: GainNode | null = null;
+  /**
+   * The sleep timer's own gain, sitting after the master one so its ramp never
+   * competes with the volume or the auto gain for the same AudioParam.
+   */
+  private sleepGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private analyser: AnalyserNode | null = null;
 
@@ -141,6 +146,8 @@ export class HiFiAudioEngine {
   private autoGainEnabled = true;
   private lowPowerMode = false;
   private crossfadeSeconds = DEFAULT_CROSSFADE_SECONDS;
+  /** Sleep-timer ramp in flight; it pauses the engine when it lands. */
+  private sleepFadeTimer: number | null = null;
   /**
    * Rate the graph was asked to run at (a file's own rate, null = device default).
    * Kept after the context exists so a rebuild is not repeated when the device
@@ -190,6 +197,7 @@ export class HiFiAudioEngine {
     this.preAutoGainAnalyser = null;
     this.autoGainNode = null;
     this.masterGain = null;
+    this.sleepGain = null;
     this.compressor = null;
     this.analyser = null;
     this.decks = [createEmptyDeck(), createEmptyDeck()];
@@ -262,6 +270,9 @@ export class HiFiAudioEngine {
       this.masterGain = this.ctx.createGain();
       this.applyMasterGain();
 
+      this.sleepGain = this.ctx.createGain();
+      this.sleepGain.gain.value = 1;
+
       this.compressor = this.ctx.createDynamicsCompressor();
       this.compressor.threshold.value = -6;
       this.compressor.knee.value = 18;
@@ -275,7 +286,7 @@ export class HiFiAudioEngine {
       this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount);
       this.timeDomainData = new Uint8Array(this.analyser.frequencyBinCount);
 
-      // Wire chain: decks[0,1] -> inputBus -> warmthLow -> warmthHigh -> eq[0..9] -> preAutoGainAnalyser -> autoGainNode -> masterGain -> compressor -> analyser -> destination
+      // Wire chain: decks[0,1] -> inputBus -> warmthLow -> warmthHigh -> eq[0..9] -> preAutoGainAnalyser -> autoGainNode -> masterGain -> sleepGain -> compressor -> analyser -> destination
       let prevNode: AudioNode = this.inputBus;
       prevNode.connect(this.warmthLowShelf);
       prevNode = this.warmthLowShelf;
@@ -290,7 +301,8 @@ export class HiFiAudioEngine {
       prevNode.connect(this.preAutoGainAnalyser);
       this.preAutoGainAnalyser.connect(this.autoGainNode);
       this.autoGainNode.connect(this.masterGain);
-      this.masterGain.connect(this.compressor);
+      this.masterGain.connect(this.sleepGain);
+      this.sleepGain.connect(this.compressor);
       this.compressor.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
 
@@ -590,8 +602,10 @@ export class HiFiAudioEngine {
     onTimeUpdate?: (time: number, duration: number) => void,
     crossfade = false
   ): void {
-    // Any newer transport command supersedes a fade still waiting to restart.
+    // Any newer transport command supersedes a fade still waiting to restart,
+    // and a sleep ramp belongs to the track it was fading.
     this.cancelRateChangeTransition();
+    this.cancelSleepFade();
 
     // A rate change tears the graph down before the new deck exists, so there is
     // nothing left to crossfade. Fading the outgoing deck first turns the seam
@@ -840,9 +854,68 @@ export class HiFiAudioEngine {
     }
   }
 
+  /**
+   * Sleep timer: rides the same equal-power curve the crossfade uses, on the
+   * master gain, and pauses when it lands. The listening level is restored
+   * afterwards, so the next Play does not come back in silence.
+   */
+  public fadeOutAndPause(seconds: number, onPaused?: () => void): void {
+    this.cancelSleepFade();
+    const ctx = this.ctx;
+    const sleep = this.sleepGain;
+    if (!ctx || !sleep || !this.hasActiveAudio) {
+      this.pause();
+      onPaused?.();
+      return;
+    }
+    const duration = Math.max(0.5, Math.min(30, seconds));
+    scheduleFadeCurve(sleep.gain, createEqualPowerFadeOutCurve(1), ctx.currentTime, duration);
+    this.sleepFadeTimer = window.setTimeout(() => {
+      this.sleepFadeTimer = null;
+      this.pause();
+      // The curve landed on silence: bring the node back for the next Play.
+      this.restoreSleepGain();
+      onPaused?.();
+    }, duration * 1000 + 40);
+  }
+
+  /** Puts the sleep node back at unity without touching anything upstream. */
+  private restoreSleepGain(): void {
+    const sleep = this.sleepGain;
+    const ctx = this.ctx;
+    if (!sleep || !ctx) return;
+    sleep.gain.cancelScheduledValues(ctx.currentTime);
+    sleep.gain.setValueAtTime(1, ctx.currentTime + 0.01);
+  }
+
+  /**
+   * Drops a sleep ramp in flight and puts the timer's node back at unity. The
+   * node belongs to the sleep timer alone, so holding its curve and jumping to
+   * 1 is safe for whatever the volume and the auto gain are doing upstream.
+   */
+  private cancelSleepFade(): void {
+    const hadFade = this.sleepFadeTimer !== null;
+    if (this.sleepFadeTimer !== null) {
+      window.clearTimeout(this.sleepFadeTimer);
+      this.sleepFadeTimer = null;
+    }
+    const sleep = this.sleepGain;
+    const ctx = this.ctx;
+    if (!hadFade || !sleep || !ctx) return;
+    const now = ctx.currentTime;
+    if (typeof sleep.gain.cancelAndHoldAtTime === 'function') {
+      sleep.gain.cancelAndHoldAtTime(now);
+    } else {
+      sleep.gain.cancelScheduledValues(now);
+    }
+    sleep.gain.setValueAtTime(1, now + 0.01);
+  }
+
   public pause(): void {
     // A rate-change fade waiting on its timer must not resume playback later.
     this.cancelRateChangeTransition();
+    // Pausing during a sleep ramp keeps the fade for later; the level comes back.
+    this.cancelSleepFade();
     // Stop every background deck (a fading one or a spare) and pause the active one
     this.decks.forEach((deck, index) => {
       if (index === this.activeDeckIndex) return;
@@ -866,6 +939,7 @@ export class HiFiAudioEngine {
     onEnded?: () => void,
     onTimeUpdate?: (time: number, duration: number) => void
   ): void {
+    this.cancelSleepFade();
     const ctx = this.ensureContext();
     this.syncTrackLoudness(track, true);
     const activeDeck = this.decks[this.activeDeckIndex];

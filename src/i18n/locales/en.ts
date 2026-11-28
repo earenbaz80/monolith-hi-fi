@@ -185,6 +185,11 @@ const en: Translations = {
       crossfadeOff: '0.0 s · OFF',
       crossfadeSec: '{s} seconds',
       crossfadeAria: 'Crossfade duration between tracks in seconds',
+      sleepTimerTitle: 'Sleep timer',
+      sleepTimerOff: 'Off',
+      sleepTimerTrack: 'End of track',
+      sleepTimerAlbum: 'End of album',
+      sleepTimerRemaining: 'Stopping in {time}',
       presets: {
         flat: 'Reference',
         hifi: 'Hi-Fi Harman',

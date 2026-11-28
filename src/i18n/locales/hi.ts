@@ -185,6 +185,11 @@ const hi: Translations = {
       crossfadeOff: '0.0 s · बंद',
       crossfadeSec: '{s} सेकंड',
       crossfadeAria: 'सेकंड में क्रॉसफ़ेड अवधि',
+      sleepTimerTitle: 'स्लीप टाइमर',
+      sleepTimerOff: 'बंद',
+      sleepTimerTrack: 'ट्रैक का अंत',
+      sleepTimerAlbum: 'एल्बम का अंत',
+      sleepTimerRemaining: '{time} में बंद होगा',
       presets: {
         flat: 'रेफ़रेंस',
         hifi: 'Hi-Fi Harman',

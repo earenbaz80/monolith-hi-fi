@@ -9,6 +9,7 @@ import {
   FolderSearch,
   Globe,
   Info,
+  Moon,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -38,6 +39,8 @@ import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
 import { WAVE_STYLES, WaveStyle } from '../utils/waveStyle';
 import type { LibraryBackupStatus, RestoreSummary } from '../utils/libraryBackup';
+import { formatSleepRemaining, SLEEP_TIMER_CHOICES } from '../utils/sleepTimer';
+import type { SleepTimerChoice } from '../utils/sleepTimer';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 
@@ -131,6 +134,9 @@ interface SettingsModalProps {
   onToggleAutoGain: () => void;
   crossfadeDuration: number;
   onChangeCrossfadeDuration: (seconds: number) => void;
+  sleepTimer: SleepTimerChoice;
+  sleepTimerRemainingMs: number | null;
+  onSelectSleepTimer: (choice: SleepTimerChoice) => void;
   /** False on browsers whose AudioContext has no `setSinkId`. */
   outputSupported: boolean;
   outputDevices: OutputDevice[];
@@ -201,6 +207,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAutoGain,
   crossfadeDuration,
   onChangeCrossfadeDuration,
+  sleepTimer,
+  sleepTimerRemainingMs,
+  onSelectSleepTimer,
   outputSupported,
   outputDevices,
   outputDeviceId,
@@ -826,6 +835,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     10s
                   </span>
                 </div>
+              </div>
+
+              {/* Sleep timer: deadline in minutes, or the end of the music. */}
+              <div className="py-3.5 space-y-2 border-t border-black/10 dark:border-white/10">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <Moon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        sleepTimer === 'off'
+                          ? 'text-neutral-400 dark:text-neutral-500'
+                          : 'text-[var(--signal)]'
+                      }`}
+                    />
+                    <span>{t.eq.sleepTimerTitle}</span>
+                  </div>
+                  <span
+                    role="status"
+                    className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                      sleepTimer === 'off'
+                        ? 'text-neutral-500 dark:text-neutral-400'
+                        : 'text-[var(--signal)]'
+                    }`}
+                  >
+                    {sleepTimer === 'off'
+                      ? t.eq.sleepTimerOff
+                      : sleepTimerRemainingMs !== null
+                        ? formatSleepRemaining(sleepTimerRemainingMs)
+                        : sleepTimer === 'track'
+                          ? t.eq.sleepTimerTrack
+                          : t.eq.sleepTimerAlbum}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {SLEEP_TIMER_CHOICES.map((choice) => {
+                    const selected = sleepTimer === choice;
+                    const label =
+                      choice === 'off'
+                        ? t.eq.sleepTimerOff
+                        : choice === 'track'
+                          ? t.eq.sleepTimerTrack
+                          : choice === 'album'
+                            ? t.eq.sleepTimerAlbum
+                            : `${choice} min`;
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        onClick={() => onSelectSleepTimer(choice)}
+                        aria-pressed={selected}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap border ${
+                          selected
+                            ? 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
+                            : 'bg-white dark:bg-[#111318] border-black/15 dark:border-white/15 text-neutral-600 dark:text-neutral-300 hover:border-[var(--signal)]/60'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {sleepTimer !== 'off' && sleepTimerRemainingMs !== null && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    {t.eq.sleepTimerRemaining.replace(
+                      '{time}',
+                      formatSleepRemaining(sleepTimerRemainingMs)
+                    )}
+                  </p>
+                )}
               </div>
 
               {/* Output device */}

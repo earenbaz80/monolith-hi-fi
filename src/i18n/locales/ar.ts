@@ -185,6 +185,11 @@ const ar: Translations = {
       crossfadeOff: '0.0 s · معطل',
       crossfadeSec: '{s} ثانية',
       crossfadeAria: 'مدة تداخل الصوت بين المسارات بالثواني',
+      sleepTimerTitle: 'مؤقت النوم',
+      sleepTimerOff: 'إيقاف',
+      sleepTimerTrack: 'نهاية المقطع',
+      sleepTimerAlbum: 'نهاية الألبوم',
+      sleepTimerRemaining: 'يتوقف بعد {time}',
       presets: {
         flat: 'مرجعي',
         hifi: 'Hi-Fi Harman',

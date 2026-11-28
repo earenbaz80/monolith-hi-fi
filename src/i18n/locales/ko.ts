@@ -185,6 +185,11 @@ const ko: Translations = {
       crossfadeOff: '0.0 s · OFF',
       crossfadeSec: '{s}초',
       crossfadeAria: '트랙 간 크로스페이드 시간(초)',
+      sleepTimerTitle: '수면 타이머',
+      sleepTimerOff: '끔',
+      sleepTimerTrack: '곡 끝',
+      sleepTimerAlbum: '앨범 끝',
+      sleepTimerRemaining: '{time} 후 중지',
       presets: {
         flat: '레퍼런스',
         hifi: 'Hi-Fi Harman',

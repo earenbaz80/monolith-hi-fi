@@ -18,6 +18,8 @@ import {
   removeQueueItemAt,
   resolvePlayableTrackId,
 } from '../utils/playbackQueue';
+import type { SleepTimerChoice } from '../utils/sleepTimer';
+import { sleepStopsBeforeAdvance } from '../utils/sleepTimer';
 
 const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const AUTOGAIN_STORAGE_KEY = 'monolith-autogain-v1';
@@ -147,6 +149,10 @@ export interface PlaybackQueueOptions {
   onToggleLyrics: () => void;
   /** A track actually began playing: the library counts it here, once. */
   onTrackStarted: (trackId: string) => void;
+  /** Sleep timer mode; the end modes turn the next automatic advance into a stop. */
+  sleepTimer?: SleepTimerChoice;
+  /** The sleep timer stopped playback at a track or album boundary. */
+  onSleepStop?: () => void;
 }
 
 /**
@@ -172,6 +178,8 @@ export function usePlaybackQueue({
   relinkSourcesRef,
   onToggleLyrics,
   onTrackStarted,
+  sleepTimer = 'off',
+  onSleepStop,
 }: PlaybackQueueOptions) {
   const [currentTrackId, setCurrentTrackId] = useState<string>(() => {
     try {
@@ -653,6 +661,15 @@ export function usePlaybackQueue({
         setCurrentTime(0);
       };
 
+      // The sleep timer owns the automatic advance: at the end of the track, or
+      // where the queue would leave the album, the night ends instead of the
+      // next song starting over the fade. A manual skip always wins.
+      if (!manual && sleepStopsBeforeAdvance(sleepTimer, currentTrack, upcomingTrack)) {
+        stopPlayback();
+        onSleepStop?.();
+        return;
+      }
+
       if (queue.length === 0) {
         stopPlayback();
         return;
@@ -685,8 +702,10 @@ export function usePlaybackQueue({
       isPlaying,
       playbackQueue,
       playTrackById,
+      onSleepStop,
       repeat,
       shuffle,
+      sleepTimer,
       tracks,
       upcomingTrack,
     ]
@@ -1083,6 +1102,8 @@ export function usePlaybackQueue({
     upcomingTrack,
     playTrackById,
     handleNext,
+    /** Stops the player without advancing: what the sleep timer calls at the end. */
+    handlePause: pauseCurrent,
     handlePrev,
     handleStepTrack,
     handleTogglePlay,

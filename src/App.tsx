@@ -30,6 +30,14 @@ import type {
   RestoreSummary,
 } from './utils/libraryBackup';
 import {
+  leavesAlbum,
+  SLEEP_FADE_MS,
+  SLEEP_FADE_SECONDS,
+  sleepTimerMinutes,
+  sleepTimerRemainingMs as computeSleepTimerRemaining,
+} from './utils/sleepTimer';
+import type { SleepTimerChoice } from './utils/sleepTimer';
+import {
   applyBackupSettings,
   downloadLibraryBackup,
   readBackupSettings,
@@ -368,6 +376,38 @@ function MonolithApp() {
     },
   });
 
+  /**
+   * Sleep timer. The timed modes hold a deadline and fade through the engine's
+   * own ramp; the end modes give the stop to the queue, which turns the next
+   * automatic advance into a pause instead of the next song.
+   */
+  const [sleepTimer, setSleepTimer] = useState<SleepTimerChoice>('off');
+  const [sleepTimerStartedAt, setSleepTimerStartedAt] = useState<number | null>(null);
+  const [sleepTimerRemainingMs, setSleepTimerRemainingMs] = useState<number | null>(null);
+  /** The ramp runs once per selection: the window stays open for many ticks. */
+  const sleepFadeStartedRef = useRef(false);
+
+  const handleSleepTimerStop = useCallback(() => {
+    playbackRef.current?.handlePause();
+    sleepFadeStartedRef.current = false;
+    setSleepTimer('off');
+    setSleepTimerStartedAt(null);
+    setSleepTimerRemainingMs(null);
+  }, []);
+
+  const handleSelectSleepTimer = useCallback((choice: SleepTimerChoice) => {
+    sleepFadeStartedRef.current = false;
+    setSleepTimer(choice);
+    if (choice === 'off') {
+      setSleepTimerStartedAt(null);
+      setSleepTimerRemainingMs(null);
+      return;
+    }
+    setSleepTimerStartedAt(Date.now());
+    const minutes = sleepTimerMinutes(choice);
+    setSleepTimerRemainingMs(minutes === null ? null : minutes * 60_000);
+  }, []);
+
   const playback = usePlaybackQueue({
     engineRef,
     currentTrackIdRef,
@@ -386,6 +426,8 @@ function MonolithApp() {
     relinkSourcesRef,
     onToggleLyrics: handleToggleLyrics,
     onTrackStarted: library.handleTrackStarted,
+    sleepTimer,
+    onSleepStop: handleSleepTimerStop,
   });
 
   // Mirror the player for callbacks that outlive a single render (the library's
@@ -436,9 +478,41 @@ function MonolithApp() {
     handleCycleGainMode,
     handleToggleAutoGain,
     handleChangeCrossfadeDuration,
+    upcomingTrack,
     deepOled,
     setDeepOledPreference,
   } = playback;
+
+  // Timed sleep modes: a wall clock, so pausing the music does not pause the
+  // timer. The ramp fires once, in the last SLEEP_FADE_SECONDS before zero.
+  useEffect(() => {
+    if (sleepTimer === 'off' || sleepTimerStartedAt === null) return;
+    if (sleepTimerMinutes(sleepTimer) === null) return;
+    const tick = () => {
+      const remaining = computeSleepTimerRemaining(sleepTimer, sleepTimerStartedAt, Date.now());
+      setSleepTimerRemainingMs(remaining);
+      if (remaining === null || remaining > SLEEP_FADE_MS) return;
+      if (!sleepFadeStartedRef.current) {
+        sleepFadeStartedRef.current = true;
+        engineRef.current?.fadeOutAndPause(SLEEP_FADE_SECONDS, handleSleepTimerStop);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [handleSleepTimerStop, sleepTimer, sleepTimerStartedAt]);
+
+  // End-of-track modes: the last seconds of the song carry the ramp, which lands
+  // exactly where the track ends. The queue then refuses to advance past it.
+  const sleepEndsWithTrack =
+    sleepTimer === 'track' || (sleepTimer === 'album' && leavesAlbum(currentTrack, upcomingTrack));
+  const trackRemainingMs = duration > 0 ? Math.max(0, (duration - currentTime) * 1000) : null;
+  useEffect(() => {
+    if (!sleepEndsWithTrack || !isPlaying || trackRemainingMs === null) return;
+    if (trackRemainingMs > SLEEP_FADE_MS || sleepFadeStartedRef.current) return;
+    sleepFadeStartedRef.current = true;
+    engineRef.current?.fadeOutAndPause(SLEEP_FADE_SECONDS, handleSleepTimerStop);
+  }, [handleSleepTimerStop, isPlaying, sleepEndsWithTrack, trackRemainingMs]);
 
   const {
     tracks,
@@ -1566,6 +1640,9 @@ function MonolithApp() {
             onToggleAutoGain={handleToggleAutoGain}
             crossfadeDuration={crossfadeDuration}
             onChangeCrossfadeDuration={handleChangeCrossfadeDuration}
+            sleepTimer={sleepTimer}
+            sleepTimerRemainingMs={sleepTimerRemainingMs}
+            onSelectSleepTimer={handleSelectSleepTimer}
             outputSupported={outputSelectionSupported}
             outputDevices={outputDevices}
             outputDeviceId={outputDeviceId}

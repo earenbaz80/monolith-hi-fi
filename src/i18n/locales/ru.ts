@@ -185,6 +185,11 @@ const ru: Translations = {
       crossfadeOff: '0.0 s · ВЫКЛ',
       crossfadeSec: '{s} сек.',
       crossfadeAria: 'Длительность кроссфейда в секундах',
+      sleepTimerTitle: 'Таймер сна',
+      sleepTimerOff: 'Выкл.',
+      sleepTimerTrack: 'Конец трека',
+      sleepTimerAlbum: 'Конец альбома',
+      sleepTimerRemaining: 'Отключение через {time}',
       presets: {
         flat: 'Эталон',
         hifi: 'Hi-Fi Harman',
