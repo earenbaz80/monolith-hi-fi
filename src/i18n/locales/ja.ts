@@ -154,6 +154,10 @@ const ja: Translations = {
       healthWriteFailures: '{n} 曲を保存できませんでした（閉じると失われます）',
       healthEstimatedDuration: '{n} 曲は再生時間が推定値です（ファイルを読み込めませんでした）',
       healthRefresh: '更新',
+      filterMissing: '欠落',
+      filterNoCover: 'カバーなし',
+      filterNoLyrics: '歌詞なし',
+      filterClear: 'フィルタ解除',
       importProgress: '{total}件中{done}件をインポート中',
     },
     eq: {

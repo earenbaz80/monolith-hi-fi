@@ -154,6 +154,10 @@ const de: Translations = {
       healthWriteFailures: '{n} Titel konnten nicht gespeichert werden und gehen beim Schließen verloren',
       healthEstimatedDuration: '{n} Titel mit geschätzter Dauer: Datei konnte nicht gelesen werden',
       healthRefresh: 'Aktualisieren',
+      filterMissing: 'Fehlend',
+      filterNoCover: 'Ohne Cover',
+      filterNoLyrics: 'Ohne Text',
+      filterClear: 'Filter zurücksetzen',
       importProgress: 'Importiere {done} von {total}',
     },
     eq: {

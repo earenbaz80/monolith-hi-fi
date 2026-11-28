@@ -154,6 +154,10 @@ const hi: Translations = {
       healthWriteFailures: '{n} ट्रैक सहेजे नहीं जा सके और बंद करने पर चले जाएंगे',
       healthEstimatedDuration: '{n} ट्रैक की अवधि अनुमानित है: फ़ाइल पढ़ी नहीं जा सकी',
       healthRefresh: 'रीफ़्रेश',
+      filterMissing: 'गुम',
+      filterNoCover: 'बिना कवर',
+      filterNoLyrics: 'बिना बोल',
+      filterClear: 'फ़िल्टर हटाएं',
       importProgress: '{total} में से {done} आयात हो रहे हैं',
     },
     eq: {

@@ -154,6 +154,10 @@ const ru: Translations = {
       healthWriteFailures: '{n} треков не удалось сохранить, они пропадут при закрытии',
       healthEstimatedDuration: '{n} треков с оценочной длительностью: файл не прочитан',
       healthRefresh: 'Обновить',
+      filterMissing: 'Отсутствуют',
+      filterNoCover: 'Без обложки',
+      filterNoLyrics: 'Без текста',
+      filterClear: 'Сбросить фильтры',
       importProgress: 'Импорт {done} из {total}',
     },
     eq: {

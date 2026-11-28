@@ -154,6 +154,10 @@ const fr: Translations = {
       healthWriteFailures: '{n} pistes n’ont pas pu être enregistrées et seront perdues à la fermeture',
       healthEstimatedDuration: '{n} pistes ont une durée estimée : le fichier n’a pas pu être lu',
       healthRefresh: 'Actualiser',
+      filterMissing: 'Manquantes',
+      filterNoCover: 'Sans pochette',
+      filterNoLyrics: 'Sans paroles',
+      filterClear: 'Effacer les filtres',
       importProgress: 'Importation de {done} sur {total}',
     },
     eq: {

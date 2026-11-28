@@ -32,6 +32,11 @@ import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
 import { formatBytes, storagePressure, type LibraryHealth } from '../services/libraryHealth';
+import {
+  LIBRARY_QUICK_FILTERS,
+  filterLibraryTracks,
+  type LibraryQuickFilter,
+} from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
@@ -110,17 +115,6 @@ function formatTotalDuration(list: Track[]): string {
 
 type LibrarySortKey = 'added' | 'title' | 'artist' | 'album';
 
-/**
- * Case- and diacritic-insensitive form used by the search box, so "album"
- * matches "Álbum" and "nino" matches "Niño".
- */
-function normalizeSearchText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
 function sortField(track: Track, key: Exclude<LibrarySortKey, 'added'>): string {
   if (key === 'title') return track.title;
   if (key === 'artist') return track.artist;
@@ -194,6 +188,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortKey, setSortKey] = useState<LibrarySortKey>('added');
+  const [quickFilters, setQuickFilters] = useState<LibraryQuickFilter[]>([]);
+
+  const toggleQuickFilter = (filter: LibraryQuickFilter) => {
+    setQuickFilters((prev) =>
+      prev.includes(filter) ? prev.filter((item) => item !== filter) : [...prev, filter]
+    );
+  };
 
   const shouldReduceMotion = useReducedMotion();
   const healthPressure = libraryHealth.storage
@@ -247,12 +248,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           .filter((t): t is Track => Boolean(t))
       : tracks;
 
-    const needle = normalizeSearchText(searchQuery.trim());
-    const filtered = needle
-      ? base.filter((trk) =>
-          normalizeSearchText(`${trk.title} ${trk.artist} ${trk.album}`).includes(needle)
-        )
-      : base;
+    // The text covers the file name and the folder path as well, and the quick
+    // filters answer what the library already knows about each row.
+    const filtered = filterLibraryTracks(base, searchQuery, quickFilters);
 
     if (sortKey === 'added') {
       return [...filtered].sort(
@@ -267,7 +265,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         sensitivity: 'base',
       })
     );
-  }, [activePlaylist, addedOrder, searchQuery, sortKey, trackMap, tracks]);
+  }, [activePlaylist, addedOrder, quickFilters, searchQuery, sortKey, trackMap, tracks]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
   // thread for seconds when the search was cleared. Short lists keep the full
@@ -301,6 +299,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       ? (displayedTracks.length - windowEnd) * ROW_PITCH - ROW_GAP_ABOVE
       : 0;
 
+  const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
   const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
   const missingLyricsCount = displayedTracks.filter((t) => !t.lyrics && !t.syncedLyrics).length;
 
@@ -1141,6 +1140,46 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </label>
       </div>
 
+      {/* Quick filters: each one narrows the same view as the search */}
+      <div className="flex flex-wrap items-center gap-1.5 pb-2.5">
+        {LIBRARY_QUICK_FILTERS.map((filter) => {
+          const active = quickFilters.includes(filter);
+          const label =
+            filter === 'missing'
+              ? t.lib.filterMissing
+              : filter === 'noCover'
+                ? t.lib.filterNoCover
+                : t.lib.filterNoLyrics;
+          return (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => toggleQuickFilter(filter)}
+              aria-pressed={active}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap ${
+                active
+                  ? 'bg-[var(--signal)] text-white'
+                  : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+        {hasViewFilter && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuickFilters([]);
+              setSearchQuery('');
+            }}
+            className="ml-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-500 hover:text-[var(--signal)] transition-colors cursor-pointer"
+          >
+            {t.lib.filterClear}
+          </button>
+        )}
+      </div>
+
       {/* Drag & Drop Zone (shown in main library or when dragging files) */}
       {(activePlaylistId === 'all' || isDragging) && (
         <div
@@ -1173,9 +1212,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#111317] dark:text-[#F3F4F6]">
-              {searchQuery.trim() ? t.lib.noResults : t.lib.emptyContainerTitle}
+              {hasViewFilter ? t.lib.noResults : t.lib.emptyContainerTitle}
             </p>
-            {!searchQuery.trim() && (
+            {!hasViewFilter && (
               <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto">
                 {t.lib.emptyContainerDesc}
               </p>

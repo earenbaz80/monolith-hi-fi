@@ -154,6 +154,10 @@ const zh: Translations = {
       healthWriteFailures: '{n} 首歌曲未能保存，关闭后会丢失',
       healthEstimatedDuration: '{n} 首歌曲的时长为估算值（无法读取文件）',
       healthRefresh: '刷新',
+      filterMissing: '缺失',
+      filterNoCover: '无封面',
+      filterNoLyrics: '无歌词',
+      filterClear: '清除筛选',
       importProgress: '正在导入 {done}/{total}',
     },
     eq: {

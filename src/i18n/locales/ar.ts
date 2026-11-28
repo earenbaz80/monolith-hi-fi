@@ -154,6 +154,10 @@ const ar: Translations = {
       healthWriteFailures: 'تعذر حفظ {n} مقاطع وستفقد عند الإغلاق',
       healthEstimatedDuration: '{n} مقاطع بمدة تقديرية: تعذرت قراءة الملف',
       healthRefresh: 'تحديث',
+      filterMissing: 'مفقودة',
+      filterNoCover: 'بدون غلاف',
+      filterNoLyrics: 'بدون كلمات',
+      filterClear: 'إزالة الفلاتر',
       importProgress: 'جارٍ استيراد {done} من {total}',
     },
     eq: {

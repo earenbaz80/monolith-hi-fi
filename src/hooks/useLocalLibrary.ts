@@ -651,6 +651,7 @@ export function useLocalLibrary({
                     fileSignature: sig,
                     sourceFolderId: options?.sourceFolderId,
                     relativePath,
+                    fileName: file.name,
                     lyricsSidecarPath: matchingLrc ? matchingLrcPath : undefined,
                     lyricsSidecarSignature: matchingLrc
                       ? computeFileSignature(matchingLrc.file)

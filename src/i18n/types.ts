@@ -181,6 +181,10 @@ export interface Translations {
     healthWriteFailures: string;
     healthEstimatedDuration: string;
     healthRefresh: string;
+    filterMissing: string;
+    filterNoCover: string;
+    filterNoLyrics: string;
+    filterClear: string;
     importProgress: string;
     searchPlaceholder: string;
     clearSearch: string;

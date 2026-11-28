@@ -154,6 +154,10 @@ const en: Translations = {
       healthWriteFailures: '{n} tracks could not be saved and are lost on close',
       healthEstimatedDuration: '{n} tracks show an estimated duration: the file could not be read',
       healthRefresh: 'Refresh',
+      filterMissing: 'Missing',
+      filterNoCover: 'No cover',
+      filterNoLyrics: 'No lyrics',
+      filterClear: 'Clear filters',
       importProgress: 'Importing {done} of {total}',
     },
     eq: {

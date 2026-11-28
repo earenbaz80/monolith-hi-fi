@@ -154,6 +154,10 @@ const it: Translations = {
       healthWriteFailures: '{n} brani non sono stati salvati e andranno persi alla chiusura',
       healthEstimatedDuration: '{n} brani con durata stimata: impossibile leggere il file',
       healthRefresh: 'Aggiorna',
+      filterMissing: 'Mancanti',
+      filterNoCover: 'Senza copertina',
+      filterNoLyrics: 'Senza testo',
+      filterClear: 'Togli filtri',
       importProgress: 'Importazione di {done} su {total}',
     },
     eq: {

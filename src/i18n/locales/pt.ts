@@ -154,6 +154,10 @@ const pt: Translations = {
       healthWriteFailures: '{n} faixas não puderam ser salvas e serão perdidas ao fechar',
       healthEstimatedDuration: '{n} faixas com duração estimada: não foi possível ler o arquivo',
       healthRefresh: 'Atualizar',
+      filterMissing: 'Faltantes',
+      filterNoCover: 'Sem capa',
+      filterNoLyrics: 'Sem letra',
+      filterClear: 'Limpar filtros',
       importProgress: 'Importando {done} de {total}',
     },
     eq: {

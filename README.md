@@ -127,6 +127,11 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   aviso (`navigator.storage.estimate()`) y las pistas cuya duración es el relleno de 180 s porque
   el archivo no se pudo leer (`durationEstimated`, que se limpia cuando un refresco sí lee la
   duración real). Umbrales, formato y conteo son lógica pura en `libraryHealth.ts`.
+- **Búsqueda y filtros:** el buscador cubre título, artista, álbum, nombre del archivo y ruta
+  relativa, sin distinguir mayúsculas ni acentos; los filtros rápidos dejan sólo faltantes, sin
+  carátula o sin letra, y se combinan entre sí y con el texto (`librarySearch.ts`). El nombre del
+  archivo sale del campo `fileName` del import, del último segmento de la ruta o, en registros
+  viejos, del nombre que quedó escrito en la nota.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
