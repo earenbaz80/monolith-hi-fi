@@ -1,5 +1,5 @@
 <div align="center">
-<img width="1200" height="475" alt="Monolith Hi-Fi" src="public/assets/aistudio/a72a5f25bcd6a11ca8f26f3904aa31e8_5fd65888.jpg" />
+<img width="1000" alt="Captura del reproductor: chasis con el dial de ganancia y panel de biblioteca" src="public/assets/readme/player.jpg" />
 </div>
 
 # Monolith Hi-Fi
@@ -51,7 +51,7 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
 
 - **Qué se precachea:** todo `dist/` menos `sw.js`: `index.html`, los chunks JS, el CSS, las 14
   fuentes, las carátulas e imágenes del bundle, `manifest.webmanifest` y `version.json`. En el
-  build actual son 52 entradas, ~8,5 MB, y la instalación ocurre en el primer arranque.
+  build actual son 53 entradas, ~8,9 MB, y la instalación ocurre en el primer arranque.
 - **Qué queda fuera:** el propio `sw.js` (se pide a la red para detectar una versión nueva), el audio
   importado por el usuario y su biblioteca en IndexedDB (nunca pasan por la red), las carátulas y
   letras que llegan de iTunes/MusicBrainz/lyrics.ovh (otro origen: el worker no las intercepta, así
