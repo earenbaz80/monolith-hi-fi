@@ -148,6 +148,12 @@ const de: Translations = {
       bulkRefreshAction: 'Neu einlesen',
       bulkRefreshDismiss: 'Daten behalten',
       missingRemoveAction: '{n} fehlende entfernen',
+      healthStorage: 'Speicher: {pct} % ({used} von {quota})',
+      healthStorageHigh: 'wird knapp',
+      healthStorageCritical: 'voll: weitere Importe können fehlschlagen',
+      healthWriteFailures: '{n} Titel konnten nicht gespeichert werden und gehen beim Schließen verloren',
+      healthEstimatedDuration: '{n} Titel mit geschätzter Dauer: Datei konnte nicht gelesen werden',
+      healthRefresh: 'Aktualisieren',
       importProgress: 'Importiere {done} von {total}',
     },
     eq: {

@@ -148,6 +148,12 @@ const hi: Translations = {
       bulkRefreshAction: 'फिर से पढ़ें',
       bulkRefreshDismiss: 'मौजूदा डेटा रखें',
       missingRemoveAction: 'गायब {n} हटाएं',
+      healthStorage: 'स्टोरेज: {pct}% ({used} / {quota})',
+      healthStorageHigh: 'जगह कम है',
+      healthStorageCritical: 'भर गया: आगे के आयात विफल हो सकते हैं',
+      healthWriteFailures: '{n} ट्रैक सहेजे नहीं जा सके और बंद करने पर चले जाएंगे',
+      healthEstimatedDuration: '{n} ट्रैक की अवधि अनुमानित है: फ़ाइल पढ़ी नहीं जा सकी',
+      healthRefresh: 'रीफ़्रेश',
       importProgress: '{total} में से {done} आयात हो रहे हैं',
     },
     eq: {

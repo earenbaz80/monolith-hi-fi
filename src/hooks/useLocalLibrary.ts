@@ -69,7 +69,12 @@ import {
   stripLrcTimestamps,
 } from '../utils/audioMetadata';
 import { measureAudioFileLoudness } from '../utils/loudnessAnalyzer';
-import { requestPersistentStorage } from '../utils/platform';
+import {
+  estimateStorageUsage,
+  requestPersistentStorage,
+  type StorageEstimate,
+} from '../utils/platform';
+import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
 import { readLyricsText } from '../utils/textDecoding';
 import { useCoverArt } from './useCoverArt';
 import { useLyrics } from './useLyrics';
@@ -373,6 +378,28 @@ export function useLocalLibrary({
   /** Tracks the last rescan could not find; they can be dropped in one step. */
   const missingTrackIds = useMemo(() => selectMissingTrackIds(tracks), [tracks]);
 
+  // Failures the import cannot show in place: refused writes, a quota about to
+  // run out and files whose header never loaded. Counted, never thrown away.
+  const [storageEstimate, setStorageEstimate] = useState<StorageEstimate | null>(null);
+  const [writeFailureCount, setWriteFailureCount] = useState(0);
+
+  const refreshLibraryHealth = useCallback(async () => {
+    setStorageEstimate(await estimateStorageUsage());
+  }, []);
+
+  useEffect(() => {
+    void refreshLibraryHealth();
+  }, [refreshLibraryHealth, tracks.length]);
+
+  const libraryHealth = useMemo<LibraryHealth>(
+    () => ({
+      storage: storageEstimate,
+      writeFailures: writeFailureCount,
+      estimatedDurations: countEstimatedDurations(tracks),
+    }),
+    [storageEstimate, writeFailureCount, tracks]
+  );
+
 
   const handleFilesSelected = useCallback(
     async (
@@ -557,8 +584,10 @@ export function useLocalLibrary({
 
             tempAudio.addEventListener('loadedmetadata', () => {
               window.clearTimeout(fallbackTimer);
-              const dur =
-                isFinite(tempAudio.duration) && tempAudio.duration > 0 ? tempAudio.duration : 180;
+              const hasDuration = isFinite(tempAudio.duration) && tempAudio.duration > 0;
+              // The placeholder keeps the player usable, but it is not the real
+              // length: the track is flagged so the library can say so.
+              const dur = hasDuration ? tempAudio.duration : 180;
               urlBelongsToTrack = true;
               tempAudio.removeEventListener('error', handleProbeError);
               tempAudio.src = '';
@@ -607,6 +636,7 @@ export function useLocalLibrary({
                     artist,
                     album,
                     duration: dur,
+                    durationEstimated: hasDuration ? undefined : true,
                     format,
                     sampleRate: sampleRateLabel,
                     bitDepth: bitDepthLabel,
@@ -656,6 +686,7 @@ export function useLocalLibrary({
                     // treating the file as already imported forever.
                     if (!persisted) {
                       knownFileSignaturesRef.current.delete(sig);
+                      setWriteFailureCount((prev) => prev + 1);
                     }
                     // Queue the lyrics only after the record exists: the lookup
                     // writes them straight into that record for offline use.
@@ -771,6 +802,8 @@ export function useLocalLibrary({
         }
         void updateLocalTrackMetadata(item.entry.trackId, {
           ...(item.metadata ?? {}),
+          // A duration read from the file replaces the placeholder for good.
+          ...(item.metadata?.duration !== undefined ? { durationEstimated: undefined } : {}),
           relativePath: item.entry.relativePath,
           fileSignature: item.entry.fileSignature,
           sourceMissing: false,
@@ -785,6 +818,7 @@ export function useLocalLibrary({
           return {
             ...trk,
             ...(item.metadata ?? {}),
+            ...(item.metadata?.duration !== undefined ? { durationEstimated: undefined } : {}),
             objectUrl: item.objectUrl,
             relativePath: item.entry.relativePath,
             fileSignature: item.entry.fileSignature,
@@ -1395,6 +1429,8 @@ export function useLocalLibrary({
     tracks,
     pendingSourceCount,
     missingTrackCount: missingTrackIds.length,
+    libraryHealth,
+    refreshLibraryHealth,
     importProgress,
     handleCancelImport,
     libraryFolders,

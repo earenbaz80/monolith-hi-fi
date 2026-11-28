@@ -148,6 +148,12 @@ const es: Translations = {
       bulkRefreshAction: 'Releer',
       bulkRefreshDismiss: 'Mantener datos',
       missingRemoveAction: 'Quitar {n} faltantes',
+      healthStorage: 'Almacenamiento: {pct} % ({used} de {quota})',
+      healthStorageHigh: 'queda poco espacio',
+      healthStorageCritical: 'sin espacio: las próximas importaciones pueden fallar',
+      healthWriteFailures: '{n} pistas no se pudieron guardar y se pierden al cerrar',
+      healthEstimatedDuration: '{n} pistas con duración estimada: no se pudo leer el archivo',
+      healthRefresh: 'Actualizar',
       importProgress: 'Importando {done} de {total}',
     },
     eq: {

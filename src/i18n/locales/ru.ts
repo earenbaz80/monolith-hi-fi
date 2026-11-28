@@ -148,6 +148,12 @@ const ru: Translations = {
       bulkRefreshAction: 'Перечитать',
       bulkRefreshDismiss: 'Оставить данные',
       missingRemoveAction: 'Убрать {n} отсутствующих',
+      healthStorage: 'Хранилище: {pct} % ({used} из {quota})',
+      healthStorageHigh: 'места мало',
+      healthStorageCritical: 'места нет: следующие импорты могут не сработать',
+      healthWriteFailures: '{n} треков не удалось сохранить, они пропадут при закрытии',
+      healthEstimatedDuration: '{n} треков с оценочной длительностью: файл не прочитан',
+      healthRefresh: 'Обновить',
       importProgress: 'Импорт {done} из {total}',
     },
     eq: {

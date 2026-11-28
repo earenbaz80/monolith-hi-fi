@@ -148,6 +148,12 @@ const ar: Translations = {
       bulkRefreshAction: 'إعادة القراءة',
       bulkRefreshDismiss: 'الإبقاء على البيانات الحالية',
       missingRemoveAction: 'إزالة {n} مفقود',
+      healthStorage: 'التخزين: {pct}٪ ({used} من {quota})',
+      healthStorageHigh: 'المساحة تنفد',
+      healthStorageCritical: 'ممتلئ: قد تفشل عمليات الاستيراد القادمة',
+      healthWriteFailures: 'تعذر حفظ {n} مقاطع وستفقد عند الإغلاق',
+      healthEstimatedDuration: '{n} مقاطع بمدة تقديرية: تعذرت قراءة الملف',
+      healthRefresh: 'تحديث',
       importProgress: 'جارٍ استيراد {done} من {total}',
     },
     eq: {

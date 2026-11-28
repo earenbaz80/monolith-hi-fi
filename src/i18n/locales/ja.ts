@@ -148,6 +148,12 @@ const ja: Translations = {
       bulkRefreshAction: '再読み込み',
       bulkRefreshDismiss: '現在のデータを保持',
       missingRemoveAction: '欠落{n}件を削除',
+      healthStorage: 'ストレージ: {pct}%（{used} / {quota}）',
+      healthStorageHigh: '残りわずか',
+      healthStorageCritical: '容量不足: 次の取り込みが失敗する可能性があります',
+      healthWriteFailures: '{n} 曲を保存できませんでした（閉じると失われます）',
+      healthEstimatedDuration: '{n} 曲は再生時間が推定値です（ファイルを読み込めませんでした）',
+      healthRefresh: '更新',
       importProgress: '{total}件中{done}件をインポート中',
     },
     eq: {

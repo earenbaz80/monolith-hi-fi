@@ -2,12 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
+  AlertTriangle,
   AudioLines,
   Check,
   ChevronDown,
   ChevronUp,
   Clock3,
   CloudDownload,
+  Database,
   FileText,
   FolderMinus,
   FolderPlus,
@@ -19,6 +21,7 @@ import {
   Play,
   Search,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
@@ -28,6 +31,7 @@ import {
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
+import { formatBytes, storagePressure, type LibraryHealth } from '../services/libraryHealth';
 import { Translations } from '../i18n/translations';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
@@ -78,6 +82,9 @@ interface LibraryPanelProps {
   /** Tracks the last scan flagged as missing; they can be dropped in one step. */
   missingTrackCount: number;
   onRemoveMissingTracks: () => void;
+  /** Counts of the failures the import cannot show in place. */
+  libraryHealth: LibraryHealth;
+  onRefreshLibraryHealth: () => void;
   /** Folder import progress, or null when nothing is being imported. */
   importProgress: ImportProgress | null;
   onCancelImport: () => void;
@@ -164,6 +171,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDismissBulkRefresh,
   missingTrackCount,
   onRemoveMissingTracks,
+  libraryHealth,
+  onRefreshLibraryHealth,
   importProgress,
   onCancelImport,
   onRelinkSources,
@@ -187,6 +196,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [sortKey, setSortKey] = useState<LibrarySortKey>('added');
 
   const shouldReduceMotion = useReducedMotion();
+  const healthPressure = libraryHealth.storage
+    ? storagePressure(libraryHealth.storage.usage, libraryHealth.storage.quota)
+    : null;
   const { t } = useI18n();
 
   const activePlaylist = useMemo(
@@ -483,6 +495,63 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           </label>
         </div>
       </div>
+
+      {(healthPressure ||
+        libraryHealth.writeFailures > 0 ||
+        libraryHealth.estimatedDurations > 0) && (
+        <div className="mt-2.5 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2 flex flex-col gap-1">
+          {libraryHealth.storage && healthPressure && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <Database className="w-3 h-3" />
+                {t.lib.healthStorage
+                  .replace('{pct}', String(Math.round(healthPressure.ratio * 100)))
+                  .replace('{used}', formatBytes(libraryHealth.storage.usage))
+                  .replace('{quota}', formatBytes(libraryHealth.storage.quota))}
+              </span>
+              {healthPressure.level !== 'ok' && (
+                <span
+                  className={
+                    healthPressure.level === 'critical'
+                      ? 'font-semibold text-red-600 dark:text-red-400'
+                      : 'font-semibold text-amber-700 dark:text-amber-300'
+                  }
+                >
+                  {healthPressure.level === 'critical'
+                    ? t.lib.healthStorageCritical
+                    : t.lib.healthStorageHigh}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onRefreshLibraryHealth}
+                title={t.lib.healthRefresh}
+                aria-label={t.lib.healthRefresh}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {libraryHealth.writeFailures > 0 && (
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              {t.lib.healthWriteFailures.replace('{n}', String(libraryHealth.writeFailures))}
+            </div>
+          )}
+
+          {libraryHealth.estimatedDurations > 0 && (
+            <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              {t.lib.healthEstimatedDuration.replace(
+                '{n}',
+                String(libraryHealth.estimatedDurations)
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {bulkRefreshPendingCount > 0 && (
         <div className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">

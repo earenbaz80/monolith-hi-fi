@@ -148,6 +148,12 @@ const zh: Translations = {
       bulkRefreshAction: '重新读取',
       bulkRefreshDismiss: '保留当前数据',
       missingRemoveAction: '移除 {n} 个缺失',
+      healthStorage: '存储：{pct}%（{used} / {quota}）',
+      healthStorageHigh: '空间不足',
+      healthStorageCritical: '已满：后续导入可能失败',
+      healthWriteFailures: '{n} 首歌曲未能保存，关闭后会丢失',
+      healthEstimatedDuration: '{n} 首歌曲的时长为估算值（无法读取文件）',
+      healthRefresh: '刷新',
       importProgress: '正在导入 {done}/{total}',
     },
     eq: {

@@ -148,6 +148,12 @@ const it: Translations = {
       bulkRefreshAction: 'Rileggi',
       bulkRefreshDismiss: 'Mantieni i dati',
       missingRemoveAction: 'Rimuovi {n} mancanti',
+      healthStorage: 'Archiviazione: {pct}% ({used} di {quota})',
+      healthStorageHigh: 'spazio in esaurimento',
+      healthStorageCritical: 'pieno: i prossimi import potrebbero fallire',
+      healthWriteFailures: '{n} brani non sono stati salvati e andranno persi alla chiusura',
+      healthEstimatedDuration: '{n} brani con durata stimata: impossibile leggere il file',
+      healthRefresh: 'Aggiorna',
       importProgress: 'Importazione di {done} su {total}',
     },
     eq: {

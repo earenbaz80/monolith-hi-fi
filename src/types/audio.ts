@@ -19,6 +19,8 @@ export interface Track {
   artist: string;
   album: string;
   duration: number; // seconds
+  /** Duration is the placeholder the probe falls back to: the file was unreadable. */
+  durationEstimated?: boolean;
   format: string;
   sampleRate: string;
   bitDepth: string;

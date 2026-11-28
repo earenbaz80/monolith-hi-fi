@@ -175,6 +175,12 @@ export interface Translations {
     bulkRefreshAction: string;
     bulkRefreshDismiss: string;
     missingRemoveAction: string;
+    healthStorage: string;
+    healthStorageHigh: string;
+    healthStorageCritical: string;
+    healthWriteFailures: string;
+    healthEstimatedDuration: string;
+    healthRefresh: string;
     importProgress: string;
     searchPlaceholder: string;
     clearSearch: string;

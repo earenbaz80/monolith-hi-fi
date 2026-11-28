@@ -122,6 +122,11 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   (`utils/playbackQueue.ts`), en lugar de entregarle al motor un archivo que ya no está, y pedir
   una pista faltante (fila, traspaso desde la biblioteca, play sobre la actual) salta a la siguiente
   disponible de la cola; una pista que sí está se reproduce igual que siempre.
+- **Salud de la biblioteca:** el panel suma los fallos que un import no muestra en su lugar:
+  escrituras rechazadas por IndexedDB (cuota, modo privado), la cuota usada con sus umbrales de
+  aviso (`navigator.storage.estimate()`) y las pistas cuya duración es el relleno de 180 s porque
+  el archivo no se pudo leer (`durationEstimated`, que se limpia cuando un refresco sí lee la
+  duración real). Umbrales, formato y conteo son lógica pura en `libraryHealth.ts`.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

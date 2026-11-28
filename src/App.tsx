@@ -412,6 +412,8 @@ function MonolithApp() {
     isScanningLibrary,
     libraryPermissionPending,
     missingTrackCount,
+    libraryHealth,
+    refreshLibraryHealth,
     importProgress,
     handleCancelImport,
     handleRemoveMissingTracks,
@@ -1120,6 +1122,8 @@ function MonolithApp() {
                                 onDismissBulkRefresh={handleDismissBulkRefresh}
                                 missingTrackCount={missingTrackCount}
                                 onRemoveMissingTracks={handleRemoveMissingTracks}
+                                libraryHealth={libraryHealth}
+                                onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                                 importProgress={importProgress}
                                 onCancelImport={handleCancelImport}
                                 onRelinkSources={() => relinkSourcesRef.current?.()}
@@ -1330,6 +1334,8 @@ function MonolithApp() {
                         onDismissBulkRefresh={handleDismissBulkRefresh}
                         missingTrackCount={missingTrackCount}
                         onRemoveMissingTracks={handleRemoveMissingTracks}
+                        libraryHealth={libraryHealth}
+                        onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                         importProgress={importProgress}
                         onCancelImport={handleCancelImport}
                         onRelinkSources={() => relinkSourcesRef.current?.()}

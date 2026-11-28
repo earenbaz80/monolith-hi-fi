@@ -148,6 +148,12 @@ const ko: Translations = {
       bulkRefreshAction: '다시 읽기',
       bulkRefreshDismiss: '현재 데이터 유지',
       missingRemoveAction: '없는 항목 {n}개 제거',
+      healthStorage: '저장 공간: {pct}% ({used} / {quota})',
+      healthStorageHigh: '공간 부족',
+      healthStorageCritical: '가득 참: 다음 가져오기가 실패할 수 있습니다',
+      healthWriteFailures: '{n}곡을 저장하지 못했습니다 (닫으면 사라집니다)',
+      healthEstimatedDuration: '{n}곡의 재생 시간이 추정값입니다 (파일을 읽지 못함)',
+      healthRefresh: '새로 고침',
       importProgress: '{total}개 중 {done}개 가져오는 중',
     },
     eq: {

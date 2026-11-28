@@ -61,6 +61,26 @@ export function isNativeShell(): boolean {
  * Asks the browser to keep our storage out of automatic eviction. Best effort:
  * unsupported hosts simply resolve `false`.
  */
+export interface StorageEstimate {
+  usage: number;
+  quota: number;
+}
+
+/**
+ * Bytes used and available for this origin. Null when the browser does not
+ * report it, which is what happens in older WebViews and private modes.
+ */
+export async function estimateStorageUsage(): Promise<StorageEstimate | null> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
+  try {
+    const { usage, quota } = await navigator.storage.estimate();
+    if (typeof usage !== 'number' || typeof quota !== 'number' || quota <= 0) return null;
+    return { usage, quota };
+  } catch {
+    return null;
+  }
+}
+
 export async function requestPersistentStorage(): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.storage?.persist) return;
   try {
