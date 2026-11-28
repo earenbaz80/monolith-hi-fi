@@ -31,6 +31,10 @@ export interface Track {
   lyrics?: string;
   syncedLyrics?: string;
   lyricsSource?: 'offline' | 'online';
+  /** Relative path of the `.lrc` sidecar that supplied the current lyrics. */
+  lyricsSidecarPath?: string;
+  /** Signature of that sidecar when its text was last read. */
+  lyricsSidecarSignature?: string;
   sourceType: 'synth' | 'file';
   objectUrl?: string;
   synthPreset?: SynthPreset;

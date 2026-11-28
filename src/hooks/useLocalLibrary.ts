@@ -26,6 +26,14 @@ import {
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
 import {
+  normalizeLyricsStem,
+  resolveLyricsSidecarUpdate,
+  selectLyricsSidecarCandidates,
+  selectLyricsSidecarRemovals,
+  type LyricsSidecarFile,
+  type LyricsSidecarPatch,
+} from '../services/lyricsSidecar';
+import {
   planPresenceRefresh,
   selectPresenceUpdates,
   type PresenceEntry,
@@ -65,14 +73,6 @@ function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean 
     // ignore storage errors
   }
   return defaultValue;
-}
-
-function normalizeFileStem(filename: string): string {
-  return filename
-    .replace(/\.[^/.]+$/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 }
 
 export interface LocalLibraryOptions {
@@ -369,10 +369,21 @@ export function useLocalLibrary({
       const lrcFiles = allFiles.filter(isLrcFile);
       const audioFiles = allFiles.filter(isAudioFile);
 
+      // Path of a sidecar relative to the folder root: it is remembered so a
+      // later scan can tell where the lyrics came from.
+      const relativePathOfFile = (file: File): string | undefined => {
+        const scannedPath = options?.relativePaths?.get(file);
+        if (scannedPath) return normalizeRelativePath(scannedPath);
+        const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+        if (webkitPath) return normalizeRelativePath(webkitPath.split('/').slice(1).join('/'));
+        return undefined;
+      };
+
       const parsedLrcs = await Promise.all(
         lrcFiles.map(async (file) => ({
-          stem: normalizeFileStem(file.name),
+          stem: normalizeLyricsStem(file.name),
           raw: await file.text(),
+          file,
         }))
       );
 
@@ -381,7 +392,7 @@ export function useLocalLibrary({
         const activeTrackId = currentTrackIdRef.current;
         setTracks((prev) =>
           prev.map((trk) => {
-            const trkStem = normalizeFileStem(trk.title);
+            const trkStem = normalizeLyricsStem(trk.title);
             const matched =
               parsedLrcs.find(
                 (l) => l.stem === trkStem || trkStem.includes(l.stem) || l.stem.includes(trkStem)
@@ -474,7 +485,7 @@ export function useLocalLibrary({
             const tempAudio = new Audio(objectUrl);
 
             const parsedName = parseFilenameArtistTitle(file.name);
-            const fileStem = normalizeFileStem(file.name);
+            const fileStem = normalizeLyricsStem(file.name);
             const scannedPath = options?.relativePaths?.get(file);
             const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
             // Path relative to the folder root (a webkit path includes the root).
@@ -486,6 +497,7 @@ export function useLocalLibrary({
             const matchingLrc = parsedLrcs.find(
               (l) => l.stem === fileStem || fileStem.includes(l.stem) || l.stem.includes(fileStem)
             );
+            const matchingLrcPath = matchingLrc ? relativePathOfFile(matchingLrc.file) : undefined;
             let settled = false;
 
             const finish = () => {
@@ -586,6 +598,10 @@ export function useLocalLibrary({
                     fileSignature: sig,
                     sourceFolderId: options?.sourceFolderId,
                     relativePath,
+                    lyricsSidecarPath: matchingLrc ? matchingLrcPath : undefined,
+                    lyricsSidecarSignature: matchingLrc
+                      ? computeFileSignature(matchingLrc.file)
+                      : undefined,
                   };
 
                   const addedTrack: Track = {
@@ -745,6 +761,84 @@ export function useLocalLibrary({
     [sampleRate]
   );
 
+  /**
+   * Applies the `.lrc` sidecars of a scanned folder: a sidecar that appeared or
+   * changed updates the track it belongs to, and one that disappeared clears
+   * the lyrics it had supplied.
+   */
+  const applyLyricsSidecars = useCallback(
+    async (scanned: { files: File[]; relativePaths: Map<File, string> }): Promise<void> => {
+      const sidecars: LyricsSidecarFile[] = scanned.files
+        .filter(isLrcFile)
+        .map((file) => ({
+          file,
+          relativePath: normalizeRelativePath(scanned.relativePaths.get(file) ?? file.name),
+          fileSignature: computeFileSignature(file),
+        }));
+
+      const tracks = tracksRef.current;
+      const candidates = selectLyricsSidecarCandidates({ tracks, sidecars });
+      const removals = selectLyricsSidecarRemovals({ tracks, sidecars });
+      if (candidates.length === 0 && removals.length === 0) return;
+
+      const patches = new Map<string, LyricsSidecarPatch>();
+      await Promise.all(
+        candidates.map(async (candidate) => {
+          let rawText: string | null = null;
+          if (candidate.mustReadText) {
+            try {
+              rawText = await candidate.sidecar.file.text();
+            } catch {
+              // Unreadable sidecar: keep whatever the track already has.
+              return;
+            }
+          }
+          const track = tracksRef.current.find((trk) => trk.id === candidate.trackId);
+          if (!track) return;
+          const resolved = resolveLyricsSidecarUpdate({
+            track,
+            sidecar: candidate.sidecar,
+            rawText,
+          });
+          patches.set(resolved.trackId, resolved.patch);
+        })
+      );
+
+      if (patches.size === 0 && removals.length === 0) return;
+
+      for (const [trackId, patch] of patches) {
+        void updateLocalTrackMetadata(trackId, patch);
+      }
+      for (const trackId of removals) {
+        void updateLocalTrackMetadata(trackId, {
+          lyrics: undefined,
+          syncedLyrics: undefined,
+          lyricsSource: undefined,
+          lyricsSidecarPath: undefined,
+          lyricsSidecarSignature: undefined,
+        });
+      }
+
+      const removedIds = new Set(removals);
+      setTracks((prev) =>
+        prev.map((trk) => {
+          const patch = patches.get(trk.id);
+          if (patch) return { ...trk, ...patch };
+          if (!removedIds.has(trk.id)) return trk;
+          return {
+            ...trk,
+            lyrics: undefined,
+            syncedLyrics: undefined,
+            lyricsSource: undefined,
+            lyricsSidecarPath: undefined,
+            lyricsSidecarSignature: undefined,
+          };
+        })
+      );
+    },
+    []
+  );
+
   const scanDirectoryHandle = useCallback(
     async (folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean): Promise<boolean> => {
       if (!folder.handle) return false;
@@ -807,6 +901,10 @@ export function useLocalLibrary({
         );
       }
 
+      // Sidecars are part of the folder, not only of the import: this pass
+      // attaches new ones, refreshes edited ones and clears deleted ones.
+      await applyLyricsSidecars(scanned);
+
       const updated: LibraryFolderRecord = {
         ...folder,
         lastScannedAt: Date.now(),
@@ -816,7 +914,7 @@ export function useLocalLibrary({
       setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
       return true;
     },
-    [applyPresenceRefresh, handleFilesSelected]
+    [applyLyricsSidecars, applyPresenceRefresh, handleFilesSelected]
   );
   scanDirectoryHandleRef.current = scanDirectoryHandle;
 
