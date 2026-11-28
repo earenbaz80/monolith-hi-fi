@@ -132,6 +132,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   const lastRateRef = useRef(computedRate);
   if (!rateChangePending) lastRateRef.current = computedRate;
   const rateReadout = rateChangePending ? lastRateRef.current : computedRate;
+  // A resampled file is the one thing on this line the user may want to act on,
+  // so it prints in the signal colour instead of the neutral text colour.
+  const rateResampled = rateReadout.status === 'RESAMPLED';
   // Position printed under the clock. The deck owns the only seek control, so
   // this is a readout: a hairline of ink, no rail, no thumb, no hit area.
   const progressPct =
@@ -405,7 +408,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             <AutoScrollText
               text={readoutLine}
               className="w-full"
-              textClassName={deepOledActive ? 'text-[var(--signal)]' : 'text-white/90'}
+              titleText={rateReadout.title}
+              textClassName={
+                deepOledActive || rateResampled ? 'text-[var(--signal)]' : 'text-white/90'
+              }
             />
           </div>
 

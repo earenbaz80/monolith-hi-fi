@@ -48,10 +48,14 @@ export function describePlaybackRate(
     };
   }
 
-  const wanted = requestedRate ?? track.sourceSampleRate;
+  // Only a request the browser turned down is worth naming: when it asked for
+  // the rate the graph already runs at, the interesting pair is the file's rate
+  // and the graph's, and "48→48" would be noise.
+  const wanted =
+    requestedRate && requestedRate !== engineRate ? requestedRate : track.sourceSampleRate;
   return {
     status: 'RESAMPLED',
     tag: `RESAMP ${kHz(wanted)}→${kHz(engineRate)}`,
-    title: `The browser refused ${kHz(wanted)} and resampled to ${kHz(engineRate)}; the output device decides the rest.`,
+    title: `Playing a ${kHz(wanted)} file through a ${kHz(engineRate)} graph: the page resamples it, and the output device decides the rest.`,
   };
 }

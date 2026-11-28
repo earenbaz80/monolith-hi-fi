@@ -14,6 +14,16 @@ describe('describePlaybackRate', () => {
     expect(rate.tag).toBe('RESAMP 96kHz→48kHz');
   });
 
+  it('names the file rate when the graph settled on another one without a refusal', () => {
+    // 44.1k file in a graph already running at 48k: the request was 48k, so
+    // quoting the request would print "48→48" and say nothing.
+    const rate = describePlaybackRate({ sourceType: 'file', sourceSampleRate: 44100 }, 48000, 48000);
+    expect(rate.status).toBe('RESAMPLED');
+    expect(rate.tag).toBe('RESAMP 44kHz→48kHz');
+    expect(rate.title).toContain('44kHz');
+    expect(rate.title).toContain('48kHz');
+  });
+
   it('never claims a file rate for a synthesised track', () => {
     const rate = describePlaybackRate({ sourceType: 'synth' }, 48000, null);
     expect(rate.status).toBe('SYNTH');

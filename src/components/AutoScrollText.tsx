@@ -7,6 +7,8 @@ interface AutoScrollTextProps {
   className?: string;
   textClassName?: string;
   speedPxPerSec?: number;
+  /** Tooltip, when the visible text is a summary and the detail has to fit. */
+  titleText?: string;
 }
 
 export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
@@ -14,6 +16,7 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
   className = '',
   textClassName = '',
   speedPxPerSec = 32,
+  titleText,
 }) => {
   const containerRef = useRef<HTMLSpanElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
@@ -51,7 +54,7 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
   return (
     <span
       ref={containerRef}
-      title={text}
+      title={titleText ?? text}
       className={`block relative overflow-hidden max-w-full ${
         isScrolling ? 'hifi-autoscroll-mask' : ''
       } ${className}`}
