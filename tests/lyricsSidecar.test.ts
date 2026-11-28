@@ -79,6 +79,7 @@ describe('pickSidecarByStem', () => {
 describe('selectLyricsSidecarCandidates', () => {
   it('matches a sidecar that sits next to the audio file', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [track({ id: 't', relativePath: 'Album/01.flac' })],
       sidecars: [sidecar('Album/01.lrc')],
     });
@@ -91,6 +92,7 @@ describe('selectLyricsSidecarCandidates', () => {
 
   it('prefers the sidecar of its own folder over another album with the same stem', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [track({ id: 't', relativePath: 'Album/01.flac' })],
       sidecars: [sidecar('Otros/01.lrc'), sidecar('Album/01.lrc')],
     });
@@ -100,6 +102,7 @@ describe('selectLyricsSidecarCandidates', () => {
 
   it('falls back to a unique title stem for a track without a path', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [track({ id: 't', title: 'Tema' })],
       sidecars: [sidecar('Otros/tema.lrc')],
     });
@@ -109,6 +112,7 @@ describe('selectLyricsSidecarCandidates', () => {
 
   it('ignores an ambiguous stem', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [track({ id: 't', title: '01' })],
       sidecars: [sidecar('A/01.lrc'), sidecar('B/01.lrc')],
     });
@@ -121,6 +125,7 @@ describe('selectLyricsSidecarCandidates', () => {
     // attached this pair, so the scan has to recognize it or the sidecar would
     // never be refreshed again.
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({ id: 't', title: 'Tema', relativePath: 'Album/01 - Tema (Remaster).flac' }),
       ],
@@ -144,20 +149,54 @@ describe('selectLyricsSidecarCandidates', () => {
     });
 
     expect(
-      selectLyricsSidecarCandidates({ tracks: [base], sidecars: [stored] }).map(
+      selectLyricsSidecarCandidates({ folderId: 'folder-1', tracks: [base], sidecars: [stored] }).map(
         (item) => item.mustReadText
       )
     ).toEqual([false]);
     expect(
-      selectLyricsSidecarCandidates({ tracks: [base], sidecars: [edited] }).map(
+      selectLyricsSidecarCandidates({ folderId: 'folder-1', tracks: [base], sidecars: [edited] }).map(
         (item) => item.mustReadText
       )
     ).toEqual([true]);
   });
 
+  it('does not attach a sidecar of this folder to a track of another one', () => {
+    // Two folders with similar names: scanning folder-1 must not rewrite the
+    // lyrics of the track that lives in folder-2.
+    const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'propia',
+          sourceFolderId: 'folder-1',
+          relativePath: 'Album/01 tema (Remaster).flac',
+        }),
+        track({
+          id: 'ajena',
+          sourceFolderId: 'folder-2',
+          relativePath: 'Otra/01 tema (Deluxe).flac',
+        }),
+      ],
+      sidecars: [sidecar('Album/01 tema.lrc')],
+    });
+
+    expect(result.map((item) => item.trackId)).toEqual(['propia']);
+  });
+
+  it('still pairs a sidecar with a track that has no folder', () => {
+    const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
+      tracks: [track({ id: 'suelta', title: '01 tema (Remaster)' })],
+      sidecars: [sidecar('Album/01 tema.lrc')],
+    });
+
+    expect(result.map((item) => item.trackId)).toEqual(['suelta']);
+  });
+
   it('does not reread a sidecar whose signature is already stored', () => {
     const current = sidecar('Album/01.lrc');
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -177,6 +216,7 @@ describe('selectLyricsSidecarCandidates', () => {
   it('reads the text again when the sidecar was edited or copied', () => {
     const current = sidecar('Album/01.lrc', `01.lrc::140::${MTIME + 90_000}`);
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -196,6 +236,7 @@ describe('selectLyricsSidecarCandidates', () => {
   it('reads the text again when the track has no lyrics left', () => {
     const current = sidecar('Album/01.lrc');
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -212,6 +253,7 @@ describe('selectLyricsSidecarCandidates', () => {
 
   it('ignores two imprecise sidecars that could both belong to the track', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({ id: 't', relativePath: 'Album/01 - Tema (Remaster).flac' }),
       ],
@@ -223,6 +265,7 @@ describe('selectLyricsSidecarCandidates', () => {
 
   it('leaves tracks without a matching sidecar alone', () => {
     const result = selectLyricsSidecarCandidates({
+      folderId: 'folder-1',
       tracks: [
         track({ id: 'a', relativePath: 'Album/01.flac' }),
         track({ id: 'b', relativePath: 'Album/02.flac', lyrics: 'De la etiqueta' }),
@@ -237,6 +280,7 @@ describe('selectLyricsSidecarCandidates', () => {
 describe('selectLyricsSidecarRemovals', () => {
   it('clears the lyrics of a track whose sidecar was deleted', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -255,7 +299,27 @@ describe('selectLyricsSidecarRemovals', () => {
 
   it('never clears lyrics that no sidecar supplied', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [track({ id: 't', relativePath: 'Album/01.flac', lyrics: 'De la etiqueta' })],
+      sidecars: [],
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it('does not clear the lyrics of a track from another folder', () => {
+    const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
+      tracks: [
+        track({
+          id: 'ajena',
+          sourceFolderId: 'folder-2',
+          relativePath: 'Otra/01 tema.flac',
+          lyrics: PLAIN,
+          syncedLyrics: RAW,
+          lyricsSidecarPath: 'otra/01 tema.lrc',
+        }),
+      ],
       sidecars: [],
     });
 
@@ -264,6 +328,7 @@ describe('selectLyricsSidecarRemovals', () => {
 
   it('keeps the lyrics while another sidecar with the same stem exists', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -279,6 +344,7 @@ describe('selectLyricsSidecarRemovals', () => {
 
   it('keeps lyrics that came from the online lookup', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -296,6 +362,7 @@ describe('selectLyricsSidecarRemovals', () => {
 
   it('clears the lyrics of an imprecisely named sidecar when it is deleted', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -315,6 +382,7 @@ describe('selectLyricsSidecarRemovals', () => {
     // The track has no path of its own and its title no longer matches the
     // file name, so only the recorded path proves the sidecar is still there.
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',
@@ -331,6 +399,7 @@ describe('selectLyricsSidecarRemovals', () => {
 
   it('keeps a track whose sidecar is still there', () => {
     const result = selectLyricsSidecarRemovals({
+      folderId: 'folder-1',
       tracks: [
         track({
           id: 't',

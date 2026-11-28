@@ -103,7 +103,8 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   refrescan si su firma cambia y se limpian si se borran, recordando en la pista la ruta y la firma
   del sidecar que aportó la letra. Import, refresco y borrado usan la misma regla de emparejado
   (nombre idéntico o uno contenido en el otro, sin decidir si hay ambigüedad), así que un `.lrc` con
-  nombre aproximado también se actualiza. Los `.lrc` se decodifican como UTF-8 y, si los bytes no lo
+  nombre aproximado también se actualiza; cada pasada sólo toca las pistas de la carpeta escaneada
+  (o las que no tienen carpeta), nunca las de otra. Los `.lrc` se decodifican como UTF-8 y, si los bytes no lo
   son, como Windows-1252 (o UTF-16 cuando el BOM lo indica): las letras descargadas suelen venir en
   esa codificación y con `file.text()` los acentos llegaban rotos. Las pistas marcadas como faltantes se pueden quitar en bloque
   desde el panel (con confirmación): la acción borra su registro y las saca de las listas y de

@@ -801,7 +801,10 @@ export function useLocalLibrary({
    * the lyrics it had supplied.
    */
   const applyLyricsSidecars = useCallback(
-    async (scanned: { files: File[]; relativePaths: Map<File, string> }): Promise<void> => {
+    async (
+      folderId: string,
+      scanned: { files: File[]; relativePaths: Map<File, string> }
+    ): Promise<void> => {
       const sidecars: LyricsSidecarFile[] = scanned.files
         .filter(isLrcFile)
         .map((file) => ({
@@ -810,9 +813,11 @@ export function useLocalLibrary({
           fileSignature: computeFileSignature(file),
         }));
 
+      // Both passes are scoped to the folder being scanned, so a sidecar here
+      // cannot touch a track of another folder with a similar name.
       const tracks = tracksRef.current;
-      const candidates = selectLyricsSidecarCandidates({ tracks, sidecars });
-      const removals = selectLyricsSidecarRemovals({ tracks, sidecars });
+      const candidates = selectLyricsSidecarCandidates({ tracks, sidecars, folderId });
+      const removals = selectLyricsSidecarRemovals({ tracks, sidecars, folderId });
       if (candidates.length === 0 && removals.length === 0) return;
 
       const patches = new Map<string, LyricsSidecarPatch>();
@@ -989,7 +994,7 @@ export function useLocalLibrary({
 
       // Sidecars are part of the folder, not only of the import: this pass
       // attaches new ones, refreshes edited ones and clears deleted ones.
-      await applyLyricsSidecars(scanned);
+      await applyLyricsSidecars(folder.id, scanned);
 
       if (options?.relocateMissing) {
         // A folder just linked under a new name or parent: the tracks whose file

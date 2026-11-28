@@ -26,6 +26,8 @@ export interface LyricsSidecarFile {
 export interface SidecarTrack {
   id: string;
   title: string;
+  /** Linked folder the track came from; absent for one-off imports. */
+  sourceFolderId?: string;
   relativePath?: string;
   lyrics?: string;
   syncedLyrics?: string;
@@ -120,6 +122,12 @@ function stemOfTrack(track: SidecarTrack): string {
 export function selectLyricsSidecarCandidates(params: {
   tracks: SidecarTrack[];
   sidecars: LyricsSidecarFile[];
+  /**
+   * Folder being scanned. Only its tracks (and tracks with no folder at all)
+   * take part: a sidecar in this folder must never rewrite the lyrics of a
+   * track that lives somewhere else, however similar the names are.
+   */
+  folderId: string;
 }): LyricsSidecarCandidate[] {
   const bySibling = new Map<string, LyricsSidecarFile>();
 
@@ -131,6 +139,8 @@ export function selectLyricsSidecarCandidates(params: {
 
   const candidates: LyricsSidecarCandidate[] = [];
   for (const track of params.tracks) {
+    if (track.sourceFolderId && track.sourceFolderId !== params.folderId) continue;
+
     let sidecar = track.relativePath
       ? bySibling.get(`${directoryOf(track.relativePath)}/${stemOfTrack(track)}`)
       : undefined;
@@ -174,11 +184,14 @@ export function selectLyricsSidecarCandidates(params: {
 export function selectLyricsSidecarRemovals(params: {
   tracks: SidecarTrack[];
   sidecars: LyricsSidecarFile[];
+  /** Folder being scanned: the only one this pass can prove anything about. */
+  folderId: string;
 }): string[] {
   const paths = new Set(params.sidecars.map((sidecar) => sidecar.relativePath));
 
   const removals: string[] = [];
   for (const track of params.tracks) {
+    if (track.sourceFolderId && track.sourceFolderId !== params.folderId) continue;
     if (!track.lyricsSidecarPath) continue;
     if (track.lyricsSource === 'online') continue;
     if (paths.has(track.lyricsSidecarPath)) continue;
