@@ -846,7 +846,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             their own backgrounds instead of over a line of text. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-60"
+          // `inset-0` starts at the top border, so the tallest bars ended a few
+          // pixels from the divider and read as cut by it. The strip now starts
+          // below the rule, so its full height is inside the dock.
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-2 z-0 opacity-60"
           style={{
             maskImage:
               'linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)',
