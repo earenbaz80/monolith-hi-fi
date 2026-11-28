@@ -33,6 +33,8 @@ interface HardwareDeckProps {
   getWaveformData: () => Uint8Array;
   /** Shape of the dock analyzer, chosen in Settings. */
   waveStyle: WaveStyle;
+  /** Display normalization from the track's stored loudness. */
+  spectrumGain: number;
   currentTime: number;
   duration: number;
   onSeek: (seconds: number) => void;
@@ -73,6 +75,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   getSpectrumData,
   getWaveformData,
   waveStyle,
+  spectrumGain,
   currentTime,
   duration,
   onSeek,
@@ -868,6 +871,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             getSpectrumData={getSpectrumData}
             getWaveformData={getWaveformData}
             style={waveStyle}
+            gain={spectrumGain}
             isPlaying={isPlaying}
             throttled={deepOledActive}
           />

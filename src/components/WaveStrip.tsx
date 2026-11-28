@@ -9,6 +9,11 @@ interface WaveStripProps {
   /** Time-domain samples (128 = silence), for the trace styles. */
   getWaveformData: () => Uint8Array;
   style: WaveStyle;
+  /**
+   * Display normalization from the track's stored loudness, so a hot master
+   * and a quiet one draw a similar shape. Never touches the audio.
+   */
+  gain: number;
   isPlaying: boolean;
   /**
    * Deep OLED drops frames to save battery. Required on purpose: the OLED strip
@@ -53,10 +58,15 @@ function restingLevel(index: number): number {
 }
 
 /** Normalised bar level for bin `index`, resting when nothing is playing. */
-function barLevel(spectrum: Uint8Array, index: number, playing: boolean): number {
+function barLevel(
+  spectrum: Uint8Array,
+  index: number,
+  playing: boolean,
+  gain: number
+): number {
   const binIndex = Math.min(spectrum.length - 1, Math.floor(Math.pow(index / BARS, 1.35) * 64));
   if (!playing) return restingLevel(index);
-  return Math.min(1, Math.pow((spectrum[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN);
+  return Math.min(1, Math.pow((spectrum[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN * gain);
 }
 
 /** Vertical gradient shared by every shape: dense at the base, bright at the tip. */
@@ -76,21 +86,33 @@ function signalGradient(
 }
 
 /** Bottom-anchored comb. */
-function paintBars(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+function paintBars(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  spectrum: Uint8Array,
+  playing: boolean,
+  gain: number
+): void {
   const { width, height } = frame;
   const gap = 2;
   const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
   ctx.fillStyle = signalGradient(ctx, frame, playing);
 
   for (let i = 0; i < BARS; i++) {
-    const raw = barLevel(spectrum, i, playing);
+    const raw = barLevel(spectrum, i, playing, gain);
     const barH = Math.max(1.5, raw * (height - 6));
     ctx.fillRect(i * (barWidth + gap), height - barH, barWidth, barH);
   }
 }
 
 /** The same comb reflected around the middle, with a hairline axis. */
-function paintMirror(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+function paintMirror(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  spectrum: Uint8Array,
+  playing: boolean,
+  gain: number
+): void {
   const { width, height } = frame;
   const gap = 2;
   const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
@@ -98,7 +120,7 @@ function paintMirror(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint
   ctx.fillStyle = signalGradient(ctx, frame, playing);
 
   for (let i = 0; i < BARS; i++) {
-    const raw = barLevel(spectrum, i, playing);
+    const raw = barLevel(spectrum, i, playing, gain);
     // Height is the half strip, so the reflected shape never eats the axis.
     const barH = Math.max(1, raw * (axis - 4));
     const x = i * (barWidth + gap);
@@ -111,7 +133,13 @@ function paintMirror(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint
 }
 
 /** Segmented columns: a VU ladder instead of a continuous bar. */
-function paintLed(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Array, playing: boolean): void {
+function paintLed(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  spectrum: Uint8Array,
+  playing: boolean,
+  gain: number
+): void {
   const { width, height } = frame;
   const gap = 2;
   const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
@@ -119,7 +147,7 @@ function paintLed(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Ar
   const blockHeight = 2;
 
   for (let i = 0; i < BARS; i++) {
-    const raw = barLevel(spectrum, i, playing);
+    const raw = barLevel(spectrum, i, playing, gain);
     const litHeight = Math.max(blockHeight, raw * (height - 6));
     const x = i * (barWidth + gap);
     for (let y = height - blockHeight; y > height - litHeight - blockHeight; y -= step) {
@@ -132,14 +160,14 @@ function paintLed(ctx: CanvasRenderingContext2D, frame: Frame, spectrum: Uint8Ar
 }
 
 /** Samples of the time domain as y positions across the strip. */
-function tracePoints(wave: Uint8Array, frame: Frame): { x: number; y: number }[] {
+function tracePoints(wave: Uint8Array, frame: Frame, gain: number): { x: number; y: number }[] {
   const { width, height } = frame;
   const axis = height / 2;
   const amplitude = axis - 4;
   const count = Math.min(wave.length, 96);
   const points: { x: number; y: number }[] = [];
   for (let i = 0; i < count; i++) {
-    const sample = ((wave[i] ?? 128) - 128) / 128;
+    const sample = Math.max(-1, Math.min(1, (((wave[i] ?? 128) - 128) / 128) * gain));
     points.push({ x: (i / (count - 1)) * width, y: axis - sample * amplitude });
   }
   return points;
@@ -170,9 +198,10 @@ function paintScope(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   wave: Uint8Array,
-  playing: boolean
+  playing: boolean,
+  gain: number
 ): void {
-  const points = tracePoints(wave, frame);
+  const points = tracePoints(wave, frame, gain);
   const accent = themeSignal();
   // A soft pass underneath reads as phosphor; the crisp pass on top keeps it sharp.
   strokeTrace(ctx, points, themeSignalAlpha(playing ? 0.22 : 0.16), 5, 10);
@@ -187,9 +216,10 @@ function paintRibbon(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   wave: Uint8Array,
-  playing: boolean
+  playing: boolean,
+  gain: number
 ): void {
-  const points = tracePoints(wave, frame);
+  const points = tracePoints(wave, frame, gain);
   const axis = frame.height / 2;
   const gradient = ctx.createLinearGradient(0, 0, 0, frame.height);
   gradient.addColorStop(0, themeSignalAlpha(playing ? 0.5 : 0.34));
@@ -222,6 +252,7 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
   getSpectrumData,
   getWaveformData,
   style,
+  gain,
   isPlaying,
   throttled,
 }) => {
@@ -256,15 +287,15 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       const labelBand = Math.min(24, height * 0.36);
 
       if (style === 'bars') {
-        paintBars(ctx, frame, getSpectrumData(), isPlaying);
+        paintBars(ctx, frame, getSpectrumData(), isPlaying, gain);
       } else if (style === 'mirror') {
-        paintMirror(ctx, frame, getSpectrumData(), isPlaying);
+        paintMirror(ctx, frame, getSpectrumData(), isPlaying, gain);
       } else if (style === 'led') {
-        paintLed(ctx, frame, getSpectrumData(), isPlaying);
+        paintLed(ctx, frame, getSpectrumData(), isPlaying, gain);
       } else {
         const wave = getWaveformData();
-        if (style === 'scope') paintScope(ctx, frame, wave, isPlaying);
-        else paintRibbon(ctx, frame, wave, isPlaying);
+        if (style === 'scope') paintScope(ctx, frame, wave, isPlaying, gain);
+        else paintRibbon(ctx, frame, wave, isPlaying, gain);
       }
 
       const labelFade = ctx.createLinearGradient(0, height, 0, height - labelBand);
@@ -311,7 +342,7 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       window.clearTimeout(timeoutId);
       stopWatchingSize();
     };
-  }, [getSpectrumData, getWaveformData, isPlaying, style, throttled]);
+  }, [gain, getSpectrumData, getWaveformData, isPlaying, style, throttled]);
 
   return <canvas ref={canvasRef} className="w-full h-full block" aria-hidden="true" />;
 };

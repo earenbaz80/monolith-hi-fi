@@ -51,6 +51,7 @@ import {
 import { isNativeShell } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 import { DEFAULT_WAVE_STYLE, parseWaveStyle, WaveStyle } from './utils/waveStyle';
+import { spectrumNormalizationGain } from './utils/spectrumNormalization';
 
 // Secondary views are split into their own chunks: the player deck is the only
 // screen needed for first paint, and each panel is a large tree of its own.
@@ -887,6 +888,18 @@ function MonolithApp() {
     return engineRef.current ? engineRef.current.getWaveformData() : EMPTY_ANALYSER_FRAME;
   }, []);
 
+  // The analyser taps after the auto-gain node, so only the loudness correction
+  // the audio path did not already apply belongs on the dock's drawing.
+  const spectrumGain = useMemo(
+    () =>
+      spectrumNormalizationGain({
+        loudnessLufs: currentTrack.loudnessLufs,
+        peakDb: currentTrack.peakDb,
+        appliedTrimDb: autoGain ? autoGainTrimDb : 0,
+      }),
+    [autoGain, autoGainTrimDb, currentTrack.loudnessLufs, currentTrack.peakDb]
+  );
+
   return (
     <DeepOledProvider value={deepOledContextValue}>
       <MotionConfig reducedMotion={deepOled.active ? 'always' : 'user'}>
@@ -1067,6 +1080,7 @@ function MonolithApp() {
                       getSpectrumData={getSpectrum}
                       getWaveformData={getWaveform}
                       waveStyle={waveStyle}
+                      spectrumGain={spectrumGain}
                       currentTime={currentTime}
                       duration={duration}
                       onSeek={handleSeek}
