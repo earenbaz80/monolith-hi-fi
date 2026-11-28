@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+/**
+ * Bumps the app version everywhere it is written, in one step.
+ *
+ * The version lives in five places (package.json, src/config/appInfo.ts,
+ * public/version.json, android/app/build.gradle and MARKETING_VERSION /
+ * CURRENT_PROJECT_VERSION in ios/App/App.xcodeproj/project.pbxproj) and nothing
+ * derives one from another. This script writes all of them and then runs
+ * scripts/check-versions.mjs, so a release no longer depends on remembering the
+ * fifth file: the checker confirms the result instead of being the only guard.
+ *
+ * The build number defaults to the current one plus one, which is what both
+ * stores require on every upload; --build overrides it. releaseDate in
+ * version.json defaults to today; the release notes are left untouched and have
+ * to be written by hand.
+ *
+ * Usage:
+ *   npm run version:bump -- 1.0.2
+ *   npm run version:bump -- 1.0.2 --build 3
+ *   npm run version:bump -- 1.0.2 --date 2026-12-01
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { isValidBuild, isValidVersion } from './version-rules.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const GRADLE = 'android/app/build.gradle';
+const PBXPROJ = 'ios/App/App.xcodeproj/project.pbxproj';
+
+const problems = [];
+const report = [];
+
+/** Parses `--build N` / `--date YYYY-MM-DD`; the first bare word is the version. */
+function parseArgs(argv) {
+  const options = { version: null, build: null, date: null };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--build' || arg === '--date') {
+      const value = argv[index + 1];
+      if (value === undefined) {
+        problems.push(`${arg} needs a value`);
+        continue;
+      }
+      options[arg.slice(2)] = value;
+      index += 1;
+    } else if (arg.startsWith('-')) {
+      problems.push(`unknown option ${arg}`);
+    } else if (options.version === null) {
+      options.version = arg;
+    } else {
+      problems.push(`unexpected argument ${arg}`);
+    }
+  }
+  return options;
+}
+
+const options = parseArgs(process.argv.slice(2));
+
+if (!options.version) {
+  console.error('usage: npm run version:bump -- <MAJOR.MINOR.PATCH> [--build N] [--date YYYY-MM-DD]');
+  process.exit(2);
+}
+if (!isValidVersion(options.version)) {
+  problems.push(`"${options.version}" is not a MAJOR.MINOR.PATCH semantic version (e.g. 1.0.2)`);
+}
+if (options.build !== null && !isValidBuild(options.build)) {
+  problems.push(`--build "${options.build}" must be an integer >= 1 (e.g. 3)`);
+}
+if (options.date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
+  problems.push(`--date "${options.date}" must be YYYY-MM-DD (e.g. 2026-12-01)`);
+}
+if (problems.length > 0) {
+  for (const problem of problems) console.error(`error: ${problem}`);
+  process.exit(2);
+}
+
+const version = options.version.trim();
+const date = options.date ?? new Date().toISOString().slice(0, 10);
+
+/** Files are read once and written once, after every edit was applied. */
+const files = new Map();
+const read = (file) => {
+  if (!files.has(file)) files.set(file, readFileSync(join(ROOT, file), 'utf8'));
+  return files.get(file);
+};
+
+/**
+ * Replaces every match of `pattern` (group 1 the prefix, group 2 the old value)
+ * and records the old values. `toNew(prefix, old)` returns the new value in the
+ * file's own syntax. A pattern that no longer matches is an error, not a silent
+ * no-op: a renamed key would otherwise leave a file on the old version.
+ */
+function replace(file, pattern, toNew, label, { all = false } = {}) {
+  const text = read(file);
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  const regex = new RegExp(pattern.source, flags);
+  const matches = [...text.matchAll(regex)];
+  if (matches.length === 0) {
+    problems.push(`${file}: ${label} not found (expected to match ${pattern})`);
+    return;
+  }
+  if (!all && matches.length > 1) {
+    problems.push(`${file}: ${label} matched ${matches.length} times, expected 1`);
+    return;
+  }
+  const olds = [...new Set(matches.map((match) => match[2].trim()))];
+  const [full, prefix, old] = matches[0];
+  const next = toNew(prefix, old).slice(prefix.length).trim();
+  files.set(file, text.replace(regex, (_, matchPrefix, matchOld) => toNew(matchPrefix, matchOld)));
+  report.push(`${file.padEnd(34)} ${label.padEnd(23)} ${olds.join(', ').padEnd(8)} -> ${next}`);
+  void full;
+}
+
+const currentBuild = Number((read(GRADLE).match(/versionCode\s+(\d+)/) ?? [])[1] ?? 0);
+const build = options.build ?? String(currentBuild + 1);
+if (options.build === null && !isValidBuild(build)) {
+  problems.push(`the next build number (${build}) is not valid; pass --build explicitly`);
+}
+
+replace('package.json', /("version":\s*)"([^"]+)"/, (p) => `${p}"${version}"`, 'version');
+replace('src/config/appInfo.ts', /(APP_VERSION\s*=\s*)'([^']+)'/, (p) => `${p}'${version}'`, 'APP_VERSION');
+replace('public/version.json', /("version":\s*)"([^"]+)"/, (p) => `${p}"${version}"`, 'version');
+replace('public/version.json', /("releaseDate":\s*)"([^"]+)"/, (p) => `${p}"${date}"`, 'releaseDate');
+replace(GRADLE, /(versionName\s+)"([^"]+)"/, (p) => `${p}"${version}"`, 'versionName');
+replace(GRADLE, /(versionCode\s+)(\d+)/, (p) => `${p}${build}`, 'versionCode');
+replace(PBXPROJ, /(MARKETING_VERSION\s*=\s*)([^;]+);/, (p) => `${p}${version};`, 'MARKETING_VERSION', { all: true });
+replace(PBXPROJ, /(CURRENT_PROJECT_VERSION\s*=\s*)([^;]+);/, (p) => `${p}${build};`, 'CURRENT_PROJECT_VERSION', { all: true });
+
+if (problems.length > 0) {
+  console.error('\nNothing was written:');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+
+for (const [file, text] of files) writeFileSync(join(ROOT, file), text);
+
+console.log(report.join('\n'));
+console.log('\nWritten. Checking the result with scripts/check-versions.mjs:');
+
+try {
+  execFileSync('sh', ['scripts/run-node.sh', 'scripts/check-versions.mjs'], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+} catch {
+  console.error('\nThe bump produced a state the checker rejects; review the files above.');
+  process.exit(1);
+}
+
+console.log('\nNext: review the release notes in public/version.json (left untouched).');

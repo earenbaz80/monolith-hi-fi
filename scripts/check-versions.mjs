@@ -25,6 +25,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { POSITIVE_INTEGER, isValidBuild, isValidVersion } from './version-rules.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const problems = [];
@@ -115,16 +117,11 @@ all(
 ).forEach((value, index) => builds.push([`pbxproj CURRENT_PROJECT_VERSION #${index + 1}`, value]));
 
 /**
- * Semantic version, as semver.org defines it: MAJOR.MINOR.PATCH, each without
- * leading zeros, plus optional pre-release (-rc.1) and build metadata (+5).
  * Equality alone is not enough: "1.0.1.0" or "banana" in all five files would
- * agree with each other and still be rejected by the stores.
+ * agree with each other and still be rejected by the stores. The rules live in
+ * scripts/version-rules.mjs so scripts/bump-version.mjs writes exactly what
+ * this check accepts.
  */
-const SEMVER =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-
-/** Build number: App Store Connect and Play require a positive integer. */
-const POSITIVE_INTEGER = /^\d+$/;
 
 /**
  * Echoes the values, then records a problem for each malformed value and one
@@ -148,12 +145,6 @@ function compare(label, entries, normalize, isValid, expectation) {
   }
   return valid.map(([, value]) => value);
 }
-
-const isValidVersion = (value) => SEMVER.test(String(value).trim());
-const isValidBuild = (value) => {
-  const text = String(value).trim();
-  return POSITIVE_INTEGER.test(text) && Number(text) >= 1;
-};
 
 /** "02" and "2" are the same build; a non-numeric value is never grouped. */
 const buildIdentity = (value) => {
