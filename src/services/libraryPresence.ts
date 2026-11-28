@@ -1,14 +1,17 @@
+import { fileSignaturesMatch, isLegacyFileSignature } from './fileSignature';
 import { normalizeRelativePath } from './libraryFolderScanner';
 
 /**
  * Presence reconciliation for linked folders.
  *
  * A rescan only ever added files, so a track whose file was deleted (or moved
- * out of the folder) stayed in the library forever and looked playable. The
- * selector below compares the paths found by a scan against the tracks that
- * point into that folder: absent files are reported as missing, and tracks
- * flagged missing whose file is back are reported for relinking (with the path
- * they reappeared at, in case it moved inside the folder).
+ * out of the folder) stayed in the library forever and looked playable, and a
+ * file edited in place kept its old identity because the signature ignored the
+ * modification time. The selector below compares the paths found by a scan
+ * against the tracks that point into that folder and reports three things:
+ * files that are gone, files that came back, and files whose signature changed
+ * (edited, moved inside the folder, or carrying a signature from before the
+ * modification time was recorded).
  */
 
 export interface PresenceTrack {
@@ -27,17 +30,22 @@ export interface ScannedFileEntry {
   fileSignature: string;
 }
 
-export interface RelinkEntry {
+export interface PresenceEntry {
   trackId: string;
   file: File;
   /** Path to persist; differs from the stored one when the file moved. */
   relativePath: string;
   fileSignature: string;
+  /** True when the bytes changed: duration, format and tags are worth rereading. */
+  metadataChanged: boolean;
 }
 
 export interface PresenceUpdate {
   missingTrackIds: string[];
-  relink: RelinkEntry[];
+  /** Tracks flagged missing whose file is back. */
+  relink: PresenceEntry[];
+  /** Present tracks whose signature changed, or that still carry a legacy one. */
+  edited: PresenceEntry[];
 }
 
 /**
@@ -58,7 +66,8 @@ export function selectPresenceUpdates(params: {
   }
 
   const missingTrackIds: string[] = [];
-  const relink: RelinkEntry[] = [];
+  const relink: PresenceEntry[] = [];
+  const edited: PresenceEntry[] = [];
 
   for (const track of params.tracks) {
     if (track.sourceType !== 'file' || track.sourceFolderId !== params.folderId) {
@@ -71,13 +80,22 @@ export function selectPresenceUpdates(params: {
       (track.fileSignature ? bySignature.get(track.fileSignature) : undefined);
 
     if (match) {
+      const stored = track.fileSignature;
+      const matches = stored ? fileSignaturesMatch(stored, match.fileSignature) : false;
+      const entry: PresenceEntry = {
+        trackId: track.id,
+        file: match.file,
+        relativePath: normalizeRelativePath(match.relativePath),
+        fileSignature: match.fileSignature,
+        // A legacy signature only proves the name and size, so the file is not
+        // reread; the signature is upgraded and nothing else changes.
+        metadataChanged: Boolean(stored) && !matches,
+      };
+
       if (track.sourceMissing) {
-        relink.push({
-          trackId: track.id,
-          file: match.file,
-          relativePath: normalizeRelativePath(match.relativePath),
-          fileSignature: match.fileSignature,
-        });
+        relink.push(entry);
+      } else if (!matches || (stored ? isLegacyFileSignature(stored) : true)) {
+        edited.push(entry);
       }
       continue;
     }
@@ -87,5 +105,5 @@ export function selectPresenceUpdates(params: {
     }
   }
 
-  return { missingTrackIds, relink };
+  return { missingTrackIds, relink, edited };
 }

@@ -9,8 +9,13 @@ export function isLrcFile(file: File): boolean {
   return LRC_EXT_REGEX.test(file.name);
 }
 
+/**
+ * `name::size::lastModified`: size alone left an edited file with the same
+ * signature forever. See `services/fileSignature.ts` for legacy parsing.
+ */
 export function computeFileSignature(file: File): string {
-  return `${file.name}::${file.size}`;
+  const mtime = Number.isFinite(file.lastModified) ? Math.round(file.lastModified) : 0;
+  return `${file.name}::${file.size}::${mtime}`;
 }
 
 /**

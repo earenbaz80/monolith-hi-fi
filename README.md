@@ -93,7 +93,10 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   relativa; al arrancar se rehidratan desde el *directory handle* (`libraryRehydrator.ts`) y, si el
   permiso caducó, la UI ofrece reconectar en lugar de duplicar audio en IndexedDB. Cada rescan
   marca como faltantes las pistas cuyo archivo ya no está en la carpeta y las revincula solas
-  cuando el archivo reaparece (por ruta o por firma, si se movió dentro de la carpeta).
+  cuando el archivo reaparece (por ruta o por firma, si se movió dentro de la carpeta). La
+  identidad de cada archivo es `nombre::tamaño::fecha de modificación`: un archivo editado se
+  detecta y se relee (duración, formato, etiquetas), y las firmas viejas `nombre::tamaño` se
+  actualizan en el lugar sin duplicar la pista.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en

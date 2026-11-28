@@ -24,12 +24,15 @@ import {
   updateLocalTrackMetadata,
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
+import { fileSignaturesMatch } from '../services/fileSignature';
 import { selectPresenceUpdates } from '../services/libraryPresence';
+import { readRefreshedTrackMetadata } from '../services/localTrackRefresh';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { scanFoldersSequentially, shouldRescanOnFocus } from '../services/libraryRescan';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
 import { persistCoverBlob } from '../services/coverStore';
 import {
+  detectAudioFormat,
   formatBitDepthLabel,
   formatSampleRateLabel,
   readAudioFormat,
@@ -58,17 +61,6 @@ function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean 
     // ignore storage errors
   }
   return defaultValue;
-}
-
-function detectAudioFormat(filename: string): string {
-  const ext = filename.split('.').pop()?.toUpperCase();
-  if (!ext) return 'PCM';
-  // .m4a holds AAC or ALAC and the extension cannot tell them apart, so report
-  // the container instead of claiming a lossless codec that may not be used.
-  if (['FLAC', 'WAV', 'MP3', 'AAC', 'M4A', 'OGG', 'OPUS'].includes(ext)) {
-    return ext;
-  }
-  return 'AUDIO';
 }
 
 function normalizeFileStem(filename: string): string {
@@ -407,32 +399,59 @@ export function useLocalLibrary({
         return { added: 0, matched: 0 };
       }
 
-      const existingSignatures = new Set<string>(knownFileSignaturesRef.current);
-      tracksRef.current.forEach((trk) => {
-        if (trk.fileSignature) {
-          existingSignatures.add(trk.fileSignature);
-        }
-      });
-
       const batchSeen = new Set<string>();
       const filesToImport: { file: File; sig: string }[] = [];
       let matchedExisting = 0;
 
       for (const file of audioFiles) {
         const sig = computeFileSignature(file);
-        const alreadyKnown =
-          existingSignatures.has(sig) ||
-          batchSeen.has(sig) ||
-          tracksRef.current.some(
-            (trk) => trk.sourceType === 'file' && trk.notes.includes(`(${file.name})`)
-          );
-        if (alreadyKnown) {
+        const scannedPath = options?.relativePaths?.get(file);
+        const relativePathKey = scannedPath ? normalizeRelativePath(scannedPath) : '';
+        // Within a linked folder the path is the identity, so two files with
+        // the same name in different albums are no longer mistaken for one.
+        const identityKey = `${options?.sourceFolderId ?? ''}::${relativePathKey || sig}`;
+
+        if (batchSeen.has(identityKey)) {
           matchedExisting += 1;
           continue;
         }
-        batchSeen.add(sig);
-        knownFileSignaturesRef.current.add(sig);
+        batchSeen.add(identityKey);
+
+        const knownTracks = tracksRef.current;
+        // An edited file keeps its path and must not be imported again: the
+        // presence pass refreshes that track in place.
+        const samePath =
+          Boolean(relativePathKey) &&
+          knownTracks.some(
+            (trk) =>
+              trk.sourceFolderId === options?.sourceFolderId &&
+              Boolean(trk.relativePath) &&
+              normalizeRelativePath(trk.relativePath ?? '') === relativePathKey
+          );
+        // Identity by signature, including legacy `name::size` records.
+        const sameSignature = knownTracks.some(
+          (trk) =>
+            trk.sourceType === 'file' &&
+            Boolean(trk.fileSignature) &&
+            (trk.sourceFolderId === options?.sourceFolderId || !trk.sourceFolderId) &&
+            fileSignaturesMatch(trk.fileSignature, sig)
+        );
+        // Tracks imported before signatures existed only carry the file name.
+        const legacyByName = knownTracks.some(
+          (trk) =>
+            trk.sourceType === 'file' &&
+            !trk.fileSignature &&
+            !trk.relativePath &&
+            trk.notes.includes(`(${file.name})`)
+        );
+
+        if (samePath || sameSignature || legacyByName) {
+          matchedExisting += 1;
+          continue;
+        }
+
         filesToImport.push({ file, sig });
+        knownFileSignaturesRef.current.add(sig);
       }
 
       let addedCount = 0;
@@ -671,8 +690,8 @@ export function useLocalLibrary({
       });
 
       // This scan knows which paths still exist: tracks pointing into the
-      // folder whose file is gone become "missing", while tracks already
-      // flagged missing whose file is back get their source reattached now.
+      // folder whose file is gone become "missing", while returning or edited
+      // files get their source reattached (and reread if the bytes changed).
       const presence = selectPresenceUpdates({
         tracks: tracksRef.current,
         folderId: folder.id,
@@ -685,33 +704,53 @@ export function useLocalLibrary({
           })),
       });
 
-      if (presence.relink.length > 0) {
-        const relinkByTrackId = new Map(
-          presence.relink.map((entry) => [
-            entry.trackId,
-            { ...entry, objectUrl: URL.createObjectURL(entry.file) },
-          ])
+      const refreshEntries = [...presence.relink, ...presence.edited];
+      if (refreshEntries.length > 0) {
+        const prepared = await Promise.all(
+          refreshEntries.map(async (entry) => {
+            const previous = tracksRef.current.find((trk) => trk.id === entry.trackId);
+            // A signature-only upgrade reuses the URL that is already playing;
+            // a real edit needs a fresh snapshot of the file.
+            const objectUrl =
+              previous?.objectUrl && !entry.metadataChanged
+                ? previous.objectUrl
+                : URL.createObjectURL(entry.file);
+            const metadata = entry.metadataChanged
+              ? await readRefreshedTrackMetadata({
+                  file: entry.file,
+                  objectUrl,
+                  fallbackSampleRate: sampleRate,
+                })
+              : null;
+            return { entry, objectUrl, metadata, previousUrl: previous?.objectUrl };
+          })
         );
 
-        for (const [trackId, entry] of relinkByTrackId) {
-          const previousUrl = tracksRef.current.find((trk) => trk.id === trackId)?.objectUrl;
-          if (previousUrl) URL.revokeObjectURL(previousUrl);
-          void updateLocalTrackMetadata(trackId, {
-            relativePath: entry.relativePath,
-            fileSignature: entry.fileSignature,
+        for (const item of prepared) {
+          if (item.previousUrl && item.previousUrl !== item.objectUrl) {
+            URL.revokeObjectURL(item.previousUrl);
+          }
+          void updateLocalTrackMetadata(item.entry.trackId, {
+            ...(item.metadata ?? {}),
+            relativePath: item.entry.relativePath,
+            fileSignature: item.entry.fileSignature,
             sourceMissing: false,
           });
         }
 
+        const refreshedByTrackId = new Map(
+          prepared.map((item) => [item.entry.trackId, item])
+        );
         setTracks((prev) =>
           prev.map((trk) => {
-            const entry = relinkByTrackId.get(trk.id);
-            if (!entry) return trk;
+            const item = refreshedByTrackId.get(trk.id);
+            if (!item) return trk;
             return {
               ...trk,
-              objectUrl: entry.objectUrl,
-              relativePath: entry.relativePath,
-              fileSignature: entry.fileSignature,
+              ...(item.metadata ?? {}),
+              objectUrl: item.objectUrl,
+              relativePath: item.entry.relativePath,
+              fileSignature: item.entry.fileSignature,
               sourceMissing: false,
             };
           })
@@ -741,7 +780,7 @@ export function useLocalLibrary({
       setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
       return true;
     },
-    [handleFilesSelected]
+    [handleFilesSelected, sampleRate]
   );
   scanDirectoryHandleRef.current = scanDirectoryHandle;
 

@@ -205,6 +205,20 @@ export async function readAudioFormat(source: Blob): Promise<AudioFormatInfo | n
   }
 }
 
+/**
+ * Container/codec label from the extension, used when the header cannot be
+ * read. `.m4a` holds AAC or ALAC and the extension cannot tell them apart, so
+ * the container is reported instead of claiming a lossless codec.
+ */
+export function detectAudioFormat(filename: string): string {
+  const ext = filename.split('.').pop()?.toUpperCase();
+  if (!ext) return 'PCM';
+  if (['FLAC', 'WAV', 'MP3', 'AAC', 'M4A', 'OGG', 'OPUS'].includes(ext)) {
+    return ext;
+  }
+  return 'AUDIO';
+}
+
 /** Text for the UI: "24-bit" for lossless, "lossy" for formats without bit depth. */
 export function formatBitDepthLabel(info: AudioFormatInfo | null): string {
   if (!info) return '32-bit';

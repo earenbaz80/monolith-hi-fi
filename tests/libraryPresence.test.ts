@@ -5,11 +5,14 @@ import {
   type ScannedFileEntry,
 } from '../src/services/libraryPresence';
 
-function entry(relativePath: string, fileSignature = `${relativePath}::100`): ScannedFileEntry {
+const MTIME = 1_700_000_000_000;
+
+function entry(relativePath: string, fileSignature?: string): ScannedFileEntry {
+  const name = relativePath.split('/').pop() ?? relativePath;
   return {
-    file: { name: relativePath.split('/').pop() ?? relativePath } as unknown as File,
+    file: { name } as unknown as File,
     relativePath,
-    fileSignature,
+    fileSignature: fileSignature ?? `${name}::100::${MTIME}`,
   };
 }
 
@@ -26,25 +29,33 @@ describe('selectPresenceUpdates', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
       tracks: [
-        track({ id: 'kept', relativePath: 'Album/01.wav' }),
-        track({ id: 'deleted', relativePath: 'Album/02.wav' }),
-        track({ id: 'moved-out', relativePath: 'Otros/03.wav' }),
+        track({ id: 'kept', relativePath: 'Album/01.wav', fileSignature: `01.wav::100::${MTIME}` }),
+        track({ id: 'deleted', relativePath: 'Album/02.wav', fileSignature: `02.wav::100::${MTIME}` }),
+        track({ id: 'moved-out', relativePath: 'Otros/03.wav', fileSignature: `03.wav::100::${MTIME}` }),
       ],
       files: [entry('Album/01.wav')],
     });
 
     expect(result.missingTrackIds).toEqual(['deleted', 'moved-out']);
     expect(result.relink).toEqual([]);
+    expect(result.edited).toEqual([]);
   });
 
   it('compares paths case-insensitively and ignores separators and ./ segments', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
-      tracks: [track({ id: 'a', relativePath: 'Album\\Sub/01.WAV' })],
-      files: [entry('./album/sub/01.wav')],
+      tracks: [
+        track({
+          id: 'a',
+          relativePath: 'Album\\Sub/01.WAV',
+          fileSignature: `01.WAV::100::${MTIME}`,
+        }),
+      ],
+      files: [entry('./album/sub/01.wav', `01.WAV::100::${MTIME}`)],
     });
 
     expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([]);
   });
 
   it('leaves tracks of other folders and synthesized tracks alone', () => {
@@ -59,6 +70,7 @@ describe('selectPresenceUpdates', () => {
     });
 
     expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([]);
   });
 
   it('does not judge tracks that carry neither a path nor a signature', () => {
@@ -69,16 +81,83 @@ describe('selectPresenceUpdates', () => {
     });
 
     expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([]);
+  });
+
+  it('upgrades a legacy signature in place without rereading the file', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [track({ id: 'legacy', relativePath: 'Album/01.wav', fileSignature: '01.wav::100' })],
+      files: [entry('Album/01.wav')],
+    });
+
+    expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([
+      {
+        trackId: 'legacy',
+        file: expect.anything(),
+        relativePath: 'album/01.wav',
+        fileSignature: `01.wav::100::${MTIME}`,
+        metadataChanged: false,
+      },
+    ]);
+  });
+
+  it('records a signature for a track that never had one', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [track({ id: 'unsigned', relativePath: 'Album/01.wav' })],
+      files: [entry('Album/01.wav')],
+    });
+
+    expect(result.edited.map((item) => item.trackId)).toEqual(['unsigned']);
+    expect(result.edited[0].metadataChanged).toBe(false);
+  });
+
+  it('flags a re-encoded file with the same name for a metadata refresh', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [
+        track({ id: 'edited', relativePath: 'Album/01.wav', fileSignature: '01.wav::100::1700000000000' }),
+      ],
+      files: [entry('Album/01.wav', '01.wav::120::1700000090000')],
+    });
+
+    expect(result.missingTrackIds).toEqual([]);
+    expect(result.relink).toEqual([]);
+    expect(result.edited).toEqual([
+      {
+        trackId: 'edited',
+        file: expect.anything(),
+        relativePath: 'album/01.wav',
+        fileSignature: '01.wav::120::1700000090000',
+        metadataChanged: true,
+      },
+    ]);
+  });
+
+  it('treats a legacy signature with a different size as an edit', () => {
+    const result = selectPresenceUpdates({
+      folderId: 'folder-1',
+      tracks: [track({ id: 'legacy-edited', relativePath: 'Album/01.wav', fileSignature: '01.wav::100' })],
+      files: [entry('Album/01.wav', '01.wav::150::1700000090000')],
+    });
+
+    expect(result.edited).toHaveLength(1);
+    expect(result.edited[0].metadataChanged).toBe(true);
   });
 
   it('keeps a track present when only its signature matches', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
-      tracks: [track({ id: 'imported-by-signature', fileSignature: 'song.wav::2048' })],
-      files: [entry('Otra carpeta/song.wav', 'song.wav::2048')],
+      tracks: [
+        track({ id: 'imported-by-signature', fileSignature: `song.wav::2048::${MTIME}` }),
+      ],
+      files: [entry('Otra carpeta/song.wav', `song.wav::2048::${MTIME}`)],
     });
 
     expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([]);
   });
 
   it('relinks a missing track whose file reappeared at the same path', () => {
@@ -86,8 +165,18 @@ describe('selectPresenceUpdates', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
       tracks: [
-        track({ id: 'back', relativePath: 'Album/02.wav', sourceMissing: true }),
-        track({ id: 'still-gone', relativePath: 'Album/03.wav', sourceMissing: true }),
+        track({
+          id: 'back',
+          relativePath: 'Album/02.wav',
+          fileSignature: `02.wav::100::${MTIME}`,
+          sourceMissing: true,
+        }),
+        track({
+          id: 'still-gone',
+          relativePath: 'Album/03.wav',
+          fileSignature: `03.wav::100::${MTIME}`,
+          sourceMissing: true,
+        }),
       ],
       files: [back],
     });
@@ -97,20 +186,21 @@ describe('selectPresenceUpdates', () => {
       trackId: 'back',
       relativePath: 'album/02.wav',
       fileSignature: back.fileSignature,
+      metadataChanged: false,
     });
     expect(result.relink[0].file).toBe(back.file);
     expect(result.missingTrackIds).toEqual(['still-gone']);
   });
 
   it('relinks a moved file by signature and reports its new path', () => {
-    const moved = entry('Discos nuevos/02.wav', '02.wav::2048');
+    const moved = entry('Discos nuevos/02.wav', `02.wav::2048::${MTIME}`);
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
       tracks: [
         track({
           id: 'moved',
           relativePath: 'Album/02.wav',
-          fileSignature: '02.wav::2048',
+          fileSignature: `02.wav::2048::${MTIME}`,
           sourceMissing: true,
         }),
       ],
@@ -122,7 +212,8 @@ describe('selectPresenceUpdates', () => {
         trackId: 'moved',
         file: moved.file,
         relativePath: 'discos nuevos/02.wav',
-        fileSignature: '02.wav::2048',
+        fileSignature: `02.wav::2048::${MTIME}`,
+        metadataChanged: false,
       },
     ]);
     expect(result.missingTrackIds).toEqual([]);
@@ -131,20 +222,27 @@ describe('selectPresenceUpdates', () => {
   it('does not relink tracks that were never flagged missing', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
-      tracks: [track({ id: 'present', relativePath: 'Album/01.wav' })],
+      tracks: [
+        track({
+          id: 'present',
+          relativePath: 'Album/01.wav',
+          fileSignature: `01.wav::100::${MTIME}`,
+        }),
+      ],
       files: [entry('Album/01.wav')],
     });
 
     expect(result.relink).toEqual([]);
     expect(result.missingTrackIds).toEqual([]);
+    expect(result.edited).toEqual([]);
   });
 
   it('reports every track missing when the folder comes back empty', () => {
     const result = selectPresenceUpdates({
       folderId: 'folder-1',
       tracks: [
-        track({ id: 'a', relativePath: 'a.wav' }),
-        track({ id: 'b', relativePath: 'b.wav' }),
+        track({ id: 'a', relativePath: 'a.wav', fileSignature: `a.wav::1::${MTIME}` }),
+        track({ id: 'b', relativePath: 'b.wav', fileSignature: `b.wav::2::${MTIME}` }),
       ],
       files: [],
     });
