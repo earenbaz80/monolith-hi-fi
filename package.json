@@ -1,7 +1,7 @@
 {
   "name": "monolith-hifi",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.0.1",
   "description": "Monolith Hi-Fi: reproductor de alta fidelidad con motor Web Audio, EQ de 10 bandas y biblioteca local.",
   "author": "Edel Arencibia Baez",
   "type": "module",

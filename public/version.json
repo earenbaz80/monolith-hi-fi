@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.0.1",
   "releaseDate": "2026-11-26",
   "notes": "Media Session API para controles en pantalla de bloqueo Android, persistencia local en IndexedDB, pre-buffering para crossfade fluido, atajos de teclado y módulo Acerca de con búsqueda de actualizaciones."
 }
