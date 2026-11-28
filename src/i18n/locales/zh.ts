@@ -148,6 +148,7 @@ const zh: Translations = {
       bulkRefreshAction: '重新读取',
       bulkRefreshDismiss: '保留当前数据',
       missingRemoveAction: '移除 {n} 个缺失',
+      importProgress: '正在导入 {done}/{total}',
     },
     eq: {
       title: '10段参量均衡器',

@@ -26,6 +26,7 @@ import {
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
+import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
 import {
   normalizeLyricsStem,
   resolveLyricsSidecarUpdate,
@@ -158,6 +159,9 @@ export function useLocalLibrary({
   const [bulkRefreshEntries, setBulkRefreshEntries] = useState<PresenceEntry[]>([]);
   const bulkRefreshEntriesRef = useRef<PresenceEntry[]>(bulkRefreshEntries);
   bulkRefreshEntriesRef.current = bulkRefreshEntries;
+  /** Progress of the folder import, or null when nothing is being imported. */
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const importCancelledRef = useRef<boolean>(false);
   const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() =>
     loadInitialBooleanSetting(LIB_SUBFOLDERS_STORAGE_KEY, true)
   );
@@ -495,9 +499,10 @@ export function useLocalLibrary({
 
       let addedCount = 0;
 
-      await Promise.all(
-        filesToImport.map(({ file, sig }, offset) => {
-          return new Promise<void>((resolve) => {
+      // One closure per file instead of one running promise: the runner below
+      // decides how many probes are in flight, reports progress and can stop.
+      const importTasks = filesToImport.map(({ file, sig }, offset) => () => {
+        return new Promise<void>((resolve) => {
             const objectUrl = URL.createObjectURL(file);
             const tempAudio = new Audio(objectUrl);
 
@@ -697,8 +702,20 @@ export function useLocalLibrary({
                 .finally(finish);
             });
           });
-        })
-      );
+        });
+
+      importCancelledRef.current = false;
+      setImportProgress({ completed: 0, total: importTasks.length, cancelled: false });
+      try {
+        await runWithConcurrency({
+          items: importTasks,
+          isCancelled: () => importCancelledRef.current,
+          onProgress: (progress) => setImportProgress(progress),
+          run: (task) => task(),
+        });
+      } finally {
+        setImportProgress(null);
+      }
 
       return { added: addedCount, matched: matchedExisting };
     },
@@ -1326,6 +1343,11 @@ export function useLocalLibrary({
     setRecentHistory((prev) => prev.filter((item) => item.trackId !== id));
   };
 
+  /** Stops the import loop; the files already probed keep their tracks. */
+  const handleCancelImport = useCallback(() => {
+    importCancelledRef.current = true;
+  }, []);
+
   /**
    * Removes every track flagged missing by the last scan, together with its
    * playlist memberships and recent sessions, in a single update.
@@ -1354,6 +1376,8 @@ export function useLocalLibrary({
     tracks,
     pendingSourceCount,
     missingTrackCount,
+    importProgress,
+    handleCancelImport,
     libraryFolders,
     isScanningLibrary,
     libraryPermissionPending,

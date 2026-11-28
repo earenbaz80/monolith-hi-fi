@@ -175,6 +175,7 @@ export interface Translations {
     bulkRefreshAction: string;
     bulkRefreshDismiss: string;
     missingRemoveAction: string;
+    importProgress: string;
     searchPlaceholder: string;
     clearSearch: string;
     sortLabel: string;

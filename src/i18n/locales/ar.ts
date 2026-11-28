@@ -148,6 +148,7 @@ const ar: Translations = {
       bulkRefreshAction: 'إعادة القراءة',
       bulkRefreshDismiss: 'الإبقاء على البيانات الحالية',
       missingRemoveAction: 'إزالة {n} مفقود',
+      importProgress: 'جارٍ استيراد {done} من {total}',
     },
     eq: {
       title: 'معادل صوتي 10 نطاقات',

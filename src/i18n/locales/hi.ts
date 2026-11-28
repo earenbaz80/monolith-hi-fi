@@ -148,6 +148,7 @@ const hi: Translations = {
       bulkRefreshAction: 'फिर से पढ़ें',
       bulkRefreshDismiss: 'मौजूदा डेटा रखें',
       missingRemoveAction: 'गायब {n} हटाएं',
+      importProgress: '{total} में से {done} आयात हो रहे हैं',
     },
     eq: {
       title: '10-बैंड पैरामेट्रिक इक्वलाइज़र',

@@ -148,6 +148,7 @@ const ja: Translations = {
       bulkRefreshAction: '再読み込み',
       bulkRefreshDismiss: '現在のデータを保持',
       missingRemoveAction: '欠落{n}件を削除',
+      importProgress: '{total}件中{done}件をインポート中',
     },
     eq: {
       title: '10バンド パラメトリックEQ',

@@ -148,6 +148,7 @@ const es: Translations = {
       bulkRefreshAction: 'Releer',
       bulkRefreshDismiss: 'Mantener datos',
       missingRemoveAction: 'Quitar {n} faltantes',
+      importProgress: 'Importando {done} de {total}',
     },
     eq: {
       title: 'Ecualizador Paramétrico 10 Bandas',

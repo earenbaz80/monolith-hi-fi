@@ -148,6 +148,7 @@ const en: Translations = {
       bulkRefreshAction: 'Reread',
       bulkRefreshDismiss: 'Keep current data',
       missingRemoveAction: 'Remove {n} missing',
+      importProgress: 'Importing {done} of {total}',
     },
     eq: {
       title: '10-Band Parametric Equalizer',

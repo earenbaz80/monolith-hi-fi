@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
+import type { ImportProgress } from '../services/importBatch';
 import { Translations } from '../i18n/translations';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
@@ -77,6 +78,9 @@ interface LibraryPanelProps {
   /** Tracks the last scan flagged as missing; they can be dropped in one step. */
   missingTrackCount: number;
   onRemoveMissingTracks: () => void;
+  /** Folder import progress, or null when nothing is being imported. */
+  importProgress: ImportProgress | null;
+  onCancelImport: () => void;
   onRelinkSources: () => void;
 }
 
@@ -160,6 +164,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDismissBulkRefresh,
   missingTrackCount,
   onRemoveMissingTracks,
+  importProgress,
+  onCancelImport,
   onRelinkSources,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -499,6 +505,42 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             >
               {t.lib.bulkRefreshDismiss}
             </button>
+          </div>
+        </div>
+      )}
+
+      {importProgress && importProgress.total > 0 && (
+        <div className="mt-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#23262F]/75 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#111317] dark:text-[#F3F4F6]">
+              {t.lib.importProgress
+                .replace('{done}', String(importProgress.completed))
+                .replace('{total}', String(importProgress.total))}
+            </span>
+            <button
+              type="button"
+              onClick={onCancelImport}
+              className="px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+            >
+              {t.lib.cancel}
+            </button>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={importProgress.total}
+            aria-valuenow={importProgress.completed}
+            className="mt-2 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden"
+          >
+            <div
+              className="h-full bg-[var(--signal)] transition-[width] duration-200"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round((importProgress.completed / importProgress.total) * 100)
+                )}%`,
+              }}
+            />
           </div>
         </div>
       )}

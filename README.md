@@ -114,6 +114,8 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   cada `seek`, en vez de acumular tiempo en el render.
 - **Rendimiento:** los paneles pesados (`LibraryPanel`, `EqPanel`, `SpectrumConsole`, `LyricsPanel`,
   `SettingsModal`) y los 12 idiomas se cargan con `import()`; los canvas detienen su bucle RAF en pausa.
+  El import de una carpeta corre en lotes acotados (6 a la vez, `services/importBatch.ts`) con progreso
+  visible y botón de cancelar, en vez de disparar todas las sondas de metadatos a la vez.
 - **Seguridad:** `contextIsolation` activo, sin `nodeIntegration`, CSP estricta en el build y
   protección contra *path traversal* en el protocolo `app://`.
 

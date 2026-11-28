@@ -148,6 +148,7 @@ const ko: Translations = {
       bulkRefreshAction: '다시 읽기',
       bulkRefreshDismiss: '현재 데이터 유지',
       missingRemoveAction: '없는 항목 {n}개 제거',
+      importProgress: '{total}개 중 {done}개 가져오는 중',
     },
     eq: {
       title: '10밴드 파라메트릭 이퀄라이저',

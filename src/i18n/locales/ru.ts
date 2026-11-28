@@ -148,6 +148,7 @@ const ru: Translations = {
       bulkRefreshAction: 'Перечитать',
       bulkRefreshDismiss: 'Оставить данные',
       missingRemoveAction: 'Убрать {n} отсутствующих',
+      importProgress: 'Импорт {done} из {total}',
     },
     eq: {
       title: '10-полосный параметрический эквалайзер',
