@@ -54,12 +54,6 @@ describe('prunePlaylists', () => {
     expect(result[0].trackIds).toEqual([]);
     expect(result[0].name).toBe('mixtape');
   });
-
-  it('returns the same array when nothing is removed', () => {
-    const playlists = [playlist('mixtape', ['a'])];
-
-    expect(prunePlaylists(playlists, new Set(), NOW)).toBe(playlists);
-  });
 });
 
 describe('pruneRecentHistory', () => {
@@ -71,11 +65,5 @@ describe('pruneRecentHistory', () => {
     );
 
     expect(result).toEqual([kept]);
-  });
-
-  it('returns the same array when nothing is removed', () => {
-    const history: RecentPlaybackEntry[] = [{ trackId: 'a', playedAt: 1, resumeAt: 0 }];
-
-    expect(pruneRecentHistory(history, new Set())).toBe(history);
   });
 });

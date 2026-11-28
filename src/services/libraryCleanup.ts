@@ -25,7 +25,6 @@ export function prunePlaylists(
   removedIds: ReadonlySet<string>,
   now: number
 ): Playlist[] {
-  if (removedIds.size === 0) return playlists;
   return playlists.map((playlist) => {
     if (!playlist.trackIds.some((id) => removedIds.has(id))) return playlist;
     return {
@@ -41,6 +40,5 @@ export function pruneRecentHistory(
   recentHistory: RecentPlaybackEntry[],
   removedIds: ReadonlySet<string>
 ): RecentPlaybackEntry[] {
-  if (removedIds.size === 0) return recentHistory;
   return recentHistory.filter((entry) => !removedIds.has(entry.trackId));
 }

@@ -370,10 +370,7 @@ export function useLocalLibrary({
   );
 
   /** Tracks the last rescan could not find; they can be dropped in one step. */
-  const missingTrackCount = useMemo(
-    () => tracks.filter((t) => t.sourceMissing).length,
-    [tracks]
-  );
+  const missingTrackIds = useMemo(() => selectMissingTrackIds(tracks), [tracks]);
 
 
   const handleFilesSelected = useCallback(
@@ -1331,19 +1328,9 @@ export function useLocalLibrary({
     setTracks(remaining);
     onTrackRemovedRef.current(id, remaining);
 
-    setPlaylists((prev) =>
-      prev.map((pl) =>
-        pl.trackIds.includes(id)
-          ? {
-              ...pl,
-              trackIds: pl.trackIds.filter((tid) => tid !== id),
-              updatedAt: Date.now(),
-            }
-          : pl
-      )
-    );
-
-    setRecentHistory((prev) => prev.filter((item) => item.trackId !== id));
+    const removed = new Set([id]);
+    setPlaylists((prev) => prunePlaylists(prev, removed, Date.now()));
+    setRecentHistory((prev) => pruneRecentHistory(prev, removed));
   };
 
   /** Stops the import loop; the files already probed keep their tracks. */
@@ -1356,29 +1343,31 @@ export function useLocalLibrary({
    * playlist memberships and recent sessions, in a single update.
    */
   const handleRemoveMissingTracks = useCallback(() => {
-    const missing = tracksRef.current.filter((track) => track.sourceMissing);
-    if (missing.length === 0) return;
+    const removedIds = selectMissingTrackIds(tracksRef.current);
+    if (removedIds.length === 0) return;
+    const removed = new Set(removedIds);
 
-    const removedIds = new Set(selectMissingTrackIds(missing));
-    missing.forEach(forgetTrackResources);
+    for (const track of tracksRef.current) {
+      if (removed.has(track.id)) forgetTrackResources(track);
+    }
 
-    const remaining = tracksRef.current.filter((track) => !removedIds.has(track.id));
+    const remaining = tracksRef.current.filter((track) => !removed.has(track.id));
     setTracks(remaining);
     // Only the playing track needs a replacement; the player ignores any other
     // id, and calling it once keeps a single handoff for the whole batch.
     const currentId = currentTrackIdRef.current;
-    if (removedIds.has(currentId)) {
+    if (removed.has(currentId)) {
       onTrackRemovedRef.current(currentId, remaining);
     }
 
-    setPlaylists((prev) => prunePlaylists(prev, removedIds, Date.now()));
-    setRecentHistory((prev) => pruneRecentHistory(prev, removedIds));
+    setPlaylists((prev) => prunePlaylists(prev, removed, Date.now()));
+    setRecentHistory((prev) => pruneRecentHistory(prev, removed));
   }, [currentTrackIdRef, setPlaylists, setRecentHistory]);
 
   return {
     tracks,
     pendingSourceCount,
-    missingTrackCount,
+    missingTrackCount: missingTrackIds.length,
     importProgress,
     handleCancelImport,
     libraryFolders,

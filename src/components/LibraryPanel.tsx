@@ -418,7 +418,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setIsConfirmingMissingRemoval(true)}
-                title={t.lib.missingRemoveAction.replace('{n}', String(missingTrackCount))}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/40 hover:bg-red-500/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
