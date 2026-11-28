@@ -138,8 +138,11 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   offsets de batería son los publicados y verificados en hardware por terceros; lo que todavía no
   está confirmado (modo de ruido, `coupled`/`primary`, `placement`) se devuelve como número crudo
   junto al payload completo, para que el spike lo confirme en vez de que este módulo lo adivine.
-  Los fixtures de `tests/fixtures/budsFrames.ts` se generan desde ese layout documentado y están
-  marcados como tales: las capturas reales se agregan cuando exista el dispositivo.
+  Los fixtures de `tests/fixtures/budsFrames.ts` dicen de dónde salen: los del layout documentado se
+  generan desde el código, y hay dos capturas reales de `0x61` guardadas con su `source` —la del
+  gist de timschneeb, con su CRC `0xF30F` y los 21 bytes del cable, y la de un Buds 3 Pro (SM-R630,
+  rev 4, EQ custom)— que se verifican por CRC, re-encodeo byte a byte contra la trama y parseo de
+  los offsets.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
