@@ -17,12 +17,14 @@ interface WaveStripProps {
 /** Bars across the strip; the bin mapping below is tuned for this count. */
 const BARS = 36;
 /** Paused height as a fraction of the strip: a resting comb, not a void. */
-const RESTING_BAR = 0.3;
-/** Amplitude curve: most bins of a real mix sit under a third of the range. */
-const BIN_GAMMA = 0.7;
-const BIN_GAIN = 1.7;
-/** Above this a bar takes the full accent instead of the idle tint. */
-const HOT_BAR = 0.68;
+const RESTING_BAR = 0.32;
+/**
+ * Amplitude curve. A loud master puts almost every bin near the top of the
+ * range, so a plain boost turned the strip into a solid wall; the bar tops keep
+ * 6px of air and the curve stays shy of the ceiling on purpose.
+ */
+const BIN_GAMMA = 0.8;
+const BIN_GAIN = 1.1;
 /** Deep OLED frame budget, in ms. */
 const THROTTLE_MS = 165;
 
@@ -63,7 +65,15 @@ export const WaveStrip: React.FC<WaveStripProps> = ({ getSpectrumData, isPlaying
       const barWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
       // Canvas cannot resolve CSS variables, so the accent comes resolved.
       const accentColor = themeSignal();
-      const idleColor = themeSignalAlpha(isPlaying ? 0.55 : 0.4);
+      // The strip is the dock's background and its bottom 15px are the button
+      // labels, so the bars fade into that band instead of printing over it: a
+      // flat tint was legible on paper and unreadable over real audio.
+      const barGradient = ctx.createLinearGradient(0, height, 0, 0);
+      barGradient.addColorStop(0, themeSignalAlpha(isPlaying ? 0.14 : 0.24));
+      barGradient.addColorStop(0.5, themeSignalAlpha(isPlaying ? 0.5 : 0.4));
+      barGradient.addColorStop(1, accentColor);
+
+      ctx.fillStyle = barGradient;
 
       for (let i = 0; i < BARS; i++) {
         const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / BARS, 1.35) * 64));
@@ -72,9 +82,8 @@ export const WaveStrip: React.FC<WaveStripProps> = ({ getSpectrumData, isPlaying
         const raw = isPlaying
           ? Math.min(1, Math.pow((data[binIndex] ?? 0) / 255, BIN_GAMMA) * BIN_GAIN)
           : RESTING_BAR;
-        const barH = Math.max(1.5, raw * (height - 2));
+        const barH = Math.max(1.5, raw * (height - 6));
 
-        ctx.fillStyle = raw > HOT_BAR ? accentColor : idleColor;
         ctx.fillRect(i * (barWidth + gap), height - barH, barWidth, barH);
       }
 
