@@ -59,7 +59,10 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       const barWidth = Math.max(1.5, (width - gap * (bars - 1)) / bars);
       // Canvas cannot resolve CSS variables, so the accent comes resolved.
       const accentColor = themeSignal();
-      const idleColor = themeSignalAlpha(0.45);
+      // In silence the strip is a bed, and a bed behind text is a smudge: it is
+      // kept just above invisible so a paused track reads as a dark line under
+      // the album name instead of a tint over it.
+      const idleColor = themeSignalAlpha(isPlaying ? 0.45 : 0.12);
 
       for (let i = 0; i < bars; i++) {
         const binIndex = Math.min(data.length - 1, Math.floor(Math.pow(i / bars, 1.35) * 64));

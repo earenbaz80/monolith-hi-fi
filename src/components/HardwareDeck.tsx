@@ -602,13 +602,20 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
         <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
           <div className="relative isolate">
-            {/* The analyzer is a background of the identity block instead of a
-                band of its own: it costs no height, so it survives the short
-                screens where the OLED strip had to be dropped. The mask fades
-                the bars out before they reach the title. */}
+            {/* The analyzer sits in the 12px gap under the identity block, not
+                behind it: drawn as a background the bars covered the
+                "album · genre" row and washed it out (the title and artist sit
+                higher and never suffered). It still costs no height, so it
+                survives the short screens where the OLED strip was dropped. */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-7 opacity-40 [mask-image:linear-gradient(to_top,black,transparent)]"
+              className="pointer-events-none absolute inset-x-0 -bottom-3 z-0 h-3 opacity-60"
+              style={{
+                maskImage:
+                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)',
+              }}
             >
               <WaveStrip
                 getSpectrumData={getSpectrumData}
