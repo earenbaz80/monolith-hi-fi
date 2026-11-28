@@ -20,6 +20,20 @@ Clave pública, para volver a darla de alta:
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICOtdkCIIzcioyzmv4DZXqbvNBihgiJHHTGsCaHcoLzS edelarencibiabaez@gmail.com
 ```
 
+### Esta identidad es del repo, no de la cuenta
+
+La clave está cargada como **deploy key de `monolith-hi-fi`**, así que GitHub la asocia al
+repositorio y no a `earenbaz80`. La diferencia importa:
+
+- `ssh -T git@github.com` responde `Hi earenbaz80/monolith-hi-fi!`: eso confirma que la clave
+  funciona **para este repo**, no que la cuenta tenga SSH configurado.
+- No da acceso a ningún otro repositorio de la cuenta, ni permite clonar o pushear otros.
+- En GitHub aparece en *Settings → Deploy keys* **del repo**, no en *Settings → SSH and GPG keys*
+  del perfil. Si se borra esa deploy key, el push desde esta máquina deja de funcionar aunque la
+  clave local siga intacta.
+- Al revés: si algún día se carga la misma clave como clave de cuenta, `ssh -T` pasa a responder
+  `Hi earenbaz80!` y la deploy key se puede quitar sin perder acceso.
+
 ## Configuración del repo (solo local)
 
 ```
@@ -79,9 +93,10 @@ Al 28-nov-2026 el push está funcionando:
 escritura), porque cargarla como clave de cuenta no era posible desde la integración de GitHub.
 Por eso `ssh -T` responde `Hi earenbaz80/monolith-hi-fi!`: la identidad es el repositorio, así que
 sirve para este repo y no da acceso a los demás.
-- `main` está publicado con upstream (`git push -u origin main`): 40 commits y 187 archivos, con el
-remoto en `5fb038a`, igual que HEAD en la máquina.
-- Ese primer push disparó el workflow `Verify`, que terminó en verde (16 archivos, 117 tests).
+- `main` está publicado con upstream (`git push -u origin main`): 41 commits y 187 archivos, con el
+remoto en `c787b49`, igual que HEAD en la máquina (verificado con `git ls-remote origin`).
+- Cada push a `main` disparó el workflow `Verify`, y los dos runs salieron en verde (16 archivos,
+117 tests): `46101437623` para `5fb038a` y `46102385854` para `c787b49`.
 - La clave **de cuenta** sigue sin cargarse. Si se agrega en <https://github.com/settings/ssh/new>,
 `ssh -T` pasa a responder `Hi earenbaz80!` y la misma clave sirve para el resto de los repos;
 la deploy key se puede borrar cuando eso pase.
