@@ -111,9 +111,10 @@ archivar, así que esos valores **son** lo que publica la tienda. `version:bump`
 en un paso y después corre el chequeo, así que un release no depende de acordarse del quinto archivo.
 
 ```bash
-bun run version:bump -- 1.0.2                  # build = actual + 1, releaseDate = hoy
-bun run version:bump -- 1.0.2 --build 3        # build explícito
-bun run version:bump -- 1.0.2 --date 2026-12-01
+bun run version:bump -- 1.0.2 --notes "Icono nuevo y arranque sin parpadeo"   # build = actual + 1, fecha = hoy
+bun run version:bump -- 1.0.2 --notes-file docs/notas-1.0.2.md                # las notas desde un archivo
+bun run version:bump -- 1.0.2 --notes "..." --build 3                         # build explícito
+bun run version:bump -- 1.0.2 --notes "..." --date 2026-12-01
 ```
 
 - **`<versión>`** es semver `MAJOR.MINOR.PATCH` (`1.0.2`, `2.0.0-rc.1`); `banana`, `1.0` o `1.0.1.0`
@@ -122,7 +123,10 @@ bun run version:bump -- 1.0.2 --date 2026-12-01
   que exigen Play y App Store en cada subida: **tiene que crecer siempre**, aunque la versión visible
   no cambie (un reintento de subida también necesita uno nuevo).
 - **`--date`** fija `releaseDate` de `version.json` (`YYYY-MM-DD`); sin flag usa la fecha de hoy.
-- Las **notas** de la release en `public/version.json` quedan a mano: el script no las inventa.
+- **Las notas son obligatorias** (`--notes` o `--notes-file`) y el script las escribe en
+  `public/version.json`: sin notas se niega a bumpear, porque dejar el texto de la versión anterior es
+  justo lo que ve el usuario en el aviso de actualización. Un archivo se aplana a una línea (los
+  saltos y espacios repetidos pasan a un espacio) y una nota vacía también se rechaza.
 
 Al terminar, el propio script corre `npm run check:versions` y falla si el resultado no es coherente
 (versión malformada, fuentes desalineadas o build no válido), así que no hace falta confiar en que

@@ -11,17 +11,19 @@
  *
  * The build number defaults to the current one plus one, which is what both
  * stores require on every upload; --build overrides it. releaseDate in
- * version.json defaults to today; the release notes are left untouched and have
- * to be written by hand.
+ * version.json defaults to today. The release notes are required (--notes or
+ * --notes-file): leaving the previous version's text there is exactly the bug
+ * this script exists to prevent, and they are what the update feed shows.
  *
  * Usage:
- *   npm run version:bump -- 1.0.2
- *   npm run version:bump -- 1.0.2 --build 3
- *   npm run version:bump -- 1.0.2 --date 2026-12-01
+ *   npm run version:bump -- 1.0.2 --notes "Icono nuevo y arranque sin parpadeo"
+ *   npm run version:bump -- 1.0.2 --notes-file docs/notes-1.0.2.md
+ *   npm run version:bump -- 1.0.2 --notes "..." --build 3
+ *   npm run version:bump -- 1.0.2 --notes "..." --date 2026-12-01
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isValidBuild, isValidVersion } from './version-rules.mjs';
@@ -33,18 +35,22 @@ const PBXPROJ = 'ios/App/App.xcodeproj/project.pbxproj';
 const problems = [];
 const report = [];
 
-/** Parses `--build N` / `--date YYYY-MM-DD`; the first bare word is the version. */
+/**
+ * Parses `--build N`, `--date YYYY-MM-DD`, `--notes TEXT` and
+ * `--notes-file PATH`; the first bare word is the version.
+ */
 function parseArgs(argv) {
-  const options = { version: null, build: null, date: null };
+  const options = { version: null, build: null, date: null, notes: null, notesFile: null };
+  const valued = ['--build', '--date', '--notes', '--notes-file'];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--build' || arg === '--date') {
+    if (valued.includes(arg)) {
       const value = argv[index + 1];
       if (value === undefined) {
         problems.push(`${arg} needs a value`);
         continue;
       }
-      options[arg.slice(2)] = value;
+      options[arg === '--notes-file' ? 'notesFile' : arg.slice(2)] = value;
       index += 1;
     } else if (arg.startsWith('-')) {
       problems.push(`unknown option ${arg}`);
@@ -60,7 +66,10 @@ function parseArgs(argv) {
 const options = parseArgs(process.argv.slice(2));
 
 if (!options.version) {
-  console.error('usage: npm run version:bump -- <MAJOR.MINOR.PATCH> [--build N] [--date YYYY-MM-DD]');
+  console.error(
+    'usage: npm run version:bump -- <MAJOR.MINOR.PATCH> (--notes TEXT | --notes-file PATH)' +
+      ' [--build N] [--date YYYY-MM-DD]',
+  );
   process.exit(2);
 }
 if (!isValidVersion(options.version)) {
@@ -72,6 +81,34 @@ if (options.build !== null && !isValidBuild(options.build)) {
 if (options.date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
   problems.push(`--date "${options.date}" must be YYYY-MM-DD (e.g. 2026-12-01)`);
 }
+
+// The release notes are required: leaving them out is how a release ships with
+// the previous version's text still in version.json, which the update feed shows.
+if (options.notes !== null && options.notesFile !== null) {
+  problems.push('pass either --notes or --notes-file, not both');
+}
+if (options.notes === null && options.notesFile === null) {
+  problems.push('the release notes are required: pass --notes "..." or --notes-file path/to/notes.md');
+}
+
+let notes = options.notes;
+if (options.notesFile !== null) {
+  try {
+    notes = readFileSync(resolve(options.notesFile), 'utf8');
+  } catch (error) {
+    problems.push(`--notes-file "${options.notesFile}" cannot be read (${error.code || error.message})`);
+    notes = null;
+  }
+}
+// A Markdown file reads better in version.json than a run of spaces and blank lines.
+if (typeof notes === 'string') notes = notes.replace(/\s+/g, ' ').trim();
+if (options.notesFile !== null && notes === '') {
+  problems.push(`--notes-file "${options.notesFile}" is empty`);
+}
+if (options.notes !== null && options.notes.trim() === '') {
+  problems.push('--notes is empty');
+}
+
 if (problems.length > 0) {
   for (const problem of problems) console.error(`error: ${problem}`);
   process.exit(2);
@@ -114,6 +151,33 @@ function replace(file, pattern, toNew, label, { all = false } = {}) {
   void full;
 }
 
+/**
+ * version.json is written as JSON, not by pattern: the notes are free text, and
+ * only a JSON writer escapes quotes, backslashes and accents correctly. The
+ * 2-space style and the trailing newline match the file as it is committed.
+ */
+function updateUpdateFeed(file, next) {
+  let feed;
+  try {
+    feed = JSON.parse(read(file));
+  } catch (error) {
+    problems.push(`${file}: invalid JSON (${error.message})`);
+    return;
+  }
+  const before = { version: feed.version, releaseDate: feed.releaseDate, notes: feed.notes };
+  feed.version = next.version;
+  feed.releaseDate = next.date;
+  feed.notes = next.notes;
+  files.set(file, `${JSON.stringify(feed, null, 2)}\n`);
+
+  const pad = (value) => String(value ?? '').padEnd(10);
+  report.push(`${file.padEnd(34)} ${'version'.padEnd(23)} ${pad(before.version)} -> ${next.version}`);
+  report.push(`${file.padEnd(34)} ${'releaseDate'.padEnd(23)} ${pad(before.releaseDate)} -> ${next.date}`);
+  report.push(
+    `${file.padEnd(34)} ${'notes'.padEnd(23)} ${pad(before.notes === undefined ? '(none)' : '(anteriores)')} -> ${next.notes.length} caracteres`,
+  );
+}
+
 const currentBuild = Number((read(GRADLE).match(/versionCode\s+(\d+)/) ?? [])[1] ?? 0);
 const build = options.build ?? String(currentBuild + 1);
 if (options.build === null && !isValidBuild(build)) {
@@ -122,8 +186,7 @@ if (options.build === null && !isValidBuild(build)) {
 
 replace('package.json', /("version":\s*)"([^"]+)"/, (p) => `${p}"${version}"`, 'version');
 replace('src/config/appInfo.ts', /(APP_VERSION\s*=\s*)'([^']+)'/, (p) => `${p}'${version}'`, 'APP_VERSION');
-replace('public/version.json', /("version":\s*)"([^"]+)"/, (p) => `${p}"${version}"`, 'version');
-replace('public/version.json', /("releaseDate":\s*)"([^"]+)"/, (p) => `${p}"${date}"`, 'releaseDate');
+updateUpdateFeed('public/version.json', { version, date, notes });
 replace(GRADLE, /(versionName\s+)"([^"]+)"/, (p) => `${p}"${version}"`, 'versionName');
 replace(GRADLE, /(versionCode\s+)(\d+)/, (p) => `${p}${build}`, 'versionCode');
 replace(PBXPROJ, /(MARKETING_VERSION\s*=\s*)([^;]+);/, (p) => `${p}${version};`, 'MARKETING_VERSION', { all: true });
@@ -152,8 +215,8 @@ try {
 
 // The closing steps, with this release's numbers already filled in: copying them
 // by hand from the README is where a tag ends up saying the previous version.
-console.log(`\nNext: review the release notes in public/version.json (left untouched).
-Then, once the notes are written:
+console.log(`\nNotes for ${version} written to public/version.json; give them one read before committing.
+Then:
 
   bun run verify
   bun run cap:sync
