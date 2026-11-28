@@ -13,6 +13,8 @@ interface UseNativeMediaSessionOptions {
   isPlaying: boolean;
   currentTime: number;
   duration: number;
+  /** Bumped by every jump in the playhead: the system's anchor has to follow it. */
+  positionRevision: number;
   onPlay: () => void;
   onPause: () => void;
   onPrev: () => void;
@@ -33,6 +35,7 @@ export function useNativeMediaSession({
   isPlaying,
   currentTime,
   duration,
+  positionRevision,
   onPlay,
   onPause,
   onPrev,
@@ -78,17 +81,13 @@ export function useNativeMediaSession({
     };
   }, [available]);
 
-  // The system extrapolates the position while playing, so a tick does not need
-  // to reach it. A paused deck never ticks: a seek there would otherwise leave
-  // the lock screen on the old position until playback resumed.
-  const pausedPosition = isPlaying ? -1 : Math.round(currentTime * 10);
-
   useEffect(() => {
     if (!available) return;
     updateNativeMediaSession(track, isPlaying, currentTime, duration);
-    // currentTime is not a dependency while playing: it ticks four times a
-    // second. `pausedPosition` is the same value quantised to a tenth of a
-    // second, and it only moves when a paused deck is seeked.
+    // currentTime is not a dependency: it ticks four times a second while
+    // playing and the system extrapolates on its own. A jump in the playhead
+    // bumps `positionRevision`, which re-publishes the position whether the deck
+    // is running or paused, so the system's anchor never stays behind.
   }, [
     available,
     track.id,
@@ -100,7 +99,7 @@ export function useNativeMediaSession({
     track.coverUrl,
     isPlaying,
     duration,
-    pausedPosition,
+    positionRevision,
   ]);
 
   useEffect(

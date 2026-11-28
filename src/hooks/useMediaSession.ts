@@ -6,6 +6,8 @@ interface UseMediaSessionOptions {
   isPlaying: boolean;
   currentTime: number;
   duration: number;
+  /** Bumped by every jump in the playhead (seek, prev rewind, restart). */
+  positionRevision: number;
   onPlay: () => void;
   onPause: () => void;
   onPrev: () => void;
@@ -30,6 +32,7 @@ export function useMediaSession({
   isPlaying,
   currentTime,
   duration,
+  positionRevision,
   onPlay,
   onPause,
   onPrev,
@@ -56,6 +59,7 @@ export function useMediaSession({
   };
 
   const lastPositionSyncAtRef = useRef<number>(0);
+  const lastPositionRevisionRef = useRef<number>(positionRevision);
 
   // Register Android/OS lockscreen & headset media actions once
   useEffect(() => {
@@ -162,11 +166,14 @@ export function useMediaSession({
 
     const now = performance.now();
     const isInitialOrReset = currentTime === 0;
-    // While playing the position ticks four times a second, so it is throttled.
-    // A paused deck does not tick: a seek there must land at once, or the
-    // scrub bar keeps showing the old position.
+    // A jump moves the position under the system's feet: the anchor it
+    // extrapolates from is stale until it hears about it, so a jump always lands.
+    const isJump = lastPositionRevisionRef.current !== positionRevision;
+    lastPositionRevisionRef.current = positionRevision;
+    // The rest of the time the position ticks four times a second, so it is
+    // throttled; a paused deck never ticks and gets here only on a seek.
     const throttled =
-      isPlaying && !isInitialOrReset && now - lastPositionSyncAtRef.current < 900;
+      isPlaying && !isInitialOrReset && !isJump && now - lastPositionSyncAtRef.current < 900;
     if (throttled) return;
     lastPositionSyncAtRef.current = now;
 
@@ -181,5 +188,5 @@ export function useMediaSession({
     } catch {
       // ignore invalid state errors
     }
-  }, [currentTime, duration, isPlaying, track.id]);
+  }, [currentTime, duration, isPlaying, positionRevision, track.id]);
 }

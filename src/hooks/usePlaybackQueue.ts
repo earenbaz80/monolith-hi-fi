@@ -188,6 +188,11 @@ export function usePlaybackQueue({
   }, [deepOled.active, engineRef]);
 
   const [currentTime, setCurrentTime] = useState<number>(loadInitialCurrentTime);
+  /**
+   * Bumped by every jump in the playhead (seek, prev rewind, same-track restart):
+   * both media sessions re-publish the position on it.
+   */
+  const [positionRevision, setPositionRevision] = useState(0);
   const [duration, setDuration] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
@@ -430,6 +435,19 @@ export function usePlaybackQueue({
     [setRecentHistory]
   );
 
+  /**
+   * The only way to move the playhead outside the audio clock. The OS anchors
+   * its own clock to the position it was last told, so every intentional jump
+   * has to move the state and bump `positionRevision` together: a seek, the
+   * prev rewind, a restart of the same track (which does not change `track.id`)
+   * or a restored resume point. Keeping both halves here means a new jump cannot
+   * forget the announcement, and the batch is a single render.
+   */
+  const jumpTo = useCallback((seconds: number) => {
+    setCurrentTime(seconds);
+    setPositionRevision((revision) => revision + 1);
+  }, []);
+
   const playTrackById = useCallback(
     (trackId: string, startAt = 0, crossfade = false) => {
       const target = tracks.find((t) => t.id === trackId);
@@ -449,7 +467,7 @@ export function usePlaybackQueue({
       const engine = getEngine();
       autoCrossfadeFiredRef.current = false;
       setCurrentTrackId(target.id);
-      setCurrentTime(startAt);
+      jumpTo(startAt);
       setDuration(target.duration);
       setIsPlaying(true);
 
@@ -473,6 +491,7 @@ export function usePlaybackQueue({
       currentTrackId,
       duration,
       getEngine,
+      jumpTo,
       recordRecentPlayback,
       relinkSourcesRef,
       tracks,
@@ -585,7 +604,7 @@ export function usePlaybackQueue({
   const handlePrev = useCallback(() => {
     if (currentTime > 3) {
       autoCrossfadeFiredRef.current = false;
-      setCurrentTime(0);
+      jumpTo(0);
       if (isPlaying) {
         getEngine().seek(currentTrack, 0);
       }
@@ -596,7 +615,16 @@ export function usePlaybackQueue({
     const idx = queue.findIndex((t) => t.id === currentTrack.id);
     const prevIdx = idx <= 0 ? queue.length - 1 : idx - 1;
     playTrackById(queue[prevIdx].id, 0, isPlaying);
-  }, [currentTime, currentTrack, getEngine, isPlaying, playTrackById, playbackQueue, tracks]);
+  }, [
+    currentTime,
+    currentTrack,
+    getEngine,
+    isPlaying,
+    jumpTo,
+    playTrackById,
+    playbackQueue,
+    tracks,
+  ]);
 
   const handleStepTrack = useCallback(
     (delta: -1 | 1) => {
@@ -705,12 +733,14 @@ export function usePlaybackQueue({
         crossfadeDuration > 0 &&
         duration > crossfadeDuration + 0.5 &&
         clamped >= duration - crossfadeDuration;
-      setCurrentTime(clamped);
+      // The OS anchors its own clock to the position it was last told, so a
+      // seek has to be announced even while playing: `jumpTo` handles both.
+      jumpTo(clamped);
       if (isPlayingRef.current) {
         getEngine().seek(currentTrack, clamped);
       }
     },
-    [crossfadeDuration, currentTrack, duration, getEngine]
+    [crossfadeDuration, currentTrack, duration, getEngine, jumpTo]
   );
 
   const handleVolumeChange = useCallback((nextVol: number) => {
@@ -727,6 +757,7 @@ export function usePlaybackQueue({
     isPlaying,
     currentTime,
     duration,
+    positionRevision,
     onPlay: handleMediaPlay,
     onPause: handleMediaPause,
     onPrev: handlePrev,
@@ -741,6 +772,7 @@ export function usePlaybackQueue({
     isPlaying,
     currentTime,
     duration,
+    positionRevision,
     onPlay: handleMediaPlay,
     onPause: handleMediaPause,
     onPrev: handlePrev,
@@ -869,9 +901,9 @@ export function usePlaybackQueue({
       setDuration(trackDuration);
       // Come back to where the listener left off instead of 0:00. The engine is
       // untouched here (nothing is loaded yet), so pressing play resumes there.
-      setCurrentTime(readResumePosition(trackId, trackDuration));
+      jumpTo(readResumePosition(trackId, trackDuration));
     },
-    [currentTrackIdRef]
+    [currentTrackIdRef, jumpTo]
   );
 
   const handleChangeCrossfadeDuration = useCallback(
