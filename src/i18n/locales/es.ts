@@ -124,6 +124,7 @@ const es: Translations = {
       sortArtist: 'Artista',
       sortAlbum: 'Álbum',
       sortAdded: 'Agregado',
+      sortPlays: 'Más escuchadas',
       noResults: 'Sin resultados',
       emptyContainerTitle: 'Este contenedor aún no tiene pistas',
       emptyContainerDesc: 'Añade pistas existentes de tu biblioteca o usa «Organizar pistas» para armar esta lista.',

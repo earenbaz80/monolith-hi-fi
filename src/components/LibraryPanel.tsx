@@ -38,6 +38,7 @@ import {
   type LibraryQuickFilter,
 } from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
+import { sortLibraryTracks, type LibrarySortKey } from '../utils/librarySort';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
 import { useVirtualRows, ROW_PITCH } from '../hooks/useVirtualRows';
@@ -111,14 +112,6 @@ function formatTotalDuration(list: Track[]): string {
     return `${h}h ${String(m).padStart(2, '0')}m`;
   }
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-type LibrarySortKey = 'added' | 'title' | 'artist' | 'album';
-
-function sortField(track: Track, key: Exclude<LibrarySortKey, 'added'>): string {
-  if (key === 'title') return track.title;
-  if (key === 'artist') return track.artist;
-  return track.album;
 }
 
 function formatRelativeTime(timestamp: number, lib: Translations['lib']): string {
@@ -252,19 +245,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     // filters answer what the library already knows about each row.
     const filtered = filterLibraryTracks(base, searchQuery, quickFilters);
 
-    if (sortKey === 'added') {
-      return [...filtered].sort(
-        (a, b) => (addedOrder.get(a.id) ?? 0) - (addedOrder.get(b.id) ?? 0)
-      );
-    }
-
-    // Locale-aware and numeric: "Pista 2" sorts before "Pista 10".
-    return [...filtered].sort((a, b) =>
-      sortField(a, sortKey).localeCompare(sortField(b, sortKey), undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      })
-    );
+    // Locale-aware and numeric ("Pista 2" before "Pista 10"); "Most played"
+    // ranks by play count and falls back to the most recent playback.
+    return sortLibraryTracks(filtered, sortKey, addedOrder);
   }, [activePlaylist, addedOrder, quickFilters, searchQuery, sortKey, trackMap, tracks]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
@@ -1133,6 +1116,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             className="bg-transparent text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] cursor-pointer focus:outline-none [&>option]:bg-white [&>option]:text-[#111317] dark:[&>option]:bg-[#23262F] dark:[&>option]:text-[#F3F4F6]"
           >
             <option value="added">{t.lib.sortAdded}</option>
+            <option value="plays">{t.lib.sortPlays}</option>
             <option value="title">{t.lib.sortTitle}</option>
             <option value="artist">{t.lib.sortArtist}</option>
             <option value="album">{t.lib.sortAlbum}</option>

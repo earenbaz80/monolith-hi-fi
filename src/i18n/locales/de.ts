@@ -124,6 +124,7 @@ const de: Translations = {
       sortArtist: 'Künstler',
       sortAlbum: 'Album',
       sortAdded: 'Hinzugefügt',
+      sortPlays: 'Meistgespielt',
       noResults: 'Keine Treffer',
       emptyContainerTitle: 'Diese Playlist enthält noch keine Titel',
       emptyContainerDesc: 'Füge Titel aus der Mediathek über „Titel verwalten“ hinzu.',

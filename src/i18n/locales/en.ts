@@ -124,6 +124,7 @@ const en: Translations = {
       sortArtist: 'Artist',
       sortAlbum: 'Album',
       sortAdded: 'Added',
+      sortPlays: 'Most played',
       noResults: 'No results',
       emptyContainerTitle: 'This playlist has no tracks yet',
       emptyContainerDesc: 'Add existing tracks from your library or use "Organize tracks" to populate it.',

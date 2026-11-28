@@ -141,6 +141,8 @@ export interface PlaybackQueueOptions {
   relinkSourcesRef: MutableRefObject<(() => void) | null>;
   /** Keyboard shortcut for the lyrics panel (L). */
   onToggleLyrics: () => void;
+  /** A track actually began playing: the library counts it here, once. */
+  onTrackStarted: (trackId: string) => void;
 }
 
 /**
@@ -165,6 +167,7 @@ export function usePlaybackQueue({
   setRecentHistory,
   relinkSourcesRef,
   onToggleLyrics,
+  onTrackStarted,
 }: PlaybackQueueOptions) {
   const [currentTrackId, setCurrentTrackId] = useState<string>(() => {
     try {
@@ -405,6 +408,9 @@ export function usePlaybackQueue({
   ]);
 
   const handleNextRef = useRef<() => void>(() => {});
+  // A ref, like the advance callback: the library hands this over on every
+  // render and the transport callbacks must not be rebuilt for that.
+  const onTrackStartedRef = useRef(onTrackStarted);
   const autoCrossfadeFiredRef = useRef<boolean>(false);
 
   const recordRecentPlayback = useCallback(
@@ -495,6 +501,7 @@ export function usePlaybackQueue({
       setIsPlaying(true);
 
       recordRecentPlayback(target.id, resumeAt, activePlaylistId);
+      onTrackStartedRef.current(target.id);
 
       engine.startTrack(
         target,
@@ -633,6 +640,10 @@ export function usePlaybackQueue({
     handleNextRef.current = handleAutoAdvance;
   }, [handleAutoAdvance]);
 
+  useEffect(() => {
+    onTrackStartedRef.current = onTrackStarted;
+  }, [onTrackStarted]);
+
   const handlePrev = useCallback(() => {
     if (currentTime > 3) {
       autoCrossfadeFiredRef.current = false;
@@ -712,6 +723,9 @@ export function usePlaybackQueue({
     };
     if (currentTime === 0) {
       engine.startTrack(currentTrack, 0, onEnded, onTimeUpdate);
+      // A resume from the middle of a track is not a new play; a start from
+      // zero after a pause is.
+      onTrackStartedRef.current(currentTrack.id);
     } else {
       engine.resume(currentTrack, currentTime, onEnded, onTimeUpdate);
     }

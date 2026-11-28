@@ -124,6 +124,7 @@ const hi: Translations = {
       sortArtist: 'कलाकार',
       sortAlbum: 'एल्बम',
       sortAdded: 'जोड़ा गया',
+      sortPlays: 'सबसे अधिक सुने गए',
       noResults: 'कोई परिणाम नहीं',
       emptyContainerTitle: 'इस प्लेलिस्ट में अभी कोई ट्रैक नहीं है',
       emptyContainerDesc: '«ट्रैक व्यवस्थित करें» से अपनी लाइब्रेरी के गाने जोड़ें।',

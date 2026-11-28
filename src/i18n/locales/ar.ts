@@ -124,6 +124,7 @@ const ar: Translations = {
       sortArtist: 'الفنان',
       sortAlbum: 'الألبوم',
       sortAdded: 'المضاف',
+      sortPlays: 'الأكثر استماعًا',
       noResults: 'لا توجد نتائج',
       emptyContainerTitle: 'هذه القائمة فارغة حالياً',
       emptyContainerDesc: 'أضف مسارات من مكتبتك باستخدام «تنظيم المسارات».',

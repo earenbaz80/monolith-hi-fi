@@ -193,6 +193,7 @@ export interface Translations {
     sortArtist: string;
     sortAlbum: string;
     sortAdded: string;
+    sortPlays: string;
     noResults: string;
   };
   eq: {

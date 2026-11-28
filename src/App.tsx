@@ -371,6 +371,7 @@ function MonolithApp() {
     setRecentHistory,
     relinkSourcesRef,
     onToggleLyrics: handleToggleLyrics,
+    onTrackStarted: library.handleTrackStarted,
   });
 
   // Mirror the player for callbacks that outlive a single render (the library's

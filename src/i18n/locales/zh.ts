@@ -124,6 +124,7 @@ const zh: Translations = {
       sortArtist: '艺术家',
       sortAlbum: '专辑',
       sortAdded: '添加顺序',
+      sortPlays: '播放最多',
       noResults: '无结果',
       emptyContainerTitle: '此列表暂无曲目',
       emptyContainerDesc: '点击「管理曲目」从曲库中添加歌曲。',

@@ -1538,6 +1538,27 @@ export function useLocalLibrary({
    * Removes every track flagged missing by the last scan, together with its
    * playlist memberships and recent sessions, in a single update.
    */
+  /**
+   * A track really started playing. The count is written once per start, not
+   * per render and not on a resume, so "most played" means what it says.
+   */
+  const handleTrackStarted = useCallback((trackId: string) => {
+    const track = tracksRef.current.find((entry) => entry.id === trackId);
+    if (!track) return;
+
+    const playCount = (track.playCount ?? 0) + 1;
+    const lastPlayedAt = Date.now();
+    setTracks((prev) =>
+      prev.map((entry) =>
+        entry.id === trackId ? { ...entry, playCount, lastPlayedAt } : entry
+      )
+    );
+    // The synth is code and never reaches the library store.
+    if (track.sourceType === 'file') {
+      void updateLocalTrackMetadata(trackId, { playCount, lastPlayedAt });
+    }
+  }, []);
+
   const handleRemoveMissingTracks = () => {
     removeTracksByIds(new Set(selectMissingTrackIds(tracksRef.current)));
   };
@@ -1605,6 +1626,7 @@ export function useLocalLibrary({
     handleScanAllFolders,
     handleRemoveLibraryFolder,
     handleRemoveTrack,
+    handleTrackStarted,
     handleRemoveMissingTracks,
     handleRestoreLibraryBackup,
     downloadingCoverIds,

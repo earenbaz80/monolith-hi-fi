@@ -124,6 +124,7 @@ const ko: Translations = {
       sortArtist: '아티스트',
       sortAlbum: '앨범',
       sortAdded: '추가순',
+      sortPlays: '많이 들은 순',
       noResults: '결과 없음',
       emptyContainerTitle: '이 재생목록에 아직 트랙이 없습니다',
       emptyContainerDesc: '«트랙 구성»을 눌러 라이브러리 곡을 추가하세요.',

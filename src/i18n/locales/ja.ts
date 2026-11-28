@@ -124,6 +124,7 @@ const ja: Translations = {
       sortArtist: 'アーティスト',
       sortAlbum: 'アルバム',
       sortAdded: '追加順',
+      sortPlays: '再生回数順',
       noResults: '該当なし',
       emptyContainerTitle: 'このリストにはまだ曲がありません',
       emptyContainerDesc: '「曲を整理」からライブラリ内の曲を追加できます。',

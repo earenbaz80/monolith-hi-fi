@@ -124,6 +124,7 @@ const it: Translations = {
       sortArtist: 'Artista',
       sortAlbum: 'Album',
       sortAdded: 'Aggiunto',
+      sortPlays: 'Più ascoltate',
       noResults: 'Nessun risultato',
       emptyContainerTitle: 'Questa playlist non contiene ancora brani',
       emptyContainerDesc: 'Aggiungi brani dalla libreria con «Organizza brani».',

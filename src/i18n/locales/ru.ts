@@ -124,6 +124,7 @@ const ru: Translations = {
       sortArtist: 'Исполнитель',
       sortAlbum: 'Альбом',
       sortAdded: 'Добавлено',
+      sortPlays: 'Часто слушаемые',
       noResults: 'Ничего не найдено',
       emptyContainerTitle: 'В этом списке пока нет треков',
       emptyContainerDesc: 'Добавьте треки из медиатеки через «Выбрать треки».',
