@@ -27,7 +27,9 @@ import { fileURLToPath } from 'node:url';
 
 import { POSITIVE_INTEGER, isValidBuild, isValidVersion } from './version-rules.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+// CHECK_VERSIONS_ROOT lets tests point the check at a fixture tree; without it
+// the check reads this repository, which is what the verify chain uses.
+const ROOT = process.env.CHECK_VERSIONS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const problems = [];
 
