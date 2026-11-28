@@ -22,8 +22,13 @@ import {
   buildLibraryBackup,
   parseLibraryBackup,
   planLibraryRestore,
+  summarizeLibraryRestore,
 } from './utils/libraryBackup';
-import type { LibraryBackupStatus } from './utils/libraryBackup';
+import type {
+  LibraryBackupStatus,
+  LibraryRestorePlan,
+  RestoreSummary,
+} from './utils/libraryBackup';
 import {
   applyBackupSettings,
   downloadLibraryBackup,
@@ -316,6 +321,11 @@ function MonolithApp() {
     kind: 'idle',
   });
   const [libraryBackupBusy, setLibraryBackupBusy] = useState(false);
+  /** A parsed file waiting for the user to confirm what it would write. */
+  const [pendingLibraryRestore, setPendingLibraryRestore] = useState<{
+    plan: LibraryRestorePlan;
+    summary: RestoreSummary;
+  } | null>(null);
   const [activePlaylistId, setActivePlaylistId] = useState<string>(() =>
     loadInitialActivePlaylistId(initialPlaylistsRef.current ?? [])
   );
@@ -825,32 +835,60 @@ function MonolithApp() {
     setLibraryBackupStatus(fileName ? { kind: 'exported', fileName } : { kind: 'error' });
   }, [playlists, tracks]);
 
+  /**
+   * Picking a file only plans the restore: applying it overwrites saved
+   * preferences and may rename existing lists, so nothing is written until the
+   * summary is confirmed in the settings panel.
+   */
   const handleImportLibraryBackup = useCallback(
     async (file: File) => {
       setLibraryBackupBusy(true);
       try {
         const parsed = parseLibraryBackup(await file.text());
         if (!parsed.ok) {
+          setPendingLibraryRestore(null);
           setLibraryBackupStatus({ kind: 'error' });
           return;
         }
         const plan = planLibraryRestore({ backup: parsed.backup, tracks, playlists });
-        await handleRestoreLibraryBackup(plan);
-        setPlaylists((prev) => applyPlaylistRestore(prev, plan));
-        const settings = applyBackupSettings(plan.settings);
-        setLibraryBackupStatus({
-          kind: 'restored',
-          tracks: plan.trackUpdates.length + plan.tracksToAdd.length,
-          playlists: plan.playlistsToAdd.length + plan.playlistUpdates.length,
-          skipped: plan.skippedTracks,
-          settings,
+        setPendingLibraryRestore({
+          plan,
+          summary: summarizeLibraryRestore({ plan, playlists }),
         });
+        setLibraryBackupStatus({ kind: 'idle' });
       } finally {
         setLibraryBackupBusy(false);
       }
     },
-    [handleRestoreLibraryBackup, playlists, tracks]
+    [playlists, tracks]
   );
+
+  const handleConfirmLibraryRestore = useCallback(async () => {
+    const pending = pendingLibraryRestore;
+    if (!pending) return;
+    const { plan } = pending;
+    setPendingLibraryRestore(null);
+    setLibraryBackupBusy(true);
+    try {
+      await handleRestoreLibraryBackup(plan);
+      setPlaylists((prev) => applyPlaylistRestore(prev, plan));
+      const settings = applyBackupSettings(plan.settings);
+      setLibraryBackupStatus({
+        kind: 'restored',
+        tracks: plan.trackUpdates.length + plan.tracksToAdd.length,
+        playlists: plan.playlistsToAdd.length + plan.playlistUpdates.length,
+        skipped: plan.skippedTracks,
+        settings,
+      });
+    } finally {
+      setLibraryBackupBusy(false);
+    }
+  }, [handleRestoreLibraryBackup, pendingLibraryRestore]);
+
+  const handleCancelLibraryRestore = useCallback(() => {
+    setPendingLibraryRestore(null);
+    setLibraryBackupStatus({ kind: 'idle' });
+  }, []);
 
   const handleDeletePlaylist = useCallback((playlistId: string) => {
     setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
@@ -1556,6 +1594,9 @@ function MonolithApp() {
             onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
             libraryBackupStatus={libraryBackupStatus}
             libraryBackupBusy={libraryBackupBusy}
+            pendingLibraryRestore={pendingLibraryRestore?.summary ?? null}
+            onConfirmLibraryRestore={() => void handleConfirmLibraryRestore()}
+            onCancelLibraryRestore={handleCancelLibraryRestore}
             archiveImportBusy={archiveImportBusy}
             archiveImportError={archiveImportError}
             importProgress={importProgress}

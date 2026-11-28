@@ -380,6 +380,55 @@ export function planLibraryRestore(input: {
   return plan;
 }
 
+/**
+ * What the restore confirmation states before a single byte is written. The
+ * plan already knows what would change; the summary turns it into numbers the
+ * user can refuse, and names the lists the file would rename.
+ */
+export interface RestoreSummary {
+  tracksUpdated: number;
+  tracksAdded: number;
+  tracksSkipped: number;
+  playlistsAdded: number;
+  playlistsMerged: number;
+  /** Existing lists the file would rename, with both names. */
+  playlistsRenamed: { id: string; from: string; to: string }[];
+  settings: number;
+  /** True when the library already matches the file: nothing would be written. */
+  empty: boolean;
+}
+
+export function summarizeLibraryRestore(input: {
+  plan: LibraryRestorePlan;
+  playlists: Playlist[];
+}): RestoreSummary {
+  const { plan, playlists } = input;
+  const currentNames = new Map(playlists.map((playlist) => [playlist.id, playlist.name]));
+  const playlistsRenamed = plan.playlistUpdates.flatMap((playlist) => {
+    const from = currentNames.get(playlist.id);
+    return from !== undefined && from !== playlist.name
+      ? [{ id: playlist.id, from, to: playlist.name }]
+      : [];
+  });
+  const settings = Object.keys(plan.settings).length;
+
+  return {
+    tracksUpdated: plan.trackUpdates.length,
+    tracksAdded: plan.tracksToAdd.length,
+    tracksSkipped: plan.skippedTracks,
+    playlistsAdded: plan.playlistsToAdd.length,
+    playlistsMerged: plan.playlistUpdates.length,
+    playlistsRenamed,
+    settings,
+    empty:
+      plan.trackUpdates.length === 0 &&
+      plan.tracksToAdd.length === 0 &&
+      plan.playlistUpdates.length === 0 &&
+      plan.playlistsToAdd.length === 0 &&
+      settings === 0,
+  };
+}
+
 /** Applies the plan's playlist half to the current list, order preserved. */
 export function applyPlaylistRestore(
   current: Playlist[],

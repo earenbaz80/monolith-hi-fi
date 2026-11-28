@@ -37,7 +37,7 @@ import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
 import { WAVE_STYLES, WaveStyle } from '../utils/waveStyle';
-import type { LibraryBackupStatus } from '../utils/libraryBackup';
+import type { LibraryBackupStatus, RestoreSummary } from '../utils/libraryBackup';
 
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 
@@ -159,6 +159,10 @@ interface SettingsModalProps {
   onImportLibraryBackup: (file: File) => void;
   libraryBackupStatus: LibraryBackupStatus;
   libraryBackupBusy: boolean;
+  /** Set once a file was parsed; nothing is written until it is confirmed. */
+  pendingLibraryRestore: RestoreSummary | null;
+  onConfirmLibraryRestore: () => void;
+  onCancelLibraryRestore: () => void;
   archiveImportBusy: boolean;
   archiveImportError: 'empty' | 'unsupported' | 'item' | null;
   importProgress: ImportProgress | null;
@@ -223,6 +227,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onImportLibraryBackup,
   libraryBackupStatus,
   libraryBackupBusy,
+  pendingLibraryRestore,
+  onConfirmLibraryRestore,
+  onCancelLibraryRestore,
   archiveImportBusy,
   archiveImportError,
   importProgress,
@@ -1162,6 +1169,66 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                   />
                 </div>
+
+                {pendingLibraryRestore && (
+                  <div
+                    role="group"
+                    aria-live="polite"
+                    className="rounded-xl border border-[var(--signal)]/50 bg-[var(--signal)]/5 p-2.5 space-y-1.5"
+                  >
+                    <div className="text-[11px] font-semibold">
+                      {t.settings.backupConfirmTitle}
+                    </div>
+                    <p className="text-[11px] text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                      {pendingLibraryRestore.empty
+                        ? t.settings.backupConfirmEmpty
+                        : t.settings.backupConfirmBody
+                            .replace(
+                              '{tracks}',
+                              String(
+                                pendingLibraryRestore.tracksUpdated +
+                                  pendingLibraryRestore.tracksAdded
+                              )
+                            )
+                            .replace(
+                              '{playlists}',
+                              String(
+                                pendingLibraryRestore.playlistsAdded +
+                                  pendingLibraryRestore.playlistsMerged
+                              )
+                            )
+                            .replace('{settings}', String(pendingLibraryRestore.settings))}
+                    </p>
+                    {pendingLibraryRestore.playlistsRenamed.length > 0 && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                        {t.settings.backupConfirmRenames.replace(
+                          '{list}',
+                          pendingLibraryRestore.playlistsRenamed
+                            .map((rename) => `${rename.from} → ${rename.to}`)
+                            .join(', ')
+                        )}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={onConfirmLibraryRestore}
+                        disabled={libraryBackupBusy || pendingLibraryRestore.empty}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.settings.backupConfirmApply}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onCancelLibraryRestore}
+                        className="px-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px]"
+                      >
+                        {t.settings.archiveCancel}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {libraryBackupStatus.kind === 'exported' && (
                   <p className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 break-all">

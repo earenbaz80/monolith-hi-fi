@@ -8,6 +8,7 @@ import {
   parseLibraryBackup,
   pickBackupSettings,
   planLibraryRestore,
+  summarizeLibraryRestore,
 } from '../src/utils/libraryBackup';
 
 function track(overrides: Partial<Track> = {}): Track {
@@ -304,6 +305,103 @@ describe('planLibraryRestore', () => {
     });
 
     expect(plan.settings).toEqual({ 'monolith-theme': '"phosphor"' });
+  });
+});
+
+describe('summarizeLibraryRestore', () => {
+  const localTrack = track({ id: 't1', playCount: 1, sourceFolderId: 'f1', relativePath: 'a.flac' });
+  const folderTrack = (id: string) => ({
+    id,
+    indexLabel: '02',
+    title: id,
+    artist: '',
+    album: '',
+    genre: '',
+    duration: 10,
+    format: 'FLAC',
+    sampleRate: '48kHz',
+    bitDepth: '24-bit',
+    notes: '',
+    sourceFolderId: 'f1',
+    relativePath: `${id}.flac`,
+  });
+
+  it('counts what the restore would write, warned preferences included', () => {
+    const playlists = [playlist({ id: 'p1', name: 'Sessions', trackIds: ['t1'] })];
+    const plan = planLibraryRestore({
+      backup: {
+        format: LIBRARY_BACKUP_FORMAT,
+        version: LIBRARY_BACKUP_VERSION,
+        exportedAt: '',
+        tracks: [
+          { ...localTrack, playCount: 9 },
+          folderTrack('t2'),
+          { ...folderTrack('t3'), sourceFolderId: undefined, relativePath: undefined },
+        ],
+        playlists: [{ id: 'p9', name: 'Fresh', trackIds: [], createdAt: 1, updatedAt: 1 }],
+        settings: { 'monolith-theme': '"dark"', 'monolith-eq-v1': '{}' },
+      },
+      tracks: [localTrack],
+      playlists,
+    });
+
+    const summary = summarizeLibraryRestore({ plan, playlists });
+
+    expect(summary).toMatchObject({
+      tracksUpdated: 1,
+      tracksAdded: 1,
+      tracksSkipped: 1,
+      playlistsAdded: 1,
+      playlistsMerged: 0,
+      settings: 2,
+      empty: false,
+    });
+    expect(summary.playlistsRenamed).toEqual([]);
+  });
+
+  it('names the lists a newer backup would rename instead of hiding it', () => {
+    const playlists = [playlist({ id: 'p1', name: 'Sessions', updatedAt: 100 })];
+    const plan = planLibraryRestore({
+      backup: {
+        format: LIBRARY_BACKUP_FORMAT,
+        version: LIBRARY_BACKUP_VERSION,
+        exportedAt: '',
+        tracks: [],
+        playlists: [{ id: 'p1', name: 'Late nights', trackIds: ['t1'], createdAt: 100, updatedAt: 500 }],
+        settings: {},
+      },
+      tracks: [],
+      playlists,
+    });
+
+    const summary = summarizeLibraryRestore({ plan, playlists });
+
+    expect(summary.playlistsMerged).toBe(1);
+    expect(summary.playlistsRenamed).toEqual([
+      { id: 'p1', from: 'Sessions', to: 'Late nights' },
+    ]);
+  });
+
+  it('reports an empty plan when the library already matches the file', () => {
+    const playlists = [playlist({ id: 'p1', name: 'Sessions', updatedAt: 500 })];
+    const plan = planLibraryRestore({
+      backup: {
+        format: LIBRARY_BACKUP_FORMAT,
+        version: LIBRARY_BACKUP_VERSION,
+        exportedAt: '',
+        tracks: [],
+        playlists: [{ id: 'p1', name: 'Older name', trackIds: ['t1'], createdAt: 100, updatedAt: 100 }],
+        settings: {},
+      },
+      tracks: [],
+      playlists,
+    });
+
+    expect(summarizeLibraryRestore({ plan, playlists })).toMatchObject({
+      playlistsMerged: 0,
+      playlistsRenamed: [],
+      empty: true,
+    });
   });
 });
 

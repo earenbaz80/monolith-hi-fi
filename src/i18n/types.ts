@@ -398,5 +398,10 @@ export interface Translations {
     backupDone: string;
     backupSettingsNote: string;
     backupError: string;
+    backupConfirmTitle: string;
+    backupConfirmBody: string;
+    backupConfirmEmpty: string;
+    backupConfirmRenames: string;
+    backupConfirmApply: string;
   };
 }

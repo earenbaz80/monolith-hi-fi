@@ -351,6 +351,11 @@ const es: Translations = {
       backupDone: 'Se restauraron {tracks} pistas y {playlists} listas; {skipped} pistas se omitieron porque su audio no está en el archivo.',
       backupSettingsNote: 'Los ajustes quedaron guardados: recarga la app para aplicarlos.',
       backupError: 'Ese archivo no es una copia de biblioteca de Monolith Hi-Fi.',
+      backupConfirmTitle: '¿Restaurar esta copia?',
+      backupConfirmBody: 'Se escribirán {tracks} pistas y {playlists} listas, y se sobrescribirán los ajustes guardados ({settings}).',
+      backupConfirmEmpty: 'Este archivo coincide con la biblioteca: restaurarlo no escribiría nada.',
+      backupConfirmRenames: 'También renombra listas existentes: {list}',
+      backupConfirmApply: 'Restaurar ahora',
       archiveDesc:
         'Pega el enlace de un item de archive.org y se descarga su audio por la misma vía que una importación de archivos.',
       archiveUrlLabel: 'Enlace del item',

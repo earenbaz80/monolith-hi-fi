@@ -351,6 +351,11 @@ const it: Translations = {
       backupDone: 'Ripristinati {tracks} brani e {playlists} playlist; {skipped} brani saltati perché il loro audio non è nel file.',
       backupSettingsNote: 'Le preferenze sono state scritte: ricarica l\'app per applicarle.',
       backupError: 'Questo file non è un backup della libreria Monolith Hi-Fi.',
+      backupConfirmTitle: 'Ripristinare questo backup?',
+      backupConfirmBody: 'Scrive {tracks} brani e {playlists} playlist, e sovrascrive le preferenze salvate ({settings}).',
+      backupConfirmEmpty: 'Questo file corrisponde già alla libreria: ripristinarlo non scriverebbe nulla.',
+      backupConfirmRenames: 'Rinomina anche playlist esistenti: {list}',
+      backupConfirmApply: 'Ripristina ora',
       archiveDesc:
         'Incolla il link di un elemento archive.org: l’audio viene scaricato come in un import di file.',
       archiveUrlLabel: 'Link dell’elemento',

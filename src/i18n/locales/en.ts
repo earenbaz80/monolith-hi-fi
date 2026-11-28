@@ -351,6 +351,11 @@ const en: Translations = {
       backupDone: 'Restored {tracks} tracks and {playlists} playlists; {skipped} tracks were skipped because their audio is not in the file.',
       backupSettingsNote: 'Preferences were written: reload the app to apply them.',
       backupError: 'That file is not a Monolith Hi-Fi library backup.',
+      backupConfirmTitle: 'Restore this backup?',
+      backupConfirmBody: 'This writes {tracks} tracks and {playlists} playlists, and overwrites the saved preferences ({settings}).',
+      backupConfirmEmpty: 'This file matches the library: restoring it would write nothing.',
+      backupConfirmRenames: 'It also renames existing playlists: {list}',
+      backupConfirmApply: 'Restore now',
       archiveDesc:
         'Paste an archive.org item link and its audio is downloaded through the same path as a file import.',
       archiveUrlLabel: 'Item link',

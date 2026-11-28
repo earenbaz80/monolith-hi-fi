@@ -351,6 +351,11 @@ const fr: Translations = {
       backupDone: '{tracks} pistes et {playlists} listes restaurées ; {skipped} pistes ignorées car leur audio n\'est pas dans le fichier.',
       backupSettingsNote: 'Les préférences ont été écrites : rechargez l\'application pour les appliquer.',
       backupError: 'Ce fichier n\'est pas une sauvegarde Monolith Hi-Fi.',
+      backupConfirmTitle: 'Restaurer cette sauvegarde ?',
+      backupConfirmBody: 'Cette restauration écrit {tracks} pistes et {playlists} listes, et écrase les préférences enregistrées ({settings}).',
+      backupConfirmEmpty: 'Ce fichier correspond déjà à la bibliothèque : le restaurer n\'écrirait rien.',
+      backupConfirmRenames: 'Elle renomme aussi des listes existantes : {list}',
+      backupConfirmApply: 'Restaurer maintenant',
       archiveDesc:
         'Collez le lien d’un élément archive.org : son audio est téléchargé comme lors d’un import de fichiers.',
       archiveUrlLabel: 'Lien de l’élément',
