@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import {
   fallbackTranslations,
+  getLoadedTranslations,
   LanguageCode,
   LanguageOption,
   LANGUAGE_STORAGE_KEY,
@@ -47,9 +48,11 @@ const LanguageContext = createContext<LanguageContextValue>({
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<LanguageCode>(() => detectInitialLanguage());
-  // English ships in the main bundle, so it doubles as the first paint and as
-  // the fallback while another language chunk is still loading.
-  const [t, setT] = useState<Translations>(fallbackTranslations);
+  // English ships in the main bundle, so it is ready on the first render. Any
+  // other language arrives in its own chunk: until it resolves there are no
+  // strings, and the provider renders nothing instead of painting English and
+  // swapping it a moment later (the flash seen on slow connections).
+  const [t, setT] = useState<Translations | null>(() => getLoadedTranslations(lang) ?? null);
 
   const setLang = useCallback((code: LanguageCode) => {
     setLangState(code);
@@ -62,6 +65,13 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = getLoadedTranslations(lang);
+    if (cached) {
+      setT(cached);
+      return () => {
+        cancelled = true;
+      };
+    }
     void loadTranslations(lang).then((translations) => {
       if (!cancelled) setT(translations);
     });
@@ -86,11 +96,17 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       lang,
       dir: currentOption.dir,
       setLang,
-      t,
+      // The fallback only satisfies the type here: while `t` is null the
+      // provider renders nothing, so no component ever reads these strings.
+      t: t ?? fallbackTranslations,
       languages: SUPPORTED_LANGUAGES,
     }),
     [currentOption.dir, lang, setLang, t]
   );
+
+  if (!t) {
+    return null;
+  }
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };
