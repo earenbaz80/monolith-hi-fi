@@ -132,6 +132,14 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
   carátula o sin letra, y se combinan entre sí y con el texto (`librarySearch.ts`). El nombre del
   archivo sale del campo `fileName` del import, del último segmento de la ruta o, en registros
   viejos, del nombre que quedó escrito en la nota.
+- **Protocolo de Galaxy Buds (capa pura):** codec de trama `FD | largo(2 LE) | msgId | payload |
+  CRC16-XMODEM (2 LE) | DD` con resincronización sobre un stream sin límites de mensaje, parsers
+  de estado `0x60`/`0x61`/`0x77` y tabla de capacidades por modelo en `budsProtocol.ts`. Los
+  offsets de batería son los publicados y verificados en hardware por terceros; lo que todavía no
+  está confirmado (modo de ruido, `coupled`/`primary`, `placement`) se devuelve como número crudo
+  junto al payload completo, para que el spike lo confirme en vez de que este módulo lo adivine.
+  Los fixtures de `tests/fixtures/budsFrames.ts` se generan desde ese layout documentado y están
+  marcados como tales: las capturas reales se agregan cuando exista el dispositivo.
 - **Auto-ganancia:** el boost se limita al headroom real que queda hasta −0.8 dBFS (máximo +9 dB),
   así que subir el nivel nunca recorta picos.
 - **Sintetizador:** planificador con lookahead (25 ms de tick, 120 ms de ventana) y re-anclaje en
