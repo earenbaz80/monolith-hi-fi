@@ -26,3 +26,6 @@ xcuserdata/
 
 # Desktop packaging output
 release/
+
+# UI screenshots taken while checking the app by hand: they are not part of it.
+screenshots/
