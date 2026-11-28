@@ -129,6 +129,10 @@ Al terminar, el propio script corre `npm run check:versions` y falla si el resul
 se escribió bien. `bun run verify` incluye ese mismo chequeo, y el workflow `Verify` lo corre como
 paso propio antes de los tests.
 
+Además imprime el bloque de cierre con la versión recién escrita ya rellenada (commit, `git tag -a
+vX.Y.Z`, `version:tag` y los `push`), para no copiar números del README a mano ni que el tag termine
+con la versión anterior.
+
 Cierre de un release:
 
 ```bash

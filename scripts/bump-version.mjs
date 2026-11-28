@@ -150,4 +150,20 @@ try {
   process.exit(1);
 }
 
-console.log('\nNext: review the release notes in public/version.json (left untouched).');
+// The closing steps, with this release's numbers already filled in: copying them
+// by hand from the README is where a tag ends up saying the previous version.
+console.log(`\nNext: review the release notes in public/version.json (left untouched).
+Then, once the notes are written:
+
+  bun run verify
+  bun run cap:sync
+  git add package.json public/version.json src/config/appInfo.ts android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+  git commit -m "chore(release): ${version}"
+  git push origin main                  # version:tag exige HEAD == origin/main
+  bun run version:tag                   # tag anotado v${version}, sin empujarlo
+  git push origin refs/tags/v${version}
+
+Equivalent to, if you prefer the raw commands:
+
+  git tag -a v${version} -m "Monolith Hi-Fi ${version}"
+  git push origin refs/tags/v${version}`);
