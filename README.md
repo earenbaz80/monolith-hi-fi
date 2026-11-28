@@ -13,13 +13,21 @@ La app es 100 % cliente (sin backend) y se distribuye como **web**, **Android**,
 
 ## Requisitos
 
-- Node.js **20.19+** o **22.12+** (lo exige Vite 8). Bun 1.3+ también funciona.
-- Si tu `node` del sistema es antiguo, ejecuta los scripts con Bun
-  (`bun run dev`, `bunx vite build`, …); el proyecto usa `bun.lock` como lockfile.
+- Node.js **20.19+** o **22.12+** (lo exige Vite 8), o Bun **1.3+**.
+- Un shell POSIX (`sh`): Linux, macOS, WSL o Git Bash en Windows. Los scripts de `package.json`
+  pasan por `scripts/run-node.sh`, que resuelve un Node ≥20 del `PATH` y, si no lo encuentra, usa
+  Bun; por eso el mismo comando sirve con cualquiera de los dos. En PowerShell/CMD sin Git Bash
+  invocá las herramientas directamente (`bunx vite build`, `bunx tsc --noEmit`, …).
+- Los scripts que encadenan otros (`verify`, `cap:sync`, `desktop*`) llaman a `npm run …` por
+  dentro, así que necesitan `npm` en el `PATH` aunque instales con Bun.
+- El lockfile del repo es `bun.lock`: `bun install` lo respeta. `npm install` funciona, pero
+  resuelve las versiones por su cuenta porque no hay `package-lock.json`.
 
 ## Desarrollo
 
 ```bash
+git clone https://github.com/earenbaz80/monolith-hi-fi.git
+cd monolith-hi-fi
 bun install          # o npm install
 bun run dev          # http://127.0.0.1:3000
 ```
@@ -31,6 +39,7 @@ bun run lint         # TypeScript estricto (tsc --noEmit)
 bun run test         # Vitest: parsers, LUFS/auto-ganancia, semver, caché de metadatos
 bun run build        # build de producción en dist/
 bun run preview      # sirve dist/ en http://127.0.0.1:4173
+bun run verify       # lint + tests + chequeo de assets remotos, en ese orden
 ```
 
 ## Estructura
@@ -64,7 +73,9 @@ bun run preview      # sirve dist/ en http://127.0.0.1:4173
 
 ### Android
 
-Requiere JDK 21 y Android SDK (`ANDROID_HOME`).
+Requiere JDK 21 y Android SDK con `ANDROID_HOME` apuntando a su raíz. Android Studio escribe
+`android/local.properties` (ignorado por git) al abrir el proyecto; si compilás solo por línea de
+comandos, definí `ANDROID_HOME` en el entorno. En Windows usá `gradlew.bat` en lugar de `./gradlew`.
 
 ```bash
 bun run cap:sync        # build + copia dist/ al proyecto nativo
@@ -113,3 +124,7 @@ sudo chmod 4755 release/linux-unpacked/chrome-sandbox
 Sin backend ni telemetría. La biblioteca vive en IndexedDB del dispositivo. Las búsquedas de
 carátulas y letras salen solo cuando el usuario las pide, hacia iTunes Search, MusicBrainz,
 Cover Art Archive, LRCLIB y lyrics.ovh; las respuestas se cachean con un tope de entradas.
+
+## Licencia
+
+MIT © 2026 Edel Arencibia Baez. Ver [LICENSE](LICENSE).
