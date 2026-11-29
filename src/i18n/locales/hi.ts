@@ -295,6 +295,8 @@ const hi: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: 'ऑसिलोस्कोप',
       waveStyleRibbon: 'वेव',
+      waveStyleMatrix: 'मैट्रिक्स',
+      waveStyleRadial: 'रेडियल',
       themeLight: 'लाइट',
       deepOledLabel: 'डीप OLED मोड',
       deepOledDesc: 'कम बैटरी या निष्क्रियता पर रिफ़्रेश दर कम करता है',

@@ -295,6 +295,8 @@ const ar: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: 'راسم الإشارة',
       waveStyleRibbon: 'موجة',
+      waveStyleMatrix: 'مصفوفة',
+      waveStyleRadial: 'شعاعي',
       themeLight: 'فاتح',
       deepOledLabel: 'وضع OLED العميق',
       deepOledDesc: 'يخفض معدل التحديث عند انخفاض البطارية أو الخمول',

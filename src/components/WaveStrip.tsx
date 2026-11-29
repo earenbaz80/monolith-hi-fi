@@ -44,6 +44,12 @@ const THROTTLE_MS = 165;
 interface Frame {
   width: number;
   height: number;
+  /**
+   * Height of the band the caller erases under the button labels. Shapes that
+   * grow from the bottom ignore it, but a radial one has to know where its floor
+   * really is or the fan starts under the mask and reads as debris.
+   */
+  labelBand?: number;
 }
 
 /**
@@ -157,6 +163,97 @@ function paintLed(
       ctx.fillRect(x, y, barWidth, blockHeight);
     }
   }
+}
+
+/** Dot rows in the matrix display. Odd counts keep a dot on the axis between two.
+ *  Nine fits the strip height with a dot every ~7px, the classic LED panel
+ *  resolution, without the dots turning into a dotted line. */
+const MATRIX_ROWS = 9;
+/** Spokes in the radial fan: dense enough to read as a field, cheap to paint. */
+const RADIAL_SPOKES = 56;
+
+/**
+ * The level quantised into a lattice: a dot-matrix panel instead of a bar. Every
+ * column lights whole rows, so the shape steps instead of easing, and the dots
+ * that are off stay as a faint grid so silence still reads as a display.
+ */
+function paintMatrix(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  spectrum: Uint8Array,
+  playing: boolean,
+  gain: number
+): void {
+  const { width, height } = frame;
+  const gap = 2;
+  const columnWidth = Math.max(1.5, (width - gap * (BARS - 1)) / BARS);
+  const cellHeight = (height - 4) / MATRIX_ROWS;
+  const radius = Math.max(0.9, Math.min(columnWidth, cellHeight - 1.6) / 2);
+
+  for (let i = 0; i < BARS; i++) {
+    const raw = barLevel(spectrum, i, playing, gain);
+    const litRows = Math.max(1, Math.round(raw * MATRIX_ROWS));
+    const x = i * (columnWidth + gap) + columnWidth / 2;
+
+    for (let row = 0; row < MATRIX_ROWS; row++) {
+      const y = height - 2 - (row + 0.5) * cellHeight;
+      const lit = row < litRows;
+      // Lit dots brighten towards the tip, where the eye lands; the rest of the
+      // lattice is a ghost so the panel keeps its shape with no signal.
+      ctx.fillStyle = lit
+        ? themeSignalAlpha(Math.min(0.95, 0.3 + (row / MATRIX_ROWS) * 0.65))
+        : themeSignalAlpha(0.07);
+      ctx.beginPath();
+      ctx.arc(x, y, lit ? radius : radius * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/**
+ * A polar read of the same spectrum: spokes sweep a half fan out of the bottom
+ * centre. The reach is normalised to an ellipse, not a circle, so the fan fills
+ * a wide strip instead of leaving two empty ends.
+ */
+function paintRadial(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  spectrum: Uint8Array,
+  playing: boolean,
+  gain: number
+): void {
+  const { width, height } = frame;
+  const cx = width / 2;
+  // The origin sits just inside the erased band, so the fan opens inside the
+  // visible strip instead of being cut mid-arm by the label mask.
+  const cy = height - (frame.labelBand ?? 0) + 2;
+  const rx = width * 0.47;
+  const ry = Math.max(4, cy - 5);
+  const inner = Math.min(rx, ry) * 0.12;
+  const lineWidth = Math.max(1.6, width / (RADIAL_SPOKES * 2.6));
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < RADIAL_SPOKES; i++) {
+    const t = i / (RADIAL_SPOKES - 1);
+    // The same bins and smoothing as the comb, so the fan is the same signal
+    // read another way and not a second measurement.
+    const raw = barLevel(spectrum, Math.round(t * (BARS - 1)), playing, gain);
+    const angle = Math.PI + t * Math.PI;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const envelope = 1 / Math.sqrt((cos / rx) ** 2 + (sin / ry) ** 2);
+    // Slightly lifted so the arms read as a fan and not as a fringe: the comb's
+    // own curve is tuned for heights, and a radius shows a small level as a dot.
+    const reach = inner + Math.pow(Math.max(0.04, raw), 0.85) * (envelope - inner);
+
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = themeSignalAlpha(Math.min(0.95, 0.36 + raw * 0.6));
+    ctx.fillRect(inner, -lineWidth / 2, reach - inner, lineWidth);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Samples of the time domain as y positions across the strip. */
@@ -279,12 +376,12 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      const frame: Frame = { width, height };
       // Erase whatever the shape painted over the button labels: the dock draws
       // its icons and captions inside this strip, and in a bright theme (CRT
       // phosphor) solid bars behind them drowned the text. Masking the ink is
-      // uniform across the five styles instead of five per-shape fades.
+      // uniform across every style instead of one fade per shape.
       const labelBand = Math.min(24, height * 0.36);
+      const frame: Frame = { width, height, labelBand };
 
       if (style === 'bars') {
         paintBars(ctx, frame, getSpectrumData(), isPlaying, gain);
@@ -292,6 +389,10 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
         paintMirror(ctx, frame, getSpectrumData(), isPlaying, gain);
       } else if (style === 'led') {
         paintLed(ctx, frame, getSpectrumData(), isPlaying, gain);
+      } else if (style === 'matrix') {
+        paintMatrix(ctx, frame, getSpectrumData(), isPlaying, gain);
+      } else if (style === 'radial') {
+        paintRadial(ctx, frame, getSpectrumData(), isPlaying, gain);
       } else {
         const wave = getWaveformData();
         if (style === 'scope') paintScope(ctx, frame, wave, isPlaying, gain);

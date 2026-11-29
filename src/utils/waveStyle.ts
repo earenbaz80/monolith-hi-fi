@@ -6,11 +6,21 @@
  * - `mirror` the same comb reflected around the middle line;
  * - `led`    segmented columns, the VU-ladder look;
  * - `scope`  a single oscilloscope trace of the time domain;
- * - `ribbon` the same trace as a symmetric, filled band.
+ * - `ribbon` the same trace as a symmetric, filled band;
+ * - `matrix` the spectrum quantised into a lattice of dots;
+ * - `radial` the spectrum as a fan of spokes around the base of the strip.
  */
-export type WaveStyle = 'bars' | 'mirror' | 'led' | 'scope' | 'ribbon';
+export type WaveStyle = 'bars' | 'mirror' | 'led' | 'scope' | 'ribbon' | 'matrix' | 'radial';
 
-export const WAVE_STYLES: WaveStyle[] = ['bars', 'mirror', 'led', 'scope', 'ribbon'];
+export const WAVE_STYLES: WaveStyle[] = [
+  'bars',
+  'mirror',
+  'led',
+  'scope',
+  'ribbon',
+  'matrix',
+  'radial',
+];
 
 export const DEFAULT_WAVE_STYLE: WaveStyle = 'bars';
 

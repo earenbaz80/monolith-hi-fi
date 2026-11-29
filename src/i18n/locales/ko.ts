@@ -295,6 +295,8 @@ const ko: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: '오실로스코프',
       waveStyleRibbon: '웨이브',
+      waveStyleMatrix: '매트릭스',
+      waveStyleRadial: '방사형',
       themeLight: '라이트',
       deepOledLabel: '딥 OLED 모드',
       deepOledDesc: '배터리 부족 또는 유휴 시 화면 주사율 절감',

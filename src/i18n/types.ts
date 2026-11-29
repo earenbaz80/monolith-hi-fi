@@ -334,6 +334,8 @@ export interface Translations {
     waveStyleLed: string;
     waveStyleScope: string;
     waveStyleRibbon: string;
+    waveStyleMatrix: string;
+    waveStyleRadial: string;
     themeLight: string;
     deepOledLabel: string;
     deepOledDesc: string;

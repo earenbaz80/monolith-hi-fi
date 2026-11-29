@@ -295,6 +295,8 @@ const de: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: 'Oszilloskop',
       waveStyleRibbon: 'Welle',
+      waveStyleMatrix: 'Matrix',
+      waveStyleRadial: 'Radial',
       themeLight: 'Hell',
       deepOledLabel: 'Deep-OLED-Modus',
       deepOledDesc: 'Senkt Bildrate bei niedrigem Akku oder Leerlauf',

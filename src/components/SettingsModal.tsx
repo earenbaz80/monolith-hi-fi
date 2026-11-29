@@ -52,13 +52,21 @@ const THEME_BRAND: Record<'phosphor' | 'amber', string> = {
 
 const WAVE_STYLE_LABEL: Record<
   WaveStyle,
-  'waveStyleBars' | 'waveStyleMirror' | 'waveStyleLed' | 'waveStyleScope' | 'waveStyleRibbon'
+  | 'waveStyleBars'
+  | 'waveStyleMirror'
+  | 'waveStyleLed'
+  | 'waveStyleScope'
+  | 'waveStyleRibbon'
+  | 'waveStyleMatrix'
+  | 'waveStyleRadial'
 > = {
   bars: 'waveStyleBars',
   mirror: 'waveStyleMirror',
   led: 'waveStyleLed',
   scope: 'waveStyleScope',
   ribbon: 'waveStyleRibbon',
+  matrix: 'waveStyleMatrix',
+  radial: 'waveStyleRadial',
 };
 
 /** Tiny shape previews: the choice is visual, so a label alone would not do. */
@@ -100,6 +108,35 @@ const WAVE_GLYPHS: Record<WaveStyle, React.ReactNode> = {
   ),
   scope: <polyline points="1,11 4,5 7,14 10,7 13,13 16,6 19,10" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />,
   ribbon: <path d="M1 10 L5 5 L9 12 L13 7 L19 10 L13 14 L9 9 L5 15 Z" />,
+  matrix: (
+    <g>
+      {[0, 1, 2].map((row) =>
+        [0, 1, 2].map((col) => (
+          <circle
+            key={`${row}-${col}`}
+            cx={4 + col * 6}
+            cy={4 + row * 6}
+            r={row === 2 ? 1.1 : 1.7}
+            opacity={row === 0 ? 1 : row === 1 ? 0.75 : 0.5}
+          />
+        ))
+      )}
+    </g>
+  ),
+  radial: (
+    <g>
+      {[-56, -28, 0, 28, 56].map((angle, index) => (
+        <rect
+          key={angle}
+          x="9.1"
+          y={index % 2 === 0 ? 3 : 5}
+          width="1.8"
+          height={index % 2 === 0 ? 13 : 11}
+          transform={`rotate(${angle} 10 16.5)`}
+        />
+      ))}
+    </g>
+  ),
 };
 
 const THEME_SWATCHES: { id: ThemeId; chassis: string; accent: string }[] = [
@@ -568,7 +605,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="py-3.5">
                 <div className="text-xs font-semibold">{t.settings.waveStyleLabel}</div>
 
-                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {WAVE_STYLES.map((styleId) => {
                     const active = styleId === waveStyle;
                     return (

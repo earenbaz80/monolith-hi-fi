@@ -295,6 +295,8 @@ const ja: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: 'オシロスコープ',
       waveStyleRibbon: 'ウェーブ',
+      waveStyleMatrix: 'マトリクス',
+      waveStyleRadial: 'ラジアル',
       themeLight: 'ライト',
       deepOledLabel: 'ディープ OLED モード',
       deepOledDesc: '低バッテリー・待機時に描画頻度を抑制',

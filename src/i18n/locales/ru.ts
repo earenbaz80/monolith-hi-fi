@@ -295,6 +295,8 @@ const ru: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: 'Осциллограф',
       waveStyleRibbon: 'Волна',
+      waveStyleMatrix: 'Матрица',
+      waveStyleRadial: 'Радиальная',
       themeLight: 'Светлая',
       deepOledLabel: 'Режим Deep OLED',
       deepOledDesc: 'Снижает частоту обновления при низком заряде или простое',

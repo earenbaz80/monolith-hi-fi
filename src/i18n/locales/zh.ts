@@ -295,6 +295,8 @@ const zh: Translations = {
       waveStyleLed: 'LED',
       waveStyleScope: '示波器',
       waveStyleRibbon: '波浪',
+      waveStyleMatrix: '点阵',
+      waveStyleRadial: '径向',
       themeLight: '浅色',
       deepOledLabel: '深邃 OLED 模式',
       deepOledDesc: '在低电量或空闲时降低界面刷新率',
