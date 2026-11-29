@@ -829,7 +829,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     : { type: 'spring', stiffness: 360, damping: 28 }
                 }
                 style={{ perspective: deepOledActive ? 'none' : 700 }}
-                className={`oled-cover-hero relative w-[184px] h-[184px] sm:w-[194px] sm:h-[194px] shrink-0 touch-pan-y ${
+                className={`oled-cover-hero relative w-[184px] h-[184px] shrink-0 touch-pan-y ${
                   deepOledActive ? '' : 'drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]'
                 } ${isDraggingCover ? 'cursor-grabbing' : 'cursor-grab'}`}
               >
