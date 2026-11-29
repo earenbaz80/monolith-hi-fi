@@ -419,7 +419,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
       <div className="flex items-center justify-between gap-2 px-4 sm:px-5 mb-1.5 sm:mb-2.5 -mt-3 relative z-20">
         <div
-          className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-3 py-1 flex items-center gap-2 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
+          className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-2.5 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
           style={{
             clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 8px 100%)',
           }}
@@ -427,7 +427,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           <span className="font-mono text-[10px] font-semibold tracking-widest text-neutral-200 tabular-nums">
             DAC-32
           </span>
-          <span className="font-mono text-[9px] text-neutral-400">HI-RES</span>
+          {/* The three latches share one row on a phone: the grade goes, the plate stays. */}
+          <span className="hidden sm:inline font-mono text-[9px] text-neutral-400">HI-RES</span>
         </div>
 
         <button
@@ -435,7 +436,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('autogain', onToggleAutoGain)}
           aria-pressed={autoGain}
           aria-label={`${t.deck.autoGainAria}: ${autoGain ? t.deck.active : t.deck.inactive}`}
-          className={`px-2.5 py-1 flex items-center gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`px-2 sm:px-2.5 py-1 flex items-center gap-1 sm:gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             autoGain
               ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
               : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
@@ -465,12 +466,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           type="button"
           onClick={onCycleGainMode}
           aria-label={`${t.deck.gainStageAria}: ${gainMode}`}
-          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
+          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-2.5 sm:px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
           style={{
             clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 18px 100%, 0 65%)',
           }}
         >
-          <div className="flex items-center gap-2.5 pl-2">
+          <div className="flex items-center gap-2 pl-1 sm:gap-2.5 sm:pl-2">
             <div className="flex items-center gap-1">
               <span
                 className={`w-2 h-2 rounded-full transition-colors ${
@@ -498,7 +499,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col gap-1 ml-0.5">
+            <div className="hidden sm:flex flex-col gap-1 ml-0.5">
               <span className="w-3 h-[2px] bg-white/85 rounded-full" />
               <span className="w-2 h-[2px] bg-[var(--signal)] rounded-full" />
             </div>
