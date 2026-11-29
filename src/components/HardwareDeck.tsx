@@ -27,6 +27,9 @@ import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
 
+/** How long the Lyrics key stays down before the lyrics app opens. */
+const LYRICS_APP_PRESS_MS = 520;
+
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
@@ -69,6 +72,8 @@ interface HardwareDeckProps {
   onSelectTab: (tab: ActiveTab) => void;
   onToggleDark: () => void;
   onToggleLyrics: () => void;
+  /** Held-down Lyrics: leaves for the configured third-party lyrics app. */
+  onOpenLyricsApp?: () => void;
   onToggleFavorite: () => void;
   onOpenSettings: () => void;
   /** Opens the editable queue: what plays next, in order. */
@@ -116,6 +121,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onSelectTab,
   onToggleDark,
   onToggleLyrics,
+  onOpenLyricsApp,
   onToggleFavorite,
   onOpenSettings,
   onOpenQueue,
@@ -148,6 +154,47 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   const [wheelHaptic, setWheelHaptic] = useState(false);
   const [activeHapticBtn, setActiveHapticBtn] = useState<string | null>(null);
   const [pressedDock, setPressedDock] = useState<string | null>(null);
+
+  /**
+   * The Lyrics key doubles as the way out to the configured lyrics app: a held
+   * press opens it, a tap still toggles the panel. The click that arrives with
+   * the release belongs to the long press, not to a tap.
+   */
+  const lyricsAppPressTimerRef = useRef<number | null>(null);
+  const lyricsAppPressAtRef = useRef(0);
+  const lyricsAppPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+
+  const cancelLyricsAppPress = () => {
+    if (lyricsAppPressTimerRef.current !== null) {
+      window.clearTimeout(lyricsAppPressTimerRef.current);
+      lyricsAppPressTimerRef.current = null;
+    }
+    lyricsAppPressOriginRef.current = null;
+  };
+
+  const startLyricsAppPress = (e: React.PointerEvent) => {
+    if (!onOpenLyricsApp) return;
+    cancelLyricsAppPress();
+    lyricsAppPressOriginRef.current = { x: e.clientX, y: e.clientY };
+    lyricsAppPressTimerRef.current = window.setTimeout(() => {
+      lyricsAppPressTimerRef.current = null;
+      lyricsAppPressAtRef.current = performance.now();
+      onOpenLyricsApp();
+    }, LYRICS_APP_PRESS_MS);
+  };
+
+  const moveLyricsAppPress = (e: React.PointerEvent) => {
+    const origin = lyricsAppPressOriginRef.current;
+    if (!origin) return;
+    if (Math.abs(e.clientX - origin.x) > 10 || Math.abs(e.clientY - origin.y) > 10) {
+      cancelLyricsAppPress();
+    }
+  };
+
+  const handleLyricsClick = () => {
+    if (performance.now() - lyricsAppPressAtRef.current < 900) return;
+    onToggleLyrics();
+  };
 
   useEffect(() => {
     if (!hapticEnabled) {
@@ -227,6 +274,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       }
       if (bioPulseTimerRef.current !== null) {
         window.clearTimeout(bioPulseTimerRef.current);
+      }
+      if (lyricsAppPressTimerRef.current !== null) {
+        window.clearTimeout(lyricsAppPressTimerRef.current);
       }
     };
   }, []);
@@ -724,9 +774,15 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
             <button
               type="button"
-              onClick={onToggleLyrics}
+              onClick={handleLyricsClick}
+              onPointerDown={startLyricsAppPress}
+              onPointerMove={moveLyricsAppPress}
+              onPointerUp={cancelLyricsAppPress}
+              onPointerCancel={cancelLyricsAppPress}
+              onPointerLeave={cancelLyricsAppPress}
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
+              title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
               className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
                   ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-white shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'

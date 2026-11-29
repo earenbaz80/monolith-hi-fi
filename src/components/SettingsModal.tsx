@@ -33,6 +33,7 @@ import { useI18n } from '../context/LanguageContext';
 import { LanguageCode } from '../i18n/translations';
 import type { ImportProgress } from '../services/importBatch';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
+import { isLyricsAppTemplate } from '../services/lyricsApp';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
@@ -214,6 +215,9 @@ interface SettingsModalProps {
   onToggleAutoCheck: () => void;
   updateFeedUrl: string;
   onSaveUpdateFeedUrl: (url: string) => void;
+  /** URL template for the third-party lyrics app; empty when not set up. */
+  lyricsAppUrl: string;
+  onSaveLyricsAppUrl: (url: string) => void;
   updateStatus: UpdateStatus;
   updateResult: UpdateCheckResult | null;
   onCheckUpdatesNow: () => void;
@@ -284,6 +288,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAutoCheck,
   updateFeedUrl,
   onSaveUpdateFeedUrl,
+  lyricsAppUrl,
+  onSaveLyricsAppUrl,
   updateStatus,
   updateResult,
   onCheckUpdatesNow,
@@ -303,6 +309,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [feedDraft, setFeedDraft] = useState(updateFeedUrl);
+  const [lyricsAppDraft, setLyricsAppDraft] = useState(lyricsAppUrl);
+  const [lyricsAppInvalid, setLyricsAppInvalid] = useState(false);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
   const [confirmingFolderRemovalId, setConfirmingFolderRemovalId] = useState<string | null>(null);
   const [pathDraft, setPathDraft] = useState('');
@@ -312,6 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const langSelectId = useId();
   const customPathId = useId();
   const archiveUrlId = useId();
+  const lyricsAppErrorId = useId();
 
   useEffect(() => {
     if (isOpen) {
@@ -322,6 +331,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEffect(() => {
     setFeedDraft(updateFeedUrl);
   }, [updateFeedUrl]);
+
+  useEffect(() => {
+    setLyricsAppDraft(lyricsAppUrl);
+    setLyricsAppInvalid(false);
+  }, [lyricsAppUrl]);
 
   // Modal focus management: move focus inside on open, keep Tab inside the
   // dialog, and hand focus back to whatever opened it on close.
@@ -396,6 +410,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const trimmed = feedDraft.trim() || DEFAULT_UPDATE_FEED_URL;
     onSaveUpdateFeedUrl(trimmed);
     setFeedDraft(trimmed);
+  };
+
+  const handleLyricsAppSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = lyricsAppDraft.trim();
+    // A template the shell cannot open would only make the held Lyrics key do
+    // nothing, so it is refused here instead of being stored and forgotten.
+    if (!isLyricsAppTemplate(trimmed)) {
+      setLyricsAppInvalid(true);
+      return;
+    }
+    setLyricsAppInvalid(false);
+    onSaveLyricsAppUrl(trimmed);
+    setLyricsAppDraft(trimmed);
   };
 
   const handleReloadToApply = () => {
@@ -765,6 +793,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Third-party lyrics app: held down, the Lyrics key leaves for it. */}
+              <div className="py-3.5 last:pb-0 space-y-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">{t.settings.lyricsAppTitle}</div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t.settings.lyricsAppDesc}
+                  </div>
+                </div>
+
+                <form onSubmit={handleLyricsAppSubmit} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    value={lyricsAppDraft}
+                    onChange={(e) => {
+                      setLyricsAppDraft(e.target.value);
+                      setLyricsAppInvalid(false);
+                    }}
+                    placeholder={t.settings.lyricsAppPlaceholder}
+                    aria-label={t.settings.lyricsAppTitle}
+                    aria-invalid={lyricsAppInvalid || undefined}
+                    aria-describedby={lyricsAppInvalid ? lyricsAppErrorId : undefined}
+                    className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111318] border font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[var(--signal)] ${
+                      lyricsAppInvalid
+                        ? 'border-red-500 dark:border-red-500'
+                        : 'border-black/15 dark:border-white/15'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    {t.about.saveFeed}
+                  </button>
+                  {lyricsAppUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLyricsAppDraft('');
+                        setLyricsAppInvalid(false);
+                        onSaveLyricsAppUrl('');
+                      }}
+                      aria-label={t.lib.clear}
+                      title={t.lib.clear}
+                      className="p-1.5 rounded-lg text-neutral-500 hover:text-[#111317] dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </form>
+                {lyricsAppInvalid && (
+                  <p
+                    id={lyricsAppErrorId}
+                    role="alert"
+                    className="text-[11px] text-red-600 dark:text-red-400"
+                  >
+                    {t.settings.lyricsAppInvalid}
+                  </p>
+                )}
               </div>
             </div>
           )}

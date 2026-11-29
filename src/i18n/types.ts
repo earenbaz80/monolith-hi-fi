@@ -69,6 +69,9 @@ export interface Translations {
     lyricsShow: string;
     lyricsHide: string;
     lyricsBtn: string;
+    /** Tooltip on the Lyrics key once a third-party lyrics app is set. */
+    lyricsAppHint: string;
+    /** Button in the empty lyrics panel that opens the configured app. */
     favoriteAdd: string;
     favoriteRemove: string;
     shuffle: string;
@@ -112,6 +115,7 @@ export interface Translations {
     carouselPrev: string;
     carouselNext: string;
     switchToTrack: string;
+    openInLyricsApp: string;
     followLive: string;
     directBypass: string;
     analogWarmth: string;
@@ -348,6 +352,11 @@ export interface Translations {
     dockFloatingDesc: string;
     oledDepthLabel: string;
     oledDepthDesc: string;
+    lyricsAppTitle: string;
+    lyricsAppDesc: string;
+    lyricsAppPlaceholder: string;
+    /** Shown when the saved template is not an http(s) URL. */
+    lyricsAppInvalid: string;
     oledProtectorLabel: string;
     oledProtectorDesc: string;
     audioTitle: string;

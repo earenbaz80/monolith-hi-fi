@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CloudDownload,
   Disc3,
+  ExternalLink,
   FileText,
   Loader2,
   MoonStar,
@@ -50,6 +51,8 @@ interface CyberOledScreenProps {
   onToggleLyrics: () => void;
   onDownloadCover: () => void;
   onSearchLyrics: (artist: string, title: string) => void;
+  /** Opens the configured lyrics app; absent when none is configured. */
+  onOpenLyricsApp?: () => void;
   onSelectTrack: (trackId: string) => void;
   onStepTrack: (delta: -1 | 1) => void;
   /** Holding a cover opens the record it belongs to. */
@@ -85,6 +88,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   onToggleLyrics,
   onDownloadCover,
   onSearchLyrics,
+  onOpenLyricsApp,
   onSelectTrack,
   onStepTrack,
   onOpenAlbum,
@@ -579,6 +583,18 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         <span>{t.oled.search}</span>
                       </button>
                     </div>
+                    {/* Nothing integrated and nothing found: the held Lyrics key
+                        is invisible on touch, so the app gets a visible way in. */}
+                    {onOpenLyricsApp && (
+                      <button
+                        type="button"
+                        onClick={onOpenLyricsApp}
+                        className="inline-flex items-center justify-center gap-1.5 w-full px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-neutral-100 transition-colors cursor-pointer"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{t.oled.openInLyricsApp}</span>
+                      </button>
+                    )}
                   </form>
                 )}
               </div>

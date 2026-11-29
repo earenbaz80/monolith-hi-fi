@@ -39,6 +39,7 @@ import {
 } from './utils/sleepTimer';
 import type { SleepTimerChoice } from './utils/sleepTimer';
 import type { AlbumFocus } from './services/librarySearch';
+import { loadLyricsAppUrl, openLyricsApp, saveLyricsAppUrl } from './services/lyricsApp';
 import {
   applyBackupSettings,
   downloadLibraryBackup,
@@ -674,6 +675,8 @@ function MonolithApp() {
   const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false);
   /** Record opened from a cover: the library shows that album alone. */
   const [albumFocus, setAlbumFocus] = useState<AlbumFocus | null>(null);
+  /** Third-party lyrics app: URL template the Lyrics key opens when held. */
+  const [lyricsAppUrl, setLyricsAppUrl] = useState<string>(() => loadLyricsAppUrl());
   const [hapticFeedback, setHapticFeedback] = useState<boolean>(() =>
     loadInitialBooleanSetting(HAPTIC_FEEDBACK_STORAGE_KEY, true)
   );
@@ -1038,6 +1041,18 @@ function MonolithApp() {
     handleDockSelectTab('library');
   };
 
+  const handleSaveLyricsAppUrl = (url: string) => {
+    saveLyricsAppUrl(url);
+    setLyricsAppUrl(url.trim());
+  };
+
+  // Held-down Lyrics: when the console has no lyrics for this track, the track
+  // leaves for the app the user configured instead.
+  const handleOpenLyricsApp = () => {
+    if (!lyricsAppUrl) return;
+    openLyricsApp(lyricsAppUrl, { artist: currentTrack.artist, title: currentTrack.title });
+  };
+
   const getSpectrum = useCallback(() => {
     return engineRef.current ? engineRef.current.getSpectrumData() : EMPTY_ANALYSER_FRAME;
   }, []);
@@ -1229,6 +1244,7 @@ function MonolithApp() {
                       onSearchLyrics={(artist, title) =>
                         void fetchLyricsForTrack(currentTrack, artist, title)
                       }
+                      onOpenLyricsApp={lyricsAppUrl ? handleOpenLyricsApp : undefined}
                       onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                       onStepTrack={handleStepTrack}
                       onOpenAlbum={handleOpenAlbum}
@@ -1275,6 +1291,7 @@ function MonolithApp() {
                       onSelectTab={handleDockSelectTab}
                       onToggleDark={() => toggleStudioTheme()}
                       onToggleLyrics={handleToggleLyrics}
+                      onOpenLyricsApp={lyricsAppUrl ? handleOpenLyricsApp : undefined}
                       onOpenSettings={() => setIsSettingsOpen(true)}
                       onOpenQueue={() => setIsQueueOpen(true)}
                     />
@@ -1751,6 +1768,8 @@ function MonolithApp() {
             onToggleAutoCheck={handleToggleAutoUpdateCheck}
             updateFeedUrl={updateFeedUrl}
             onSaveUpdateFeedUrl={handleSaveUpdateFeedUrl}
+            lyricsAppUrl={lyricsAppUrl}
+            onSaveLyricsAppUrl={handleSaveLyricsAppUrl}
             updateStatus={updateStatus}
             updateResult={updateResult}
             onCheckUpdatesNow={() => void runUpdateCheck()}
