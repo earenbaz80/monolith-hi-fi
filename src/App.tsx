@@ -387,6 +387,12 @@ function MonolithApp() {
   const [sleepTimerRemainingMs, setSleepTimerRemainingMs] = useState<number | null>(null);
   /** The ramp runs once per selection: the window stays open for many ticks. */
   const sleepFadeStartedRef = useRef(false);
+  /**
+   * Only the settings panel draws the countdown, so the timed sleep effect
+   * below asks for a render only while this is open. Declared up here because
+   * that effect's dependency array is evaluated before the panel's own block.
+   */
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
   const handleSleepTimerStop = useCallback(() => {
     playbackRef.current?.handlePause();
@@ -491,7 +497,11 @@ function MonolithApp() {
     if (sleepTimerMinutes(sleepTimer) === null) return;
     const tick = () => {
       const remaining = computeSleepTimerRemaining(sleepTimer, sleepTimerStartedAt, Date.now());
-      setSleepTimerRemainingMs(remaining);
+      // The countdown is a settings-only readout: writing it with the panel shut
+      // re-rendered the whole console twice a second for a number nobody could
+      // see. Opening the panel re-runs this effect, so its first tick fills the
+      // value in; the ramp check below keeps its 500 ms cadence either way.
+      if (isSettingsOpen) setSleepTimerRemainingMs(remaining);
       if (remaining === null || remaining > SLEEP_FADE_MS) return;
       if (!sleepFadeStartedRef.current) {
         sleepFadeStartedRef.current = true;
@@ -501,7 +511,7 @@ function MonolithApp() {
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
-  }, [handleSleepTimerStop, sleepTimer, sleepTimerStartedAt]);
+  }, [handleSleepTimerStop, isSettingsOpen, sleepTimer, sleepTimerStartedAt]);
 
   // End-of-track modes: the last seconds of the song carry the ramp, which lands
   // exactly where the track ends. The queue then refuses to advance past it.
@@ -659,7 +669,6 @@ function MonolithApp() {
   }, [isDark, theme]);
 
   // Settings Menu & Automatic/Manual Update Checker state
-  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false);
   const [hapticFeedback, setHapticFeedback] = useState<boolean>(() =>
     loadInitialBooleanSetting(HAPTIC_FEEDBACK_STORAGE_KEY, true)
