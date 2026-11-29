@@ -2,7 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiFiAudioEngine } from '../audio/hifiEngine';
 import type { DeepOledPreference } from '../context/DeepOledContext';
-import { DEFAULT_TRACKS } from '../data/tracks';
+import { DEFAULT_TRACKS, EMPTY_TRACK } from '../data/tracks';
 import { useDeepOledMode } from './useDeepOledMode';
 import { useMediaSession } from './useMediaSession';
 import { useNativeMediaSession } from './useNativeMediaSession';
@@ -143,17 +143,14 @@ export function writeResumePosition(trackId: string, position: number, duration:
 }
 
 /**
- * Position of the stored current track, read before the first render.
- *
- * The library's restore pass only covers tracks it owns (IndexedDB), so the
- * bundled demo tracks need to pick their position up here instead.
+ * Position of the stored current track, read before the first render. The
+ * duration is unknown until the library restores, so the stored one stands in.
  */
 export function loadInitialCurrentTime(): number {
   try {
     const id = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
     if (!id) return 0;
-    const bundled = DEFAULT_TRACKS.find((track) => track.id === id);
-    return readResumePosition(id, bundled?.duration ?? 0);
+    return readResumePosition(id, 0);
   } catch {
     return 0;
   }
@@ -224,13 +221,11 @@ export function usePlaybackQueue({
   const [currentTrackId, setCurrentTrackId] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
-      if (saved && DEFAULT_TRACKS.some((trk) => trk.id === saved)) {
-        return saved;
-      }
+      if (saved) return saved;
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_TRACKS[0].id;
+    return DEFAULT_TRACKS[0]?.id ?? '';
   });
   currentTrackIdRef.current = currentTrackId;
 
@@ -255,12 +250,12 @@ export function usePlaybackQueue({
   const [duration, setDuration] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(CURRENT_TRACK_STORAGE_KEY);
-      const found = saved ? DEFAULT_TRACKS.find((trk) => trk.id === saved) : undefined;
+      const found = saved ? tracks.find((trk) => trk.id === saved) : undefined;
       if (found) return found.duration;
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_TRACKS[0].duration;
+    return DEFAULT_TRACKS[0]?.duration ?? 0;
   });
 
   const [volume, setVolume] = useState<number>(loadInitialVolume);
@@ -278,10 +273,10 @@ export function usePlaybackQueue({
     return true;
   });
   const [autoGainTrimDb, setAutoGainTrimDb] = useState<number>(() =>
-    computeAutoGainTrimDb(DEFAULT_TRACKS[0].loudnessLufs, DEFAULT_TRACKS[0].peakDb)
+    computeAutoGainTrimDb(DEFAULT_TRACKS[0]?.loudnessLufs, DEFAULT_TRACKS[0]?.peakDb)
   );
   const [perceivedLufs, setPerceivedLufs] = useState<number>(
-    DEFAULT_TRACKS[0].loudnessLufs ?? TARGET_LUFS
+    DEFAULT_TRACKS[0]?.loudnessLufs ?? TARGET_LUFS
   );
   const [crossfadeDuration, setCrossfadeDuration] = useState<number>(() => {
     try {
@@ -301,7 +296,9 @@ export function usePlaybackQueue({
   const [shuffle, setShuffle] = useState<boolean>(false);
   const [repeat, setRepeat] = useState<RepeatMode>('all');
 
-  const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? tracks[0];
+  // A build without demo tracks starts with an empty library: the deck shows
+  // the empty slot instead of dereferencing a track that does not exist.
+  const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? tracks[0] ?? EMPTY_TRACK;
 
   const activeQueueTracks = useMemo(() => {
     if (!activePlaylist) return tracks;

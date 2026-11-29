@@ -155,6 +155,9 @@ function loadInitialPlaylists(): Playlist[] {
   } catch {
     // ignore storage errors
   }
+  // The seeded list belongs to the demo library, which release builds do not
+  // ship: a fresh install starts with no playlists at all.
+  if (!import.meta.env.DEV) return [];
   const now = Date.now();
   return [
     {
@@ -197,6 +200,7 @@ function loadInitialRecentPlayback(): RecentPlaybackEntry[] {
   } catch {
     // ignore storage errors
   }
+  if (!import.meta.env.DEV) return [];
   const now = Date.now();
   return [
     { trackId: 'trk-01', playedAt: now - 4 * 60 * 1000, resumeAt: 72, playlistId: 'pl-referencia' },
