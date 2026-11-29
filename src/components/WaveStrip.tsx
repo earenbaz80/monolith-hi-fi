@@ -30,7 +30,7 @@ const BARS = 36;
  * to clear the label band the strip erases at the bottom, or the bed reads as a
  * five-pixel smudge instead of an idle analyzer.
  */
-const RESTING_BAR = 0.55;
+const RESTING_BAR = 0.62;
 /**
  * Amplitude curve. A loud master puts almost every bin near the top of the
  * range, so a plain boost turned the strip into a solid wall; the bar tops keep
@@ -202,7 +202,7 @@ function paintMatrix(
       // lattice is a ghost so the panel keeps its shape with no signal.
       ctx.fillStyle = lit
         ? themeSignalAlpha(Math.min(0.95, 0.3 + (row / MATRIX_ROWS) * 0.65))
-        : themeSignalAlpha(0.07);
+        : themeSignalAlpha(0.05);
       ctx.beginPath();
       ctx.arc(x, y, lit ? radius : radius * 0.62, 0, Math.PI * 2);
       ctx.fill();
@@ -226,7 +226,8 @@ function paintRadial(
   const cx = width / 2;
   // The origin sits just inside the erased band, so the fan opens inside the
   // visible strip instead of being cut mid-arm by the label mask.
-  const cy = height - (frame.labelBand ?? 0) + 2;
+  const band = frame.labelBand ?? 0;
+  const cy = height - band + 2;
   const rx = width * 0.47;
   const ry = Math.max(4, cy - 5);
   const inner = Math.min(rx, ry) * 0.12;
@@ -245,11 +246,19 @@ function paintRadial(
     const envelope = 1 / Math.sqrt((cos / rx) ** 2 + (sin / ry) ** 2);
     // Slightly lifted so the arms read as a fan and not as a fringe: the comb's
     // own curve is tuned for heights, and a radius shows a small level as a dot.
-    const reach = inner + Math.pow(Math.max(0.04, raw), 0.85) * (envelope - inner);
+    // Idle is a shallow, even fan: the dome of the comb becomes a solid wedge at
+    // this density, so the resting bed keeps its distance instead.
+    const level = playing ? Math.pow(Math.max(0.04, raw), 0.85) : 0.3;
+    const reach = inner + level * (envelope - inner);
+    // The envelope is an ellipse, so the arms that lie flat along the base are
+    // the longest ones; weighting by how upright they are keeps those two from
+    // reading as horizontal scratches under the buttons.
+    const upright = 0.5 + 0.5 * Math.abs(sin);
+    const alpha = (playing ? 0.4 + raw * 0.55 : 0.36) * upright;
 
     ctx.save();
     ctx.rotate(angle);
-    ctx.fillStyle = themeSignalAlpha(Math.min(0.95, 0.36 + raw * 0.6));
+    ctx.fillStyle = themeSignalAlpha(Math.min(0.95, alpha));
     ctx.fillRect(inner, -lineWidth / 2, reach - inner, lineWidth);
     ctx.restore();
   }
@@ -399,15 +408,17 @@ export const WaveStrip: React.FC<WaveStripProps> = ({
         else paintRibbon(ctx, frame, wave, isPlaying, gain);
       }
 
-      const labelFade = ctx.createLinearGradient(0, height, 0, height - labelBand);
-      // Flat across the caption row, then a short fade: a pure gradient still
-      // left visible ink under the text in the bright theme.
+      const softBand = Math.min(height * 0.6, labelBand + 8);
+      const labelFade = ctx.createLinearGradient(0, height, 0, height - softBand);
+      // Flat across the caption row, then a fade that starts above it: a fade
+      // that ended exactly at the band left every comb and ladder with a straight
+      // bottom edge, as if the strip had been cut.
       labelFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-      labelFade.addColorStop(0.45, 'rgba(0, 0, 0, 1)');
+      labelFade.addColorStop(0.55, 'rgba(0, 0, 0, 1)');
       labelFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = labelFade;
-      ctx.fillRect(0, height - labelBand, width, labelBand);
+      ctx.fillRect(0, height - softBand, width, softBand);
       ctx.globalCompositeOperation = 'source-over';
 
       ctx.restore();
