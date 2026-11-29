@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildLyricsAppUrl, isLyricsAppTemplate } from '../src/services/lyricsApp';
+import {
+  buildLyricsAppUrl,
+  isLyricsAppTemplate,
+  LYRICS_APP_PRESETS,
+} from '../src/services/lyricsApp';
 
 const target = { artist: 'Daft Punk', title: 'Instant Crush' };
 
@@ -53,5 +57,28 @@ describe('isLyricsAppTemplate', () => {
     expect(isLyricsAppTemplate('letras.example')).toBe(false);
     expect(isLyricsAppTemplate('https://')).toBe(false);
     expect(isLyricsAppTemplate('{artist}{title}')).toBe(false);
+  });
+});
+
+describe('LYRICS_APP_PRESETS', () => {
+  const preset = (id: string) => {
+    const found = LYRICS_APP_PRESETS.find((entry) => entry.id === id);
+    if (!found) throw new Error(`missing preset ${id}`);
+    return found;
+  };
+
+  it('offers sites whose search URL the track fills in', () => {
+    expect(buildLyricsAppUrl(preset('musixmatch').template, target)).toBe(
+      'https://www.musixmatch.com/search?query=Daft%20Punk%20Instant%20Crush'
+    );
+    expect(buildLyricsAppUrl(preset('genius').template, target)).toBe(
+      'https://genius.com/search?q=Daft%20Punk%20Instant%20Crush'
+    );
+  });
+
+  it('passes the same validation Settings applies before saving', () => {
+    for (const entry of LYRICS_APP_PRESETS) {
+      expect(isLyricsAppTemplate(entry.template)).toBe(true);
+    }
   });
 });

@@ -33,7 +33,7 @@ import { useI18n } from '../context/LanguageContext';
 import { LanguageCode } from '../i18n/translations';
 import type { ImportProgress } from '../services/importBatch';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
-import { isLyricsAppTemplate } from '../services/lyricsApp';
+import { isLyricsAppTemplate, LYRICS_APP_PRESETS } from '../services/lyricsApp';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
@@ -845,6 +845,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   )}
                 </form>
+
+                {/* One tap picks a known site; the field above keeps taking any
+                    other template for apps that are not in this list. */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {LYRICS_APP_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={lyricsAppUrl === preset.template}
+                      onClick={() => {
+                        setLyricsAppDraft(preset.template);
+                        setLyricsAppInvalid(false);
+                        onSaveLyricsAppUrl(preset.template);
+                      }}
+                      className={`px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+                        lyricsAppUrl === preset.template
+                          ? 'border-[var(--signal)] text-[var(--signal)] bg-[var(--signal)]/10'
+                          : 'border-black/15 dark:border-white/15 text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+
                 {lyricsAppInvalid && (
                   <p
                     id={lyricsAppErrorId}

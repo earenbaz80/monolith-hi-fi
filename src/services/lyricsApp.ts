@@ -11,6 +11,31 @@
 
 export const LYRICS_APP_STORAGE_KEY = 'monolith-lyrics-app-v1';
 
+export interface LyricsAppPreset {
+  id: string;
+  /** Shown on the Settings button; the app's own name, so it is not translated. */
+  name: string;
+  template: string;
+}
+
+/**
+ * Lyrics sites people already use, so the setting does not require knowing URL
+ * syntax: each one is a search for the track, and the field still takes any
+ * other template.
+ */
+export const LYRICS_APP_PRESETS: LyricsAppPreset[] = [
+  {
+    id: 'musixmatch',
+    name: 'Musixmatch',
+    template: 'https://www.musixmatch.com/search?query={artist}%20{title}',
+  },
+  {
+    id: 'genius',
+    name: 'Genius',
+    template: 'https://genius.com/search?q={artist}%20{title}',
+  },
+];
+
 export interface LyricsAppTarget {
   artist: string;
   title: string;
