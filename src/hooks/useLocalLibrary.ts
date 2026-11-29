@@ -47,7 +47,11 @@ import {
   type SafFolderEntry,
 } from '../services/nativeSafFolder';
 import type { LibraryRestorePlan } from '../utils/libraryBackup';
-import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
+import {
+  runWithConcurrency,
+  yieldToBackground,
+  type ImportProgress,
+} from '../services/importBatch';
 import {
   acceptsDownloadedAudio,
   archiveFileName,
@@ -122,6 +126,14 @@ const SAF_REGISTER_BATCH = 200;
 
 /** Tag reads applied per batch: one transaction and one render per batch. */
 const SAF_PROMOTE_BATCH = 50;
+
+/**
+ * Tag reads in flight during the second pass. Four left the disk and the
+ * decoders idle on a 400 file folder; a dozen keeps both busy without a queue
+ * of probes waiting behind it, and the pass yields at background priority
+ * between files so the deck keeps painting.
+ */
+const SAF_TAG_CONCURRENCY = 12;
 
 /** What reading one SAF file produces: a patch, not a database write. */
 interface SafTrackPromotion {
@@ -1416,8 +1428,9 @@ export function useLocalLibrary({
           };
           await runWithConcurrency({
             items: pending,
-            concurrency: 4,
+            concurrency: Math.min(pending.length, SAF_TAG_CONCURRENCY),
             run: async (trk) => {
+              await yieldToBackground();
               const promotion = await readSafTrackTags(folder, trk);
               if (!promotion) return;
               batch.push(promotion);

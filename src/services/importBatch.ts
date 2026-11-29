@@ -13,6 +13,39 @@
 /** Probes that may run at once during an import. */
 export const DEFAULT_IMPORT_CONCURRENCY = 6;
 
+/**
+ * Chromium's prioritized task scheduler, when this WebView has it. Page code
+ * cannot change the OS thread priority of the renderer, but background tasks
+ * are scheduled below user-visible work, which is as close to a low-priority
+ * worker as a player can get with a single thread.
+ */
+interface BackgroundScheduler {
+  postTask?: (task: () => void, options?: { priority?: 'background' }) => unknown;
+}
+
+/**
+ * Hands the thread back before the next file of a long pass.
+ *
+ * A batch of tag reads is thousands of awaits in a row: without a yield the
+ * microtask queue never empties, so input and paint wait for the whole batch.
+ * This schedules the continuation as background work, falling back to a
+ * macrotask on WebViews without the scheduler API.
+ */
+export function yieldToBackground(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: BackgroundScheduler }).scheduler;
+  if (scheduler?.postTask) {
+    return new Promise<void>((resolve) => {
+      const settle = () => resolve();
+      try {
+        Promise.resolve(scheduler.postTask!(settle, { priority: 'background' })).catch(settle);
+      } catch {
+        settle();
+      }
+    });
+  }
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
 export interface ImportProgress {
   /** Files already processed, including the ones that failed. */
   completed: number;
