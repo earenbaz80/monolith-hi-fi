@@ -17,6 +17,7 @@ const {
 } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { isExternalizableUrl } = require('./externalUrl.cjs');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const APP_ORIGIN = 'app://monolith';
@@ -111,15 +112,22 @@ function createWindow() {
     setPlaybackActive(false);
   });
 
-  // Never allow the renderer to navigate away from the packaged app.
+  // Never allow the renderer to navigate away from the packaged app. A web
+  // address or an app deep link (the held Lyrics key opens one) leaves for the
+  // system instead; anything else is simply dropped.
+  const openOutside = (url) => {
+    if (!isExternalizableUrl(url)) return false;
+    void shell.openExternal(url);
+    return true;
+  };
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    openOutside(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(APP_ORIGIN)) {
       event.preventDefault();
-      if (url.startsWith('https://')) void shell.openExternal(url);
+      openOutside(url);
     }
   });
 
