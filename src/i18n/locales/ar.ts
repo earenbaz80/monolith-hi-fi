@@ -316,7 +316,7 @@ const ar: Translations = {
       lyricsAppDesc:
         'يفتح عند الضغط المطوّل على زر الكلمات عندما لا تحتوي المقطوعة على كلمات أو لا يجد البحث عبر الإنترنت شيئًا. استخدم {artist} و{title} في الرابط.',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'أدخل عنوان http(s) صالحًا، وإلا لن يفتح الإجراء الطويل شيئًا',
+      lyricsAppInvalid: 'أدخل عنوان http(s) أو رابطًا مباشرًا للتطبيق، مثل spotify:search:{title}',
       oledProtectorLabel: 'حامي OLED من الاحتراق',
       oledProtectorDesc: 'يزيح واجهة المستخدم قليلاً كل دقيقة ويخفت العناصر عند الخمول',
       audioTitle: 'محرك Hi-Fi والتشغيل',

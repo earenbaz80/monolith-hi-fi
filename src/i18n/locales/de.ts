@@ -316,7 +316,7 @@ const de: Translations = {
       lyricsAppDesc:
         'Öffnet sich beim Gedrückthalten der Text-Schaltfläche, wenn der Titel keinen Text hat oder die Online-Suche nichts findet. Verwende {artist} und {title} in der URL.',
       lyricsAppPlaceholder: 'https://deine-text-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'Gib eine gültige http(s)-URL ein, sonst öffnet die Geste nichts',
+      lyricsAppInvalid: 'Gib eine http(s)-URL oder einen App-Deep-Link ein, z. B. spotify:search:{title}',
       oledProtectorLabel: 'OLED-Einbrenn-Schutz',
       oledProtectorDesc: 'Verschiebt die Benutzeroberfläche minütlich leicht und dimmt sie bei Inaktivität',
       audioTitle: 'Hi-Fi-Engine & Wiedergabe',

@@ -316,7 +316,7 @@ const fr: Translations = {
       lyricsAppDesc:
         'S\'ouvre en maintenant le bouton Paroles enfoncé quand le morceau n\'a pas de paroles ou que la recherche en ligne ne trouve rien. Utilisez {artist} et {title} dans l\'URL.',
       lyricsAppPlaceholder: 'https://votre-app-paroles.com/{artist}/{title}',
-      lyricsAppInvalid: 'Saisissez une URL http(s) valide, sinon le geste n\'ouvrira rien',
+      lyricsAppInvalid: 'Saisissez une URL http(s) ou un deep link d\'app, par exemple spotify:search:{title}',
       oledProtectorLabel: 'Protecteur anti-brûlage OLED',
       oledProtectorDesc: 'Déplace subtilement les pixels chaque minute et obscurcit l’interface en inactivité',
       audioTitle: 'Moteur Hi-Fi et Lecture',

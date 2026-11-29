@@ -316,7 +316,7 @@ const zh: Translations = {
       lyricsAppDesc:
         '当曲目没有内置歌词或在线搜索无结果时，长按歌词按钮即可打开。可在链接中使用 {artist} 和 {title}。',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: '请输入有效的 http(s) URL，否则长按不会打开任何内容',
+      lyricsAppInvalid: '请输入 http(s) URL 或应用深度链接，例如 spotify:search:{title}',
       oledProtectorLabel: 'OLED 防烧屏保护器',
       oledProtectorDesc: '每分钟轻微偏移界面像素并在空闲时变暗以防烧屏',
       audioTitle: 'Hi-Fi 引擎与播放',

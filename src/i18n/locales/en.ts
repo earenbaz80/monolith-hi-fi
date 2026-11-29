@@ -316,7 +316,7 @@ const en: Translations = {
       lyricsAppDesc:
         'Opens with the Lyrics button held down when the track has no lyrics or the online search finds nothing. Use {artist} and {title} in the URL.',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'Enter a valid http(s) URL, otherwise the gesture opens nothing',
+      lyricsAppInvalid: 'Enter an http(s) URL or an app deep link, for example spotify:search:{title}',
       oledProtectorLabel: 'OLED Burn-in Protector',
       oledProtectorDesc: 'Gently shifts interface pixels every minute and dims UI elements during inactivity',
       audioTitle: 'Hi-Fi Engine & Playback',

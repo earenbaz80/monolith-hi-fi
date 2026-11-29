@@ -316,7 +316,7 @@ const es: Translations = {
       lyricsAppDesc:
         'Se abre con el botón Letra mantenido presionado cuando la pista no trae letra o la búsqueda online no encuentra nada. Usa {artist} y {title} en la URL.',
       lyricsAppPlaceholder: 'https://tu-app-de-letras.com/{artist}/{title}',
-      lyricsAppInvalid: 'Escribí una URL http(s) válida, si no el gesto no va a abrir nada',
+      lyricsAppInvalid: 'Escribí una URL http(s) o un deep link de una app, por ejemplo spotify:search:{title}',
       oledProtectorLabel: 'Protector OLED antiquemadura',
       oledProtectorDesc: 'Desplaza la interfaz unos píxeles cada minuto y oscurece los elementos en inactividad',
       audioTitle: 'Motor Hi-Fi y Reproducción',

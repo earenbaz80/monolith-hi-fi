@@ -316,7 +316,7 @@ const ru: Translations = {
       lyricsAppDesc:
         'Открывается удержанием кнопки «Текст», когда у трека нет текста или поиск в интернете ничего не нашёл. Используйте {artist} и {title} в ссылке.',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'Укажите корректный адрес http(s), иначе жест ничего не откроет',
+      lyricsAppInvalid: 'Укажите адрес http(s) или deeplink приложения, например spotify:search:{title}',
       oledProtectorLabel: 'Защита OLED от выгорания',
       oledProtectorDesc: 'Сдвигает интерфейс пикселей каждую минуту и затемняет при простое',
       audioTitle: 'Движок Hi-Fi и Воспроизведение',

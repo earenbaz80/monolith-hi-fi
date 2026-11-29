@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildLyricsAppUrl,
+  defaultLyricsAppOpener,
   isLyricsAppTemplate,
   LYRICS_APP_PRESETS,
+  openLyricsApp,
 } from '../src/services/lyricsApp';
+
+// The opener asks the runtime whether it is inside the Android/iOS build.
+const capabilities = vi.hoisted(() => ({ native: false }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => capabilities.native },
+}));
 
 const target = { artist: 'Daft Punk', title: 'Instant Crush' };
 
@@ -24,14 +33,29 @@ describe('buildLyricsAppUrl', () => {
     expect(buildLyricsAppUrl(' https://letras.example ', target)).toBe('https://letras.example/');
   });
 
-  it('refuses an empty template and a non-http scheme', () => {
+  it('refuses an empty template', () => {
     expect(buildLyricsAppUrl('', target)).toBeNull();
     expect(buildLyricsAppUrl('   ', target)).toBeNull();
-    expect(buildLyricsAppUrl('spotify:search:{title}', target)).toBeNull();
   });
 
   it('refuses text that is not a URL at all', () => {
     expect(buildLyricsAppUrl('letras app', target)).toBeNull();
+  });
+
+  it('opens a native app deep link for the track', () => {
+    expect(buildLyricsAppUrl('spotify:search:{artist}%20{title}', target)).toBe(
+      'spotify:search:Daft%20Punk%20Instant%20Crush'
+    );
+    expect(buildLyricsAppUrl('ytmusic://search?q={title}', target)).toBe(
+      'ytmusic://search?q=Instant%20Crush'
+    );
+  });
+
+  it('refuses schemes that would run code or read the device', () => {
+    expect(buildLyricsAppUrl('javascript:alert(1)', target)).toBeNull();
+    expect(buildLyricsAppUrl('vbscript:msgbox({title})', target)).toBeNull();
+    expect(buildLyricsAppUrl('data:text/html,{title}', target)).toBeNull();
+    expect(buildLyricsAppUrl('file:///home/{artist}', target)).toBeNull();
   });
 });
 
@@ -47,8 +71,14 @@ describe('isLyricsAppTemplate', () => {
     expect(isLyricsAppTemplate('   ')).toBe(true);
   });
 
-  it('refuses a scheme the shell cannot open outside the window', () => {
-    expect(isLyricsAppTemplate('spotify:search:{title}')).toBe(false);
+  it('accepts a deep link, so the held key can open a native app', () => {
+    expect(isLyricsAppTemplate('spotify:search:{title}')).toBe(true);
+    expect(isLyricsAppTemplate('ytmusic://search?q={artist}')).toBe(true);
+  });
+
+  it('refuses a scheme that would run code or read the device', () => {
+    expect(isLyricsAppTemplate('javascript:{title}')).toBe(false);
+    expect(isLyricsAppTemplate('data:text/html,{title}')).toBe(false);
     expect(isLyricsAppTemplate('file:///home/{artist}')).toBe(false);
   });
 
@@ -80,5 +110,57 @@ describe('LYRICS_APP_PRESETS', () => {
     for (const entry of LYRICS_APP_PRESETS) {
       expect(isLyricsAppTemplate(entry.template)).toBe(true);
     }
+  });
+
+  it('still expands to the site search now that deep links are allowed', () => {
+    for (const entry of LYRICS_APP_PRESETS) {
+      const url = buildLyricsAppUrl(entry.template, target);
+      expect(url).toContain('Daft%20Punk%20Instant%20Crush');
+      expect(url?.startsWith('https://')).toBe(true);
+    }
+  });
+});
+
+describe('openLyricsApp', () => {
+  it('hands the filled URL to the opener', () => {
+    const open = vi.fn();
+    expect(openLyricsApp('https://letras.example/{title}', target, open)).toBe(true);
+    expect(open).toHaveBeenCalledWith('https://letras.example/Instant%20Crush');
+  });
+
+  it('passes a deep link through unchanged, scheme included', () => {
+    const open = vi.fn();
+    expect(openLyricsApp('spotify:search:{artist}%20{title}', target, open)).toBe(true);
+    expect(open).toHaveBeenCalledWith('spotify:search:Daft%20Punk%20Instant%20Crush');
+  });
+
+  it('opens nothing when the template is unusable', () => {
+    const open = vi.fn();
+    expect(openLyricsApp('javascript:alert(1)', target, open)).toBe(false);
+    expect(openLyricsApp('   ', target, open)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe('defaultLyricsAppOpener', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    capabilities.native = false;
+  });
+
+  it('opens a new tab in a browser', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    defaultLyricsAppOpener('https://letras.example/');
+    expect(open).toHaveBeenCalledWith('https://letras.example/', '_blank', 'noopener,noreferrer');
+  });
+
+  it('navigates in the mobile shells, where window.open does nothing', () => {
+    capabilities.native = true;
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const assign = vi.fn();
+    vi.spyOn(window.location, 'assign').mockImplementation(assign);
+    defaultLyricsAppOpener('spotify:search:Instant%20Crush');
+    expect(assign).toHaveBeenCalledWith('spotify:search:Instant%20Crush');
+    expect(open).not.toHaveBeenCalled();
   });
 });

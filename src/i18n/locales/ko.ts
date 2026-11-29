@@ -316,7 +316,7 @@ const ko: Translations = {
       lyricsAppDesc:
         '곡에 가사가 없거나 온라인 검색에서 찾지 못할 때 가사 버튼을 길게 누르면 열립니다. URL에는 {artist}와 {title}을 사용하세요.',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: '유효한 http(s) URL을 입력하세요. 그렇지 않으면 길게 눌러도 아무것도 열리지 않습니다',
+      lyricsAppInvalid: 'http(s) URL 또는 앱 딥링크를 입력하세요. 예: spotify:search:{title}',
       oledProtectorLabel: 'OLED 번인 방지 보호기',
       oledProtectorDesc: '1분마다 UI를 미세하게 이동하고 유휴 시 요소를 어둡게 처리',
       audioTitle: 'Hi-Fi 엔진 및 재생',

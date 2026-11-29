@@ -316,7 +316,7 @@ const hi: Translations = {
       lyricsAppDesc:
         'जब ट्रैक में गीत न हों या ऑनलाइन खोज में कुछ न मिले, तो गीत बटन को दबाए रखने पर यह खुलता है। लिंक में {artist} और {title} का उपयोग करें।',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'मान्य http(s) URL दर्ज करें, वरना लंबा दबाव कुछ नहीं खोलेगा',
+      lyricsAppInvalid: 'http(s) URL या ऐप डीप लिंक दर्ज करें, जैसे spotify:search:{title}',
       oledProtectorLabel: 'OLED बर्न-इन प्रोटेक्टर',
       oledProtectorDesc: 'हर मिनट इंटरफ़ेस पिक्सेल को थोड़ा स्थानांतरित करता है और निष्क्रियता पर मंद करता है',
       audioTitle: 'Hi-Fi इंजन और प्लेबैक',

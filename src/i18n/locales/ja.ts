@@ -316,7 +316,7 @@ const ja: Translations = {
       lyricsAppDesc:
         '曲に歌詞がない、またはオンライン検索で見つからないときに、歌詞ボタンを長押しすると開きます。URL では {artist} と {title} を使えます。',
       lyricsAppPlaceholder: 'https://your-lyrics-app.com/{artist}/{title}',
-      lyricsAppInvalid: 'http(s) の有効な URL を入力してください。無効だと長押ししても何も開きません',
+      lyricsAppInvalid: 'http(s) の URL かアプリのディープリンクを入力してください（例: spotify:search:{title}）',
       oledProtectorLabel: 'OLED焼き付き防止プロテクター',
       oledProtectorDesc: '1分ごとにUIをわずかに移動し、非操作時は画面を暗くして焼き付きを防止',
       audioTitle: 'Hi-Fi エンジンと再生',
