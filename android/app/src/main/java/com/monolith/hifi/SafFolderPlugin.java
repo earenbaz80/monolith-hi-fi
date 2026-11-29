@@ -25,6 +25,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +50,19 @@ public class SafFolderPlugin extends Plugin {
   };
 
   private static final int MAX_DEPTH = 12;
+
+  /** Where the copies handed to the page live, inside the app cache. */
+  private static final String SAF_CACHE_DIR = "saf";
+
+  /** Ceiling for that folder: a window of recent files, not a mirror. */
+  private static final long CACHE_MAX_BYTES = 200L * 1024 * 1024;
+
+  /**
+   * A copy this new may still be on its way to the page: the page fetches it
+   * right after the call resolves, and the pass parses tags in between.
+   */
+  private static final long CACHE_GRACE_MS = 10_000;
+
   private static final int MAX_BASE64_BYTES = 64 * 1024 * 1024;
   private static final int DEFAULT_PAGE_SIZE = 300;
 
@@ -230,6 +245,73 @@ public class SafFolderPlugin extends Plugin {
     }
   }
 
+  /**
+   * Trims the cache of copied documents down to `maxBytes`, oldest first.
+   *
+   * Every tag pass and every playback copies the whole file there and nothing
+   * ever removed them, so the folder grew into a mirror of the library. The
+   * bytes a track needs are fetched again on demand, so dropping the oldest
+   * copies costs a re-read, not a library row.
+   */
+  @PluginMethod
+  public void pruneCache(PluginCall call) {
+    // org.json decodes a JS number as Integer, Double or Long depending on its
+    // value, and PluginCall.getLong only accepts a Long.
+    Object requested = call.getData().opt("maxBytes");
+    long cap = requested instanceof Number && ((Number) requested).longValue() > 0
+      ? ((Number) requested).longValue()
+      : CACHE_MAX_BYTES;
+    new Thread(() -> {
+      try {
+        call.resolve(pruneCacheDir(cap));
+      } catch (Exception e) {
+        call.reject(e.getMessage() == null ? "Prune failed" : e.getMessage());
+      }
+    }, "SafFolderPrune").start();
+  }
+
+  private JSObject pruneCacheDir(long cap) {
+    File dir = new File(getContext().getCacheDir(), SAF_CACHE_DIR);
+    File[] files = dir.listFiles();
+    JSObject ret = new JSObject();
+    if (files == null) {
+      ret.put("removed", 0);
+      ret.put("freed", 0);
+      ret.put("bytes", 0);
+      ret.put("kept", 0);
+      return ret;
+    }
+    Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+    long total = 0;
+    int count = 0;
+    for (File file : files) {
+      if (!file.isFile()) continue;
+      total += file.length();
+      count += 1;
+    }
+    long now = System.currentTimeMillis();
+    long remaining = total;
+    int removed = 0;
+    long freed = 0;
+    for (File file : files) {
+      if (remaining <= cap) break;
+      if (!file.isFile()) continue;
+      if (now - file.lastModified() < CACHE_GRACE_MS) continue;
+      long size = file.length();
+      if (file.delete()) {
+        remaining -= size;
+        freed += size;
+        removed += 1;
+        count -= 1;
+      }
+    }
+    ret.put("removed", removed);
+    ret.put("freed", freed);
+    ret.put("bytes", remaining);
+    ret.put("kept", count);
+    return ret;
+  }
+
   /** Same bytes as readFile, inlined: fallback when the local URL is refused. */
   @PluginMethod
   public void readFileBase64(PluginCall call) {
@@ -362,7 +444,7 @@ public class SafFolderPlugin extends Plugin {
   }
 
   private File cacheTarget(String name) throws Exception {
-    File dir = new File(getContext().getCacheDir(), "saf");
+    File dir = new File(getContext().getCacheDir(), SAF_CACHE_DIR);
     if (!dir.exists() && !dir.mkdirs()) {
       throw new Exception("Cannot create the cache folder");
     }

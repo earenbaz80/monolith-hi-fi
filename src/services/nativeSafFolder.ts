@@ -59,6 +59,15 @@ interface SafFolderPlugin {
     documentId: string;
   }): Promise<{ data: string }>;
   releaseFolder(options: { uri: string }): Promise<void>;
+  pruneCache(options: { maxBytes?: number }): Promise<SafCachePrune>;
+}
+
+/** What a prune did: files dropped, bytes freed, what is left. */
+export interface SafCachePrune {
+  removed: number;
+  freed: number;
+  bytes: number;
+  kept: number;
 }
 
 const SafFolder = registerPlugin<SafFolderPlugin>('SafFolder');
@@ -67,6 +76,9 @@ const SafFolder = registerPlugin<SafFolderPlugin>('SafFolder');
 export const SAF_SCAN_PAGE_SIZE = 300;
 
 /** True only where the system can really hand over a folder. */
+/** Ceiling for the copies of SAF documents kept in the app cache. */
+export const SAF_CACHE_MAX_BYTES = 200 * 1024 * 1024;
+
 export function safFolderAvailable(): boolean {
   return Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('SafFolder');
 }
@@ -181,6 +193,23 @@ export async function releaseSafFolder(uri: string): Promise<void> {
     await SafFolder.releaseFolder({ uri });
   } catch {
     // Releasing is best effort; a failure must not block removing the record.
+  }
+}
+
+/**
+ * Trims the copies readFile left in the app cache down to `maxBytes`, oldest
+ * first. Without it every tag pass and every playback added a file that nobody
+ * removed, so the cache ended up mirroring the library. Null when the platform
+ * has no plugin or the prune failed: it is housekeeping, never a scan error.
+ */
+export async function pruneSafFileCache(
+  maxBytes = SAF_CACHE_MAX_BYTES
+): Promise<SafCachePrune | null> {
+  if (!safFolderAvailable()) return null;
+  try {
+    return await SafFolder.pruneCache({ maxBytes });
+  } catch {
+    return null;
   }
 }
 

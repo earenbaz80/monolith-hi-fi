@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // The walk is driven by the real plugin on Android; here the bridge is a stub
 // so paging and the mount guard can be checked without a device.
 const pages: (Record<string, unknown> | Error)[] = [];
+const { pruneCacheMock } = vi.hoisted(() => ({ pruneCacheMock: vi.fn() }));
 vi.mock('@capacitor/core', () => ({
   Capacitor: {
     getPlatform: () => 'android',
@@ -19,10 +20,12 @@ vi.mock('@capacitor/core', () => ({
     readFile: vi.fn(),
     readFileBase64: vi.fn(),
     releaseFolder: vi.fn(),
+    pruneCache: pruneCacheMock,
   }),
 }));
 
-const { walkSafFolder, shouldPruneMissingTracks } = await import('../src/services/nativeSafFolder');
+const { walkSafFolder, shouldPruneMissingTracks, pruneSafFileCache, SAF_CACHE_MAX_BYTES } =
+  await import('../src/services/nativeSafFolder');
 
 function entry(name: string) {
   return {
@@ -82,5 +85,28 @@ describe('shouldPruneMissingTracks', () => {
       true
     );
     expect(shouldPruneMissingTracks({ complete: true, listedFiles: 0, knownTracks: 0 })).toBe(true);
+  });
+});
+
+describe('pruneSafFileCache', () => {
+  it('forwards the cap to the plugin and returns what it did', async () => {
+    pruneCacheMock.mockResolvedValueOnce({ removed: 2, freed: 900, bytes: 100, kept: 1 });
+    const result = await pruneSafFileCache(1024);
+
+    expect(result).toEqual({ removed: 2, freed: 900, bytes: 100, kept: 1 });
+    expect(pruneCacheMock).toHaveBeenCalledWith({ maxBytes: 1024 });
+    expect(SAF_CACHE_MAX_BYTES).toBe(200 * 1024 * 1024);
+  });
+
+  it('uses the default cap when none is given', async () => {
+    pruneCacheMock.mockResolvedValueOnce({ removed: 0, freed: 0, bytes: 0, kept: 0 });
+    await pruneSafFileCache();
+
+    expect(pruneCacheMock).toHaveBeenCalledWith({ maxBytes: SAF_CACHE_MAX_BYTES });
+  });
+
+  it('resolves null when the prune fails, so housekeeping never breaks a scan', async () => {
+    pruneCacheMock.mockRejectedValueOnce(new Error('no dir'));
+    await expect(pruneSafFileCache()).resolves.toBeNull();
   });
 });

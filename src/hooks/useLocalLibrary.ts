@@ -37,6 +37,7 @@ import {
   isSafLibraryEntry,
   isSafLyricsEntry,
   pickSafFolder,
+  pruneSafFileCache,
   readSafFile,
   releaseSafFolder,
   safEntrySignature,
@@ -1441,6 +1442,9 @@ export function useLocalLibrary({
       } finally {
         setSafScanProgress(null);
         setIsScanningLibrary(false);
+        // The pass copied every file it read; keep the newest of those and drop
+        // the rest, so the cache stays a window instead of a mirror.
+        void pruneSafFileCache();
       }
     },
     [applyLyricsSidecars, buildSafTrack, readSafTrackTags]
