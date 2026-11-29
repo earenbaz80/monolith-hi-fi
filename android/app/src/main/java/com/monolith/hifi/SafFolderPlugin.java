@@ -27,6 +27,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +63,15 @@ public class SafFolderPlugin extends Plugin {
    * right after the call resolves, and the pass parses tags in between.
    */
   private static final long CACHE_GRACE_MS = 10_000;
+
+  /**
+   * Bytes copied before readFile trims the cache again. A pass over a big
+   * library copies tens of gigabytes; waiting for the end of the scan would fill
+   * the phone first.
+   */
+  private static final long CACHE_PRUNE_EVERY_BYTES = 128L * 1024 * 1024;
+
+  private final AtomicLong copiedSincePrune = new AtomicLong();
 
   private static final int MAX_BASE64_BYTES = 64 * 1024 * 1024;
   private static final int DEFAULT_PAGE_SIZE = 300;
@@ -233,6 +243,14 @@ public class SafFolderPlugin extends Plugin {
           return;
         }
         copy(in, out);
+      }
+      if (copiedSincePrune.addAndGet(target.length()) >= CACHE_PRUNE_EVERY_BYTES) {
+        copiedSincePrune.set(0);
+        try {
+          pruneCacheDir(CACHE_MAX_BYTES);
+        } catch (Exception ignored) {
+          // Trimming mid-scan is housekeeping: the copy already succeeded.
+        }
       }
       JSObject ret = new JSObject();
       ret.put("path", target.getAbsolutePath());

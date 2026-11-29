@@ -127,7 +127,6 @@ const SAF_PROMOTE_BATCH = 50;
 interface SafTrackPromotion {
   id: string;
   patch: LocalTrackPatch;
-  objectUrl: string;
   coverUrl?: string;
 }
 
@@ -1191,35 +1190,41 @@ export function useLocalLibrary({
           name: track.fileName,
         });
         const objectUrl = URL.createObjectURL(file);
-        let duration = 0;
         try {
-          duration = (await probeAudioDuration(objectUrl)) ?? 0;
-        } catch {
-          duration = 0;
+          let duration = 0;
+          try {
+            duration = (await probeAudioDuration(objectUrl)) ?? 0;
+          } catch {
+            duration = 0;
+          }
+          const [meta, formatInfo] = await Promise.all([
+            extractAudioMetadata(file),
+            readAudioFormat(file),
+          ]);
+          const nativeRate = formatInfo?.sampleRate ?? null;
+          const patch: LocalTrackPatch = {
+            title: (meta.title || track.title).toUpperCase(),
+            artist: (meta.artist || track.artist).toUpperCase(),
+            album: (meta.album || track.album).toUpperCase(),
+            duration: duration > 0 ? duration : track.duration || 180,
+            durationEstimated: duration > 0 ? undefined : true,
+            format: formatInfo?.format ?? track.format,
+            sampleRate: formatSampleRateLabel(nativeRate) ?? track.sampleRate,
+            bitDepth: formatBitDepthLabel(formatInfo) ?? track.bitDepth,
+            sourceSampleRate: nativeRate ?? undefined,
+            coverSource: meta.coverUrl ? 'local' : undefined,
+            lyrics: meta.lyrics ?? track.lyrics,
+            syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
+            lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
+            tagStatus: 1,
+            sourceMissing: false,
+          };
+          return { id: track.id, patch, coverUrl: meta.coverUrl };
+        } finally {
+          // The pass only reads tags: holding this URL alive made the WebView
+          // write every audio file into blob_storage, a mirror of the library.
+          URL.revokeObjectURL(objectUrl);
         }
-        const [meta, formatInfo] = await Promise.all([
-          extractAudioMetadata(file),
-          readAudioFormat(file),
-        ]);
-        const nativeRate = formatInfo?.sampleRate ?? null;
-        const patch: LocalTrackPatch = {
-          title: (meta.title || track.title).toUpperCase(),
-          artist: (meta.artist || track.artist).toUpperCase(),
-          album: (meta.album || track.album).toUpperCase(),
-          duration: duration > 0 ? duration : track.duration || 180,
-          durationEstimated: duration > 0 ? undefined : true,
-          format: formatInfo?.format ?? track.format,
-          sampleRate: formatSampleRateLabel(nativeRate) ?? track.sampleRate,
-          bitDepth: formatBitDepthLabel(formatInfo) ?? track.bitDepth,
-          sourceSampleRate: nativeRate ?? undefined,
-          coverSource: meta.coverUrl ? 'local' : undefined,
-          lyrics: meta.lyrics ?? track.lyrics,
-          syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
-          lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
-          tagStatus: 1,
-          sourceMissing: false,
-        };
-        return { id: track.id, patch, objectUrl, coverUrl: meta.coverUrl };
       } catch {
         // Unreadable file: it stays at tag_status 0 and the next scan retries.
         return null;
@@ -1405,7 +1410,6 @@ export function useLocalLibrary({
                   ...trk,
                   ...promotion.patch,
                   coverUrl: promotion.coverUrl ?? trk.coverUrl,
-                  objectUrl: promotion.objectUrl,
                 };
               })
             );
