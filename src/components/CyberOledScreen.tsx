@@ -398,6 +398,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     const dy = e.clientY - state.startY;
     if (!state.didDrag && Math.abs(dx) > 6 && Math.abs(dx) >= Math.abs(dy) * 0.85) {
       state.didDrag = true;
+      // The container captured the pointer, so the cover under the finger never
+      // sees this move: the album timer has to be stopped from here or a swipe
+      // opens the record a moment later.
+      cancelAlbumPress();
     }
     if (state.didDrag) {
       const clamped = Math.max(-150, Math.min(150, dx));
@@ -408,6 +412,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   const finishCoverDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const state = dragStateRef.current;
     if (state.pointerId !== e.pointerId) return;
+    // Same reason as the move: this press ends here, so the cover cannot be
+    // still waiting to become a press-and-hold.
+    cancelAlbumPress();
     const dx = e.clientX - state.startX;
     const elapsed = Math.max(1, performance.now() - state.startTime);
     const velocity = dx / elapsed; // px per ms
