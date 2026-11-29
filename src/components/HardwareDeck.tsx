@@ -943,7 +943,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Bottom Monochrome Android Function Dock */}
-      <div className="relative isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-around gap-1">
+      <div className="relative isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}
@@ -977,7 +977,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             type="button"
             onClick={item.onClick}
             {...dockPress(item.id)}
-            className={`dock-item relative z-10 flex flex-col items-center justify-center px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
+            className={`dock-item relative z-10 flex flex-col items-center justify-center px-1 sm:px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
               pressedDock === item.id ? 'scale-90 translate-y-[1px]' : ''
             }`}
           >
