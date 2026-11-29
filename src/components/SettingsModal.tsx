@@ -36,6 +36,7 @@ import type { ImportProgress } from '../services/importBatch';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
 import { isLyricsAppTemplate, LYRICS_APP_PRESETS } from '../services/lyricsApp';
 import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
+import { safFolderAvailable } from '../services/nativeSafFolder';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
@@ -48,9 +49,11 @@ import type { SleepTimerChoice } from '../utils/sleepTimer';
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 
 /** Brand names of the CRT schemes: they are style names, not UI copy. */
-// Android's WebView ships a directory picker stub that only answers AbortError,
-// so there the button asks for the songs themselves and the copy says so.
-const FOLDER_PICKER_USABLE = supportsDirectoryPicker(Capacitor.getPlatform());
+// A folder picker exists on the web and, through SAF, on Android. Only where
+// neither is available (a native shell without the plugin) does the button fall
+// back to picking songs, and then the copy has to say so.
+const FOLDER_PICKER_USABLE =
+  supportsDirectoryPicker(Capacitor.getPlatform()) || safFolderAvailable();
 
 const THEME_BRAND: Record<'phosphor' | 'amber', string> = {
   phosphor: 'CRT Phosphor',

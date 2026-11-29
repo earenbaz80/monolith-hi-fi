@@ -16,6 +16,12 @@ export interface LibraryFolderRecord {
   lastScannedAt: number | null;
   trackCount: number;
   handle?: FileSystemDirectoryHandle;
+  /**
+   * Android only: the tree URI granted through the Storage Access Framework.
+   * It is what makes a folder survive a restart, since the WebView has no
+   * directory handle to keep there.
+   */
+  nativeTreeUri?: string;
 }
 
 export interface PersistedLocalTrackRecord {

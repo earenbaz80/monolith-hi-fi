@@ -28,6 +28,14 @@ import {
   type LibraryFolderRecord,
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
+import {
+  listSafFolder,
+  pickSafFolder,
+  planSafScan,
+  readSafFile,
+  releaseSafFolder,
+  safFolderAvailable,
+} from '../services/nativeSafFolder';
 import type { LibraryRestorePlan } from '../utils/libraryBackup';
 import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
 import {
@@ -1094,6 +1102,56 @@ export function useLocalLibrary({
   );
   scanDirectoryHandleRef.current = scanDirectoryHandle;
 
+  /**
+   * Scan of a folder granted through SAF on Android. The system lists what is
+   * inside; only the files the library has never seen are read, because every
+   * read copies the bytes out of the provider. Missing-file detection is left
+   * to the web folders: knowing a file is gone would mean reading the whole
+   * tree on every scan, which is the cost this path exists to avoid.
+   */
+  const scanSafFolder = useCallback(
+    async (folder: LibraryFolderRecord): Promise<boolean> => {
+      if (!folder.nativeTreeUri) return false;
+      const listing = await listSafFolder(folder.nativeTreeUri);
+      const { entries } = planSafScan(listing.files, knownFileSignaturesRef.current);
+
+      setIsScanningLibrary(true);
+      try {
+        if (entries.length > 0) {
+          const files: File[] = [];
+          const relativePaths = new Map<File, string>();
+          for (const entry of entries) {
+            const file = await readSafFile(listing.uri, entry);
+            files.push(file);
+            relativePaths.set(file, normalizeRelativePath(entry.relativePath));
+          }
+
+          const result = await handleFilesSelected(files, {
+            sourceFolderId: folder.id,
+            folderName: folder.name,
+            relativePaths,
+          });
+          await applyLyricsSidecars(folder.id, { files, relativePaths });
+
+          const imported = result.added + result.matched;
+          folder = {
+            ...folder,
+            trackCount:
+              folder.lastScannedAt === null ? imported : folder.trackCount + result.added,
+          };
+        }
+
+        const updated: LibraryFolderRecord = { ...folder, lastScannedAt: Date.now() };
+        await saveLibraryFolder(updated);
+        setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
+        return true;
+      } finally {
+        setIsScanningLibrary(false);
+      }
+    },
+    [applyLyricsSidecars, handleFilesSelected]
+  );
+
   const handleAcceptBulkRefresh = useCallback(async () => {
     const entries = bulkRefreshEntriesRef.current;
     if (entries.length === 0) return;
@@ -1116,6 +1174,38 @@ export function useLocalLibrary({
   }, [applyPresenceRefresh]);
 
   const handleAddLibraryFolder = useCallback(async () => {
+    if (safFolderAvailable()) {
+      pendingLinkFolderIdRef.current = null;
+      const listing = await pickSafFolder();
+      if (!listing) return;
+
+      const existing = libraryFoldersRef.current.find(
+        (f) => f.nativeTreeUri === listing.uri
+      );
+      const record: LibraryFolderRecord = existing
+        ? { ...existing, nativeTreeUri: listing.uri, name: existing.name || listing.name }
+        : {
+            id: `saf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: listing.name,
+            pathLabel: listing.name,
+            kind: 'path',
+            nativeTreeUri: listing.uri,
+            addedAt: Date.now(),
+            lastScannedAt: null,
+            trackCount: 0,
+          };
+
+      await saveLibraryFolder(record);
+      setLibraryFolders((prev) => {
+        const exists = prev.some((f) => f.id === record.id);
+        return exists
+          ? prev.map((f) => (f.id === record.id ? record : f))
+          : [...prev, record];
+      });
+      await scanSafFolder(record);
+      return;
+    }
+
     if (!DIRECTORY_PICKER_USABLE) {
       pendingLinkFolderIdRef.current = null;
       folderInputRef.current?.click();
@@ -1163,7 +1253,7 @@ export function useLocalLibrary({
     } finally {
       setIsScanningLibrary(false);
     }
-  }, [folderInputRef, scanDirectoryHandle]);
+  }, [folderInputRef, scanDirectoryHandle, scanSafFolder]);
 
   const handleFolderInputSelected = useCallback(
     async (fileList: FileList) => {
@@ -1358,6 +1448,13 @@ export function useLocalLibrary({
       const folder = libraryFoldersRef.current.find((f) => f.id === folderId);
       if (!folder) return;
 
+      if (folder.nativeTreeUri) {
+        // The grant was taken with the pick; a revoked one comes back as a
+        // PERMISSION_LOST rejection the settings panel surfaces.
+        await scanSafFolder(folder);
+        return;
+      }
+
       if (folder.kind === 'handle' && folder.handle) {
         setIsScanningLibrary(true);
         try {
@@ -1399,15 +1496,36 @@ export function useLocalLibrary({
         setIsScanningLibrary(false);
       }
     },
-    [folderInputRef, scanDirectoryHandle]
+    [folderInputRef, scanDirectoryHandle, scanSafFolder]
   );
 
   const handleScanAllFolders = useCallback(async () => {
     const folders = libraryFoldersRef.current;
     if (folders.length === 0) return;
 
+    const nativeFolders = folders.filter((f) => Boolean(f.nativeTreeUri));
+    const scanNativeFolders = async () => {
+      for (const folder of nativeFolders) {
+        try {
+          await scanSafFolder(folder);
+        } catch {
+          // A revoked grant must not stop the folders after it.
+        }
+      }
+    };
+
     const handleFolders = folders.filter((f) => f.kind === 'handle' && f.handle);
     if (handleFolders.length === 0) {
+      if (nativeFolders.length > 0) {
+        setIsScanningLibrary(true);
+        try {
+          await scanNativeFolders();
+        } finally {
+          lastAutoScanAtRef.current = Date.now();
+          setIsScanningLibrary(false);
+        }
+        return;
+      }
       await handleRescanFolder(folders[0].id);
       return;
     }
@@ -1420,11 +1538,12 @@ export function useLocalLibrary({
         scan: scanDirectoryHandle,
       });
       setLibraryPermissionPending(summary.blocked > 0);
+      await scanNativeFolders();
     } finally {
       lastAutoScanAtRef.current = Date.now();
       setIsScanningLibrary(false);
     }
-  }, [handleRescanFolder, scanDirectoryHandle]);
+  }, [handleRescanFolder, scanDirectoryHandle, scanSafFolder]);
 
   // New music usually appears while the app sits in a tab: rescan whenever the
   // window regains focus or the tab becomes visible again. The pass never
@@ -1539,8 +1658,12 @@ export function useLocalLibrary({
     folderId: string,
     options?: { removeTracks?: boolean }
   ) => {
+    const removedRecord = libraryFoldersRef.current.find((f) => f.id === folderId);
     await deleteLibraryFolder(folderId);
     setLibraryFolders((prev) => prev.filter((f) => f.id !== folderId));
+    // Android keeps a tree grant after the record is gone: giving it back here
+    // is the difference between "forgot the folder" and "can still read it".
+    if (removedRecord?.nativeTreeUri) void releaseSafFolder(removedRecord.nativeTreeUri);
     if (options?.removeTracks) {
       removeTracksByIds(new Set(selectFolderTrackIds(tracksRef.current, folderId)));
     }
