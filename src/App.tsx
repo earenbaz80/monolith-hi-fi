@@ -38,6 +38,7 @@ import {
   sleepTimerRemainingMs as computeSleepTimerRemaining,
 } from './utils/sleepTimer';
 import type { SleepTimerChoice } from './utils/sleepTimer';
+import type { AlbumFocus } from './services/librarySearch';
 import {
   applyBackupSettings,
   downloadLibraryBackup,
@@ -671,6 +672,8 @@ function MonolithApp() {
 
   // Settings Menu & Automatic/Manual Update Checker state
   const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false);
+  /** Record opened from a cover: the library shows that album alone. */
+  const [albumFocus, setAlbumFocus] = useState<AlbumFocus | null>(null);
   const [hapticFeedback, setHapticFeedback] = useState<boolean>(() =>
     loadInitialBooleanSetting(HAPTIC_FEEDBACK_STORAGE_KEY, true)
   );
@@ -1026,6 +1029,15 @@ function MonolithApp() {
     }
   };
 
+  // A long press on a cover asks for the record, not the song: both consoles
+  // open the library narrowed to that album, and the playlist steps aside so
+  // the record is not hidden inside another container.
+  const handleOpenAlbum = (album: AlbumFocus) => {
+    setAlbumFocus(album);
+    setActivePlaylistId('all');
+    handleDockSelectTab('library');
+  };
+
   const getSpectrum = useCallback(() => {
     return engineRef.current ? engineRef.current.getSpectrumData() : EMPTY_ANALYSER_FRAME;
   }, []);
@@ -1219,6 +1231,7 @@ function MonolithApp() {
                       }
                       onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                       onStepTrack={handleStepTrack}
+                      onOpenAlbum={handleOpenAlbum}
                     />
                     <HardwareDeck
                       track={currentTrack}
@@ -1392,6 +1405,8 @@ function MonolithApp() {
                                 importProgress={importProgress}
                                 onCancelImport={handleCancelImport}
                                 onRelinkSources={() => relinkSourcesRef.current?.()}
+                                albumFocus={albumFocus}
+                                onClearAlbumFocus={() => setAlbumFocus(null)}
                               />
                             )}
                             {activeTab === 'eq' && (
@@ -1607,6 +1622,8 @@ function MonolithApp() {
                         importProgress={importProgress}
                         onCancelImport={handleCancelImport}
                         onRelinkSources={() => relinkSourcesRef.current?.()}
+                        albumFocus={albumFocus}
+                        onClearAlbumFocus={() => setAlbumFocus(null)}
                       />
                     )}
 

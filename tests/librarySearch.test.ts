@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIBRARY_QUICK_FILTERS,
   filterLibraryTracks,
+  filterTracksByAlbum,
   matchesLibraryQuery,
   matchesQuickFilters,
   normalizeSearchText,
@@ -149,5 +150,32 @@ describe('filterLibraryTracks', () => {
 
   it('exposes the filter set the UI renders', () => {
     expect(LIBRARY_QUICK_FILTERS).toEqual(['missing', 'noCover', 'noLyrics', 'favorite']);
+  });
+});
+
+describe('filterTracksByAlbum', () => {
+  const tracks = [
+    track({ id: 'trk-a', album: 'Disco', artist: 'Artista' }),
+    track({ id: 'trk-b', album: 'Disco', artist: 'Otro' }),
+    track({ id: 'trk-c', album: 'Disco otro', artist: 'Artista' }),
+  ];
+
+  it('keeps the album of that artist, not of anyone else', () => {
+    expect(
+      filterTracksByAlbum(tracks, { album: 'Disco', artist: 'Artista' }).map((t) => t.id)
+    ).toEqual(['trk-a']);
+    expect(
+      filterTracksByAlbum(tracks, { album: 'Disco', artist: 'Otro' }).map((t) => t.id)
+    ).toEqual(['trk-b']);
+  });
+
+  it('matches the album exactly, so a longer name is another record', () => {
+    expect(
+      filterTracksByAlbum(tracks, { album: 'Disco otro', artist: 'Artista' }).map((t) => t.id)
+    ).toEqual(['trk-c']);
+  });
+
+  it('hands back the whole list without a focus', () => {
+    expect(filterTracksByAlbum(tracks, null)).toHaveLength(3);
   });
 });

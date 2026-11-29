@@ -17,6 +17,7 @@ import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
 import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
+import type { AlbumFocus } from '../services/librarySearch';
 import { formatTime } from '../utils/formatTime';
 import { describePlaybackRate } from '../utils/rateStatus';
 import { useLyricsFollow } from '../hooks/useLyricsFollow';
@@ -51,9 +52,14 @@ interface CyberOledScreenProps {
   onSearchLyrics: (artist: string, title: string) => void;
   onSelectTrack: (trackId: string) => void;
   onStepTrack: (delta: -1 | 1) => void;
+  /** Holding a cover opens the record it belongs to. */
+  onOpenAlbum: (album: AlbumFocus) => void;
 }
 
 const CAROUSEL_3D_STORAGE_KEY = 'monolith-carousel-3d-v1';
+
+/** How long a finger stays on a cover before it opens the record. */
+const ALBUM_PRESS_MS = 520;
 
 export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   track,
@@ -81,6 +87,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   onSearchLyrics,
   onSelectTrack,
   onStepTrack,
+  onOpenAlbum,
 }) => {
   const [failedCoverKeys, setFailedCoverKeys] = useState<Set<string>>(() => new Set());
   const [manualArtist, setManualArtist] = useState(
@@ -314,6 +321,53 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     setSwipeDirection(delta);
     onStepTrack(delta);
   };
+
+  /**
+   * Hold on a cover to open the record it belongs to. Touch and pen only: with a
+   * mouse the same press starts a swipe, and a slow drag would jump pages.
+   */
+  const albumPressRef = useRef<{ timer: number | null; x: number; y: number } | null>(null);
+
+  const cancelAlbumPress = () => {
+    if (albumPressRef.current?.timer != null) {
+      window.clearTimeout(albumPressRef.current.timer);
+    }
+    albumPressRef.current = null;
+  };
+
+  useEffect(() => cancelAlbumPress, []);
+
+  const albumPressHandlers = (item: Track) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') return;
+      // Inner controls keep their own presses; the card itself may be a button.
+      const nested = (e.target as HTMLElement).closest('button, input, a');
+      if (nested && nested !== e.currentTarget) return;
+      cancelAlbumPress();
+      const press = { timer: null as number | null, x: e.clientX, y: e.clientY };
+      albumPressRef.current = press;
+      press.timer = window.setTimeout(() => {
+        albumPressRef.current = null;
+        // The card stays where it is: this press opens the record instead of
+        // tapping through to the next track.
+        suppressCardClickUntilRef.current = performance.now() + 900;
+        onOpenAlbum({ album: item.album, artist: item.artist });
+      }, ALBUM_PRESS_MS);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const press = albumPressRef.current;
+      if (!press) return;
+      if (Math.abs(e.clientX - press.x) > 10 || Math.abs(e.clientY - press.y) > 10) {
+        cancelAlbumPress();
+      }
+    },
+    onPointerUp: cancelAlbumPress,
+    onPointerCancel: cancelAlbumPress,
+  });
+
+  // The classic cover carries the swipe handlers itself, so its own press is
+  // merged into them instead of replacing them.
+  const classicCoverPress = albumPressHandlers(track);
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -681,6 +735,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     return (
                       <motion.div
                         key={`${item.id}-${offset}`}
+                        {...albumPressHandlers(item)}
                         animate={{
                           x: translateX,
                           z: translateZ,
@@ -708,6 +763,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     <motion.button
                       key={`${item.id}-${offset}`}
                       type="button"
+                      {...albumPressHandlers(item)}
                       onClick={() => {
                         if (dragStateRef.current.didDrag) return;
                         if (performance.now() < suppressCardClickUntilRef.current) return;
@@ -811,10 +867,22 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             <div className="my-3.5 flex items-center gap-4">
               {/* Album / Track Artwork Frame (also swipeable with 3D tilt) */}
               <motion.div
-                onPointerDown={handleCoverPointerDown}
-                onPointerMove={handleCoverPointerMove}
-                onPointerUp={finishCoverDrag}
-                onPointerCancel={finishCoverDrag}
+                onPointerDown={(e) => {
+                  classicCoverPress.onPointerDown(e);
+                  handleCoverPointerDown(e);
+                }}
+                onPointerMove={(e) => {
+                  classicCoverPress.onPointerMove(e);
+                  handleCoverPointerMove(e);
+                }}
+                onPointerUp={(e) => {
+                  classicCoverPress.onPointerUp();
+                  finishCoverDrag(e);
+                }}
+                onPointerCancel={(e) => {
+                  classicCoverPress.onPointerCancel();
+                  finishCoverDrag(e);
+                }}
                 animate={
                   shouldReduceMotion || deepOledActive
                     ? { opacity: 1 }

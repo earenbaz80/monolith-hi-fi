@@ -35,6 +35,8 @@ import { formatBytes, storagePressure, type LibraryHealth } from '../services/li
 import {
   LIBRARY_QUICK_FILTERS,
   filterLibraryTracks,
+  filterTracksByAlbum,
+  type AlbumFocus,
   type LibraryQuickFilter,
 } from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
@@ -101,6 +103,10 @@ interface LibraryPanelProps {
   importProgress: ImportProgress | null;
   onCancelImport: () => void;
   onRelinkSources: () => void;
+  /** Record a long press on a cover opened; the list shows that album alone. */
+  albumFocus: AlbumFocus | null;
+  /** Drops the album focus and returns to the whole library. */
+  onClearAlbumFocus: () => void;
 }
 
 function formatDuration(sec: number): string {
@@ -132,6 +138,8 @@ function formatRelativeTime(timestamp: number, lib: Translations['lib']): string
 }
 
 export const LibraryPanel: React.FC<LibraryPanelProps> = ({
+  albumFocus,
+  onClearAlbumFocus,
   tracks,
   playlists,
   activePlaylistId,
@@ -247,11 +255,15 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   }, [tracks]);
 
   const displayedTracks = useMemo(() => {
-    const base = activePlaylist
-      ? activePlaylist.trackIds
-          .map((id) => trackMap.get(id))
-          .filter((t): t is Track => Boolean(t))
-      : tracks;
+    // A jump from a cover narrows everything to that record: the album wins
+    // over the active playlist, and the chip in the header is the way back.
+    const base = albumFocus
+      ? filterTracksByAlbum(tracks, albumFocus)
+      : activePlaylist
+        ? activePlaylist.trackIds
+            .map((id) => trackMap.get(id))
+            .filter((t): t is Track => Boolean(t))
+        : tracks;
 
     // The text covers the file name and the folder path as well, and the quick
     // filters answer what the library already knows about each row.
@@ -260,7 +272,17 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     // Locale-aware and numeric ("Pista 2" before "Pista 10"); "Most played"
     // ranks by play count and falls back to the most recent playback.
     return sortLibraryTracks(filtered, sortKey, addedOrder);
-  }, [activePlaylist, addedOrder, favoriteIdSet, quickFilters, searchQuery, sortKey, trackMap, tracks]);
+  }, [
+    activePlaylist,
+    addedOrder,
+    albumFocus,
+    favoriteIdSet,
+    quickFilters,
+    searchQuery,
+    sortKey,
+    trackMap,
+    tracks,
+  ]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
   // thread for seconds when the search was cleared. Short lists keep the full
@@ -369,8 +391,36 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             {displayedTracks.length}{' '}
             {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural} ·{' '}
             {formatTotalDuration(displayedTracks)} ·{' '}
-            {activePlaylist ? activePlaylist.name : t.lib.fullLibrary}
+            {albumFocus
+              ? `${albumFocus.album} · ${albumFocus.artist}`
+              : activePlaylist
+                ? activePlaylist.name
+                : t.lib.fullLibrary}
           </p>
+          {/* The record the covers opened. It stays until it is cleared, so the
+              short list never reads as a library that lost its tracks. */}
+          {albumFocus && (
+            <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-2 py-1">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--signal)]">
+                {t.lib.sortAlbum}
+              </span>
+              <span className="truncate text-[11px] font-semibold text-[#111317] dark:text-[#F3F4F6]">
+                {albumFocus.album}
+              </span>
+              <span className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                · {albumFocus.artist}
+              </span>
+              <button
+                type="button"
+                onClick={onClearAlbumFocus}
+                aria-label={`${t.lib.clear}: ${albumFocus.album}`}
+                title={`${t.lib.clear}: ${albumFocus.album}`}
+                className="ml-0.5 shrink-0 rounded-md p-0.5 text-neutral-500 hover:text-[#111317] dark:text-neutral-400 dark:hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">

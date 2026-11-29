@@ -106,3 +106,24 @@ export function filterLibraryTracks<T extends SearchableTrack>(
       matchesQuickFilters(track, filters, favoriteIds) && matchesLibraryQuery(track, query)
   );
 }
+
+/**
+ * One record as a long press on a cover sees it: same album and same artist.
+ * The album name alone is not enough, because two artists can name a record the
+ * same way and the jump would then mix both.
+ */
+export interface AlbumFocus {
+  album: string;
+  artist: string;
+}
+
+/** The album a cover opens, or the whole list when there is no focus. */
+export function filterTracksByAlbum<T extends Pick<SearchableTrack, 'album' | 'artist'>>(
+  tracks: readonly T[],
+  focus: AlbumFocus | null
+): T[] {
+  if (!focus) return tracks.slice();
+  return tracks.filter(
+    (track) => track.album === focus.album && track.artist === focus.artist
+  );
+}
