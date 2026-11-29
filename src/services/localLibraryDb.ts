@@ -212,28 +212,59 @@ async function runTrackTransaction(
   });
 }
 
-export async function updateLocalTrackMetadata(
-  id: string,
-  patch: Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
-    coverRemoteUrl?: string;
-  }
-): Promise<void> {
+export type LocalTrackPatch = Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
+  coverRemoteUrl?: string;
+};
+
+/** The record a patch produces, or null when the track is gone. */
+function applyTrackPatch(
+  existing: PersistedLocalTrackRecord | undefined,
+  patch: LocalTrackPatch
+): PersistedLocalTrackRecord | null {
+  if (!existing) return null;
   const { coverRemoteUrl, ...trackFields } = patch;
+  return {
+    ...existing,
+    coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,
+    track: {
+      ...existing.track,
+      ...trackFields,
+    },
+  };
+}
+
+export async function updateLocalTrackMetadata(id: string, patch: LocalTrackPatch): Promise<void> {
   await runTrackTransaction('readwrite', (store) => {
     const getReq = store.get(id);
     getReq.onsuccess = () => {
-      const existing = getReq.result as PersistedLocalTrackRecord | undefined;
-      if (!existing) return;
-      const updated: PersistedLocalTrackRecord = {
-        ...existing,
-        coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,
-        track: {
-          ...existing.track,
-          ...trackFields,
-        },
-      };
-      store.put(updated);
+      const updated = applyTrackPatch(
+        getReq.result as PersistedLocalTrackRecord | undefined,
+        patch
+      );
+      if (updated) store.put(updated);
     };
+  });
+}
+
+/**
+ * Applies many patches in one transaction. A tag pass touches thousands of
+ * rows; one read-modify-write round trip per row is what kept it slow.
+ */
+export async function updateLocalTrackMetadataBatch(
+  updates: readonly { id: string; patch: LocalTrackPatch }[]
+): Promise<boolean> {
+  if (updates.length === 0) return true;
+  return runTrackTransaction('readwrite', (store) => {
+    for (const { id, patch } of updates) {
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const updated = applyTrackPatch(
+          getReq.result as PersistedLocalTrackRecord | undefined,
+          patch
+        );
+        if (updated) store.put(updated);
+      };
+    }
   });
 }
 

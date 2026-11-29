@@ -28,7 +28,9 @@ import {
   saveLibraryFolder,
   saveLocalTrack,
   updateLocalTrackMetadata,
+  updateLocalTrackMetadataBatch,
   type LibraryFolderRecord,
+  type LocalTrackPatch,
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
 import {
@@ -116,6 +118,17 @@ const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
 /** Progress of a two-phase SAF scan, shown while it runs. */
 /** Rows written per batch while the listing registers files. */
 const SAF_REGISTER_BATCH = 200;
+
+/** Tag reads applied per batch: one transaction and one render per batch. */
+const SAF_PROMOTE_BATCH = 50;
+
+/** What reading one SAF file produces: a patch, not a database write. */
+interface SafTrackPromotion {
+  id: string;
+  patch: LocalTrackPatch;
+  objectUrl: string;
+  coverUrl?: string;
+}
 
 export interface SafScanProgress {
   folderId: string;
@@ -1163,13 +1176,14 @@ export function useLocalLibrary({
   );
 
   /**
-   * Phase 2 of a SAF scan: reads one file, takes its tags and leaves the bytes
-   * out of the database. The object URL lives for this session only; after a
-   * restart the file is read again the first time it plays.
+   * Phase 2 of a SAF scan, one file: reads it, takes its tags and leaves the
+   * bytes out of the database. It writes nothing itself: the caller batches the
+   * patches, so a pass over thousands of files is not a transaction and a
+   * render per file.
    */
-  const promoteSafTrack = useCallback(
-    async (folder: LibraryFolderRecord, track: Track): Promise<boolean> => {
-      if (!folder.nativeTreeUri || !track.nativeDocumentId || !track.fileName) return false;
+  const readSafTrackTags = useCallback(
+    async (folder: LibraryFolderRecord, track: Track): Promise<SafTrackPromotion | null> => {
+      if (!folder.nativeTreeUri || !track.nativeDocumentId || !track.fileName) return null;
       try {
         const file = await readSafFile(folder.nativeTreeUri, {
           documentId: track.nativeDocumentId,
@@ -1187,7 +1201,7 @@ export function useLocalLibrary({
           readAudioFormat(file),
         ]);
         const nativeRate = formatInfo?.sampleRate ?? null;
-        const patch: Parameters<typeof updateLocalTrackMetadata>[1] = {
+        const patch: LocalTrackPatch = {
           title: (meta.title || track.title).toUpperCase(),
           artist: (meta.artist || track.artist).toUpperCase(),
           album: (meta.album || track.album).toUpperCase(),
@@ -1204,19 +1218,10 @@ export function useLocalLibrary({
           tagStatus: 1,
           sourceMissing: false,
         };
-        await updateLocalTrackMetadata(track.id, patch);
-        if (meta.coverUrl) void persistCoverBlob(track.id, meta.coverUrl);
-        setTracks((prev) =>
-          prev.map((trk) =>
-            trk.id === track.id
-              ? { ...trk, ...patch, coverUrl: meta.coverUrl ?? trk.coverUrl, objectUrl }
-              : trk
-          )
-        );
-        return true;
+        return { id: track.id, patch, objectUrl, coverUrl: meta.coverUrl };
       } catch {
         // Unreadable file: it stays at tag_status 0 and the next scan retries.
-        return false;
+        return null;
       }
     },
     []
@@ -1379,11 +1384,39 @@ export function useLocalLibrary({
             done: 0,
             total: pending.length,
           });
+          let batch: SafTrackPromotion[] = [];
+          const flush = async (): Promise<void> => {
+            if (batch.length === 0) return;
+            const done = batch;
+            batch = [];
+            await updateLocalTrackMetadataBatch(
+              done.map((promotion) => ({ id: promotion.id, patch: promotion.patch }))
+            );
+            for (const promotion of done) {
+              if (promotion.coverUrl) void persistCoverBlob(promotion.id, promotion.coverUrl);
+            }
+            const byId = new Map(done.map((promotion) => [promotion.id, promotion]));
+            setTracks((prev) =>
+              prev.map((trk) => {
+                const promotion = byId.get(trk.id);
+                if (!promotion) return trk;
+                return {
+                  ...trk,
+                  ...promotion.patch,
+                  coverUrl: promotion.coverUrl ?? trk.coverUrl,
+                  objectUrl: promotion.objectUrl,
+                };
+              })
+            );
+          };
           await runWithConcurrency({
             items: pending,
             concurrency: 4,
             run: async (trk) => {
-              await promoteSafTrack(folder, trk);
+              const promotion = await readSafTrackTags(folder, trk);
+              if (!promotion) return;
+              batch.push(promotion);
+              if (batch.length >= SAF_PROMOTE_BATCH) await flush();
             },
             onProgress: (progress) =>
               setSafScanProgress({
@@ -1394,6 +1427,7 @@ export function useLocalLibrary({
                 total: progress.total,
               }),
           });
+          await flush();
         }
 
         const updated: LibraryFolderRecord = {
@@ -1409,7 +1443,7 @@ export function useLocalLibrary({
         setIsScanningLibrary(false);
       }
     },
-    [applyLyricsSidecars, buildSafTrack, promoteSafTrack]
+    [applyLyricsSidecars, buildSafTrack, readSafTrackTags]
   );
 
   const handleAcceptBulkRefresh = useCallback(async () => {
