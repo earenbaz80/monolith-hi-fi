@@ -55,6 +55,8 @@ interface LibraryPanelProps {
   recentHistory: RecentPlaybackEntry[];
   currentTrackId: string;
   isPlaying: boolean;
+  /** Ids of the favourited tracks, for the quick filter that shows them. */
+  favoriteIds: string[];
   downloadingCoverIds: Set<string>;
   isBatchDownloadingCovers: boolean;
   isBatchDownloadingLyrics: boolean;
@@ -137,6 +139,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   recentHistory,
   currentTrackId,
   isPlaying,
+  favoriteIds,
   downloadingCoverIds,
   isBatchDownloadingCovers,
   isBatchDownloadingLyrics,
@@ -212,6 +215,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     return map;
   }, [tracks]);
 
+  // A set, not the array: the filter asks once per row on every keystroke.
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
   const resolvedRecentSessions = useMemo(() => {
     return recentHistory
       .map((entry) => {
@@ -249,12 +255,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
     // The text covers the file name and the folder path as well, and the quick
     // filters answer what the library already knows about each row.
-    const filtered = filterLibraryTracks(base, searchQuery, quickFilters);
+    const filtered = filterLibraryTracks(base, searchQuery, quickFilters, favoriteIdSet);
 
     // Locale-aware and numeric ("Pista 2" before "Pista 10"); "Most played"
     // ranks by play count and falls back to the most recent playback.
     return sortLibraryTracks(filtered, sortKey, addedOrder);
-  }, [activePlaylist, addedOrder, quickFilters, searchQuery, sortKey, trackMap, tracks]);
+  }, [activePlaylist, addedOrder, favoriteIdSet, quickFilters, searchQuery, sortKey, trackMap, tracks]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
   // thread for seconds when the search was cleared. Short lists keep the full
@@ -1139,7 +1145,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               ? t.lib.filterMissing
               : filter === 'noCover'
                 ? t.lib.filterNoCover
-                : t.lib.filterNoLyrics;
+                : filter === 'favorite'
+                  ? t.lib.filterFavorite
+                  : t.lib.filterNoLyrics;
           return (
             <button
               key={filter}

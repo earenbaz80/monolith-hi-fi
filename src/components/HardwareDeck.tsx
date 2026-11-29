@@ -3,6 +3,7 @@ import {
   Activity,
   Cpu,
   FileText,
+  Heart,
   ListMusic,
   ListOrdered,
   Moon,
@@ -49,6 +50,8 @@ interface HardwareDeckProps {
   activeTab: ActiveTab;
   isDark: boolean;
   showLyrics: boolean;
+  /** Whether the track on screen is in the favourites list. */
+  isFavorite: boolean;
   hapticEnabled?: boolean;
   dockFloatingBevels?: boolean;
   updateAvailable?: boolean;
@@ -64,6 +67,7 @@ interface HardwareDeckProps {
   onSelectTab: (tab: ActiveTab) => void;
   onToggleDark: () => void;
   onToggleLyrics: () => void;
+  onToggleFavorite: () => void;
   onOpenSettings: () => void;
   /** Opens the editable queue: what plays next, in order. */
   onOpenQueue: () => void;
@@ -90,6 +94,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   activeTab,
   isDark,
   showLyrics,
+  isFavorite,
   hapticEnabled = true,
   dockFloatingBevels = false,
   updateAvailable = false,
@@ -105,6 +110,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onSelectTab,
   onToggleDark,
   onToggleLyrics,
+  onToggleFavorite,
   onOpenSettings,
   onOpenQueue,
 }) => {
@@ -636,6 +642,23 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                   ·
                 </span>
                 <span className="shrink-0">{track.genre}</span>
+                {/* The favourite lives on the identity block, next to the album
+                    and the genre: it is a note about this song, not part of the
+                    transport, so it does not take a key in the deck's own row. */}
+                <button
+                  type="button"
+                  onClick={() => triggerButtonHaptic('favorite', onToggleFavorite)}
+                  aria-label={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
+                  aria-pressed={isFavorite}
+                  title={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
+                  className={`ml-auto shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    isFavorite
+                      ? 'bg-[var(--signal)]/15 border-[var(--signal)]/70 text-[var(--signal)]'
+                      : 'bg-black/20 dark:bg-white/[0.06] border-black/10 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] hover:border-[var(--signal)]/50'
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+                </button>
               </div>
           </div>
 

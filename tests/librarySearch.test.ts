@@ -11,6 +11,7 @@ import {
 
 function track(overrides: Partial<SearchableTrack> = {}): SearchableTrack {
   return {
+    id: 'trk-01',
     title: 'Tema',
     artist: 'Artista',
     album: 'Disco',
@@ -100,6 +101,13 @@ describe('matchesQuickFilters', () => {
     expect(matchesQuickFilters(track(), ['noLyrics'])).toBe(true);
   });
 
+  it('matches the favourites by id, and nothing without the list', () => {
+    const favourites = new Set(['trk-01']);
+    expect(matchesQuickFilters(track({ id: 'trk-01' }), ['favorite'], favourites)).toBe(true);
+    expect(matchesQuickFilters(track({ id: 'trk-02' }), ['favorite'], favourites)).toBe(false);
+    expect(matchesQuickFilters(track({ id: 'trk-01' }), ['favorite'])).toBe(false);
+  });
+
   it('requires every active filter to hold', () => {
     const missingWithoutCover = track({ sourceMissing: true });
     expect(matchesQuickFilters(missingWithoutCover, ['missing', 'noCover'])).toBe(true);
@@ -109,15 +117,16 @@ describe('matchesQuickFilters', () => {
 
 describe('filterLibraryTracks', () => {
   const tracks = [
-    track({ title: 'Uno', fileName: '01 uno.flac', relativePath: 'Album A/01 uno.flac' }),
+    track({ id: 'trk-a', title: 'Uno', fileName: '01 uno.flac', relativePath: 'Album A/01 uno.flac' }),
     track({
+      id: 'trk-b',
       title: 'Dos',
       fileName: '02 dos.flac',
       relativePath: 'Album B/02 dos.flac',
       sourceMissing: true,
       coverUrl: 'blob:cover',
     }),
-    track({ title: 'Tres', fileName: '03 tres.flac', lyrics: 'letra' }),
+    track({ id: 'trk-c', title: 'Tres', fileName: '03 tres.flac', lyrics: 'letra' }),
   ];
 
   it('combines the text with the filters', () => {
@@ -126,7 +135,19 @@ describe('filterLibraryTracks', () => {
     expect(filterLibraryTracks(tracks, 'tres', ['missing'])).toEqual([]);
   });
 
+  it('narrows the list to the favourited ids', () => {
+    const favourites = new Set([tracks[0].id, tracks[2].id]);
+    expect(filterLibraryTracks(tracks, '', ['favorite'], favourites).map((t) => t.title)).toEqual([
+      'Uno',
+      'Tres',
+    ]);
+    expect(filterLibraryTracks(tracks, 'tres', ['favorite'], favourites).map((t) => t.title)).toEqual([
+      'Tres',
+    ]);
+    expect(filterLibraryTracks(tracks, '', ['favorite'], new Set())).toEqual([]);
+  });
+
   it('exposes the filter set the UI renders', () => {
-    expect(LIBRARY_QUICK_FILTERS).toEqual(['missing', 'noCover', 'noLyrics']);
+    expect(LIBRARY_QUICK_FILTERS).toEqual(['missing', 'noCover', 'noLyrics', 'favorite']);
   });
 });

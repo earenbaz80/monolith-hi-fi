@@ -64,6 +64,7 @@ import {
 import { isNativeShell } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 import { DEFAULT_WAVE_STYLE, parseWaveStyle, WaveStyle } from './utils/waveStyle';
+import { FAVORITES_STORAGE_KEY, parseFavoriteIds, toggleFavoriteId } from './utils/favorites';
 import { spectrumNormalizationGain } from './utils/spectrumNormalization';
 
 // Secondary views are split into their own chunks: the player deck is the only
@@ -692,6 +693,29 @@ function MonolithApp() {
       // ignore storage errors
     }
   }, [waveStyle]);
+
+  // Favourites are ids, persisted the same way as the wave style: one small
+  // list that only the deck and the library filter read.
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      return parseFavoriteIds(localStorage.getItem(FAVORITES_STORAGE_KEY));
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
+    } catch {
+      // ignore storage errors
+    }
+  }, [favoriteIds]);
+
+  const handleToggleFavorite = useCallback((trackId: string) => {
+    setFavoriteIds((prev) => toggleFavoriteId(prev, trackId));
+  }, []);
+
   const [dockFloatingBevels, setDockFloatingBevels] = useState<boolean>(() =>
     loadInitialBooleanSetting(DOCK_FLOATING_STORAGE_KEY, false)
   );
@@ -1207,6 +1231,8 @@ function MonolithApp() {
                       activeTab={activeTab}
                       isDark={isDark}
                       showLyrics={showLyrics}
+                      isFavorite={favoriteIds.includes(currentTrack.id)}
+                      onToggleFavorite={() => handleToggleFavorite(currentTrack.id)}
                       hapticEnabled={hapticFeedback}
                       dockFloatingBevels={dockFloatingBevels}
                       updateAvailable={updateStatus === 'available'}
@@ -1300,6 +1326,7 @@ function MonolithApp() {
                                 playlists={playlists}
                                 activePlaylistId={activePlaylistId}
                                 savedPlaylistId={savedPlaylistId}
+                                favoriteIds={favoriteIds}
                                 recentHistory={recentHistory}
                                 currentTrackId={currentTrack.id}
                                 isPlaying={isPlaying}
@@ -1518,6 +1545,7 @@ function MonolithApp() {
                         playlists={playlists}
                         activePlaylistId={activePlaylistId}
                         savedPlaylistId={savedPlaylistId}
+                        favoriteIds={favoriteIds}
                         recentHistory={recentHistory}
                         currentTrackId={currentTrack.id}
                         isPlaying={isPlaying}

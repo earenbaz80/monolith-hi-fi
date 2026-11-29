@@ -10,16 +10,18 @@ import type { Track } from '../types/audio';
  * already knew the answer to (missing, without cover, without lyrics).
  */
 
-export type LibraryQuickFilter = 'missing' | 'noCover' | 'noLyrics';
+export type LibraryQuickFilter = 'missing' | 'noCover' | 'noLyrics' | 'favorite';
 
 export const LIBRARY_QUICK_FILTERS: readonly LibraryQuickFilter[] = [
   'missing',
   'noCover',
   'noLyrics',
+  'favorite',
 ];
 
 export type SearchableTrack = Pick<
   Track,
+  | 'id'
   | 'title'
   | 'artist'
   | 'album'
@@ -72,14 +74,23 @@ export function matchesLibraryQuery(
   return haystack.includes(needle);
 }
 
-/** Filters are combined: a track has to satisfy every one that is on. */
+/**
+ * Filters are combined: a track has to satisfy every one that is on. Favourites
+ * are not a property of the track, so the ids arrive apart; without them the
+ * filter matches nothing, which is what an empty favourites list means.
+ */
 export function matchesQuickFilters(
-  track: Pick<SearchableTrack, 'sourceMissing' | 'coverUrl' | 'lyrics' | 'syncedLyrics'>,
-  filters: readonly LibraryQuickFilter[]
+  track: Pick<
+    SearchableTrack,
+    'id' | 'sourceMissing' | 'coverUrl' | 'lyrics' | 'syncedLyrics'
+  >,
+  filters: readonly LibraryQuickFilter[],
+  favoriteIds?: ReadonlySet<string>
 ): boolean {
   return filters.every((filter) => {
     if (filter === 'missing') return Boolean(track.sourceMissing);
     if (filter === 'noCover') return !track.coverUrl;
+    if (filter === 'favorite') return favoriteIds?.has(track.id) ?? false;
     return !track.lyrics && !track.syncedLyrics;
   });
 }
@@ -87,9 +98,11 @@ export function matchesQuickFilters(
 export function filterLibraryTracks<T extends SearchableTrack>(
   tracks: readonly T[],
   query: string,
-  filters: readonly LibraryQuickFilter[] = []
+  filters: readonly LibraryQuickFilter[] = [],
+  favoriteIds?: ReadonlySet<string>
 ): T[] {
   return tracks.filter(
-    (track) => matchesQuickFilters(track, filters) && matchesLibraryQuery(track, query)
+    (track) =>
+      matchesQuickFilters(track, filters, favoriteIds) && matchesLibraryQuery(track, query)
   );
 }

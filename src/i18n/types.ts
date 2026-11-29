@@ -69,6 +69,8 @@ export interface Translations {
     lyricsShow: string;
     lyricsHide: string;
     lyricsBtn: string;
+    favoriteAdd: string;
+    favoriteRemove: string;
     shuffle: string;
     prev: string;
     play: string;
@@ -185,6 +187,7 @@ export interface Translations {
     filterMissing: string;
     filterNoCover: string;
     filterNoLyrics: string;
+    filterFavorite: string;
     filterClear: string;
     importProgress: string;
     searchPlaceholder: string;
