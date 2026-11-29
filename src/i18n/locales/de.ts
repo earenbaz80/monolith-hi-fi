@@ -78,6 +78,7 @@ const de: Translations = {
       carouselPrev: 'Vorheriges Cover im Karussell',
       carouselNext: 'Nächstes Cover im Karussell',
       switchToTrack: 'Wechseln zu',
+      albumHoldHint: 'Gedrückt halten, um das Album zu sehen',
       openInLyricsApp: 'In der Lyrics-App öffnen',
       followLive: 'Folgen',
       directBypass: 'DIRECT BYPASS',

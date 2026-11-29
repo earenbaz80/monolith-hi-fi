@@ -115,6 +115,8 @@ export interface Translations {
     carouselPrev: string;
     carouselNext: string;
     switchToTrack: string;
+    /** Tooltip and accessible hint for holding a cover to open its album. */
+    albumHoldHint: string;
     openInLyricsApp: string;
     followLive: string;
     directBypass: string;

@@ -78,6 +78,7 @@ const zh: Translations = {
       carouselPrev: '轮播上一首',
       carouselNext: '轮播下一首',
       switchToTrack: '切换至',
+      albumHoldHint: '长按查看专辑',
       openInLyricsApp: '在歌词应用中打开',
       followLive: '跟随',
       directBypass: 'DIRECT BYPASS',

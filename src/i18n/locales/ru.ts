@@ -78,6 +78,7 @@ const ru: Translations = {
       carouselPrev: 'Предыдущий трек в карусели',
       carouselNext: 'Следующий трек в карусели',
       switchToTrack: 'Переключить на',
+      albumHoldHint: 'Удерживайте, чтобы открыть альбом',
       openInLyricsApp: 'Открыть в приложении текстов',
       followLive: 'Следить',
       directBypass: 'DIRECT BYPASS',

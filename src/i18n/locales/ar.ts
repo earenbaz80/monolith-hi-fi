@@ -78,6 +78,7 @@ const ar: Translations = {
       carouselPrev: 'السابق في العرض',
       carouselNext: 'التالي في العرض',
       switchToTrack: 'الانتقال إلى',
+      albumHoldHint: 'اضغط مطوّلاً لعرض الألبوم',
       openInLyricsApp: 'افتح في تطبيق الكلمات',
       followLive: 'متابعة',
       directBypass: 'DIRECT BYPASS',

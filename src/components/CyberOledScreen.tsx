@@ -752,6 +752,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       <motion.div
                         key={`${item.id}-${offset}`}
                         {...albumPressHandlers(item)}
+                        title={t.oled.albumHoldHint}
                         animate={{
                           x: translateX,
                           z: translateZ,
@@ -786,7 +787,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         setSwipeDirection(offset > 0 ? 1 : -1);
                         onSelectTrack(item.id);
                       }}
-                      aria-label={`${t.oled.switchToTrack} ${item.title}`}
+                      aria-label={`${t.oled.switchToTrack} ${item.title}. ${t.oled.albumHoldHint}`}
+                      title={t.oled.albumHoldHint}
                       animate={{
                         x: translateX,
                         z: translateZ,
@@ -883,6 +885,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             <div className="my-3.5 flex items-center gap-4">
               {/* Album / Track Artwork Frame (also swipeable with 3D tilt) */}
               <motion.div
+                title={t.oled.albumHoldHint}
                 onPointerDown={(e) => {
                   classicCoverPress.onPointerDown(e);
                   handleCoverPointerDown(e);

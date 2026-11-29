@@ -78,6 +78,7 @@ const ko: Translations = {
       carouselPrev: '캐러셀 이전 트랙',
       carouselNext: '캐러셀 다음 트랙',
       switchToTrack: '전환:',
+      albumHoldHint: '길게 눌러 앨범 보기',
       openInLyricsApp: '가사 앱에서 열기',
       followLive: '따라가기',
       directBypass: 'DIRECT BYPASS',
