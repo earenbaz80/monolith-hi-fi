@@ -3,6 +3,8 @@ import { ChevronDown, ChevronUp, GripVertical, ListOrdered, X } from 'lucide-rea
 import { useI18n } from '../context/LanguageContext';
 import type { Track } from '../types/audio';
 import { formatTime } from '../utils/formatTime';
+import type { SleepTimerChoice } from '../utils/sleepTimer';
+import { SleepTimerBadge } from './SleepTimerBadge';
 
 interface QueuePanelProps {
   isOpen: boolean;
@@ -14,6 +16,9 @@ interface QueuePanelProps {
   /** Row indices: the queue is a value, the panel never rebuilds it itself. */
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
+  /** The sheet covers the deck, so the armed timer repeats in its header. */
+  sleepTimer: SleepTimerChoice;
+  sleepTimerStartedAt: number | null;
 }
 
 /**
@@ -36,6 +41,8 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   onSelectTrack,
   onMove,
   onRemove,
+  sleepTimer,
+  sleepTimerStartedAt,
 }) => {
   const { t } = useI18n();
   /** Row under the pointer's drag, and the row it would land on. */
@@ -110,14 +117,17 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
               {queue.length}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.lib.queueClose}
-            className="p-1.5 rounded-lg text-neutral-500 hover:text-[#111317] dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <SleepTimerBadge choice={sleepTimer} startedAt={sleepTimerStartedAt} />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.lib.queueClose}
+              className="p-1.5 rounded-lg text-neutral-500 hover:text-[#111317] dark:text-neutral-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </header>
 
         <div className="overflow-y-auto min-h-0">

@@ -17,6 +17,7 @@ import { AutoScrollText } from './components/AutoScrollText';
 import { CyberOledScreen } from './components/CyberOledScreen';
 import { QueuePanel } from './components/QueuePanel';
 import { HardwareDeck } from './components/HardwareDeck';
+import { SleepTimerBadge } from './components/SleepTimerBadge';
 import {
   applyPlaylistRestore,
   buildLibraryBackup,
@@ -1242,6 +1243,8 @@ function MonolithApp() {
                       showLyrics={showLyrics}
                       isFavorite={favoriteIds.includes(currentTrack.id)}
                       onToggleFavorite={() => handleToggleFavorite(currentTrack.id)}
+                      sleepTimer={sleepTimer}
+                      sleepTimerStartedAt={sleepTimerStartedAt}
                       hapticEnabled={hapticFeedback}
                       dockFloatingBevels={dockFloatingBevels}
                       updateAvailable={updateStatus === 'available'}
@@ -1286,6 +1289,18 @@ function MonolithApp() {
                             </span>
                             <span className="shrink-0">{currentTrack.format}</span>
                           </div>
+                          {/* These sub-views hide the deck, so the armed timer
+                              rides under the track instead: its own row, since
+                              the transport cluster has no width to spare at
+                              320px. */}
+                          {sleepTimer !== 'off' && sleepTimerStartedAt !== null && (
+                            <div className="mt-1.5">
+                              <SleepTimerBadge
+                                choice={sleepTimer}
+                                startedAt={sleepTimerStartedAt}
+                              />
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
@@ -1733,6 +1748,8 @@ function MonolithApp() {
           onSelectTrack={(trackId) => playTrackById(trackId, 0, isPlaying)}
           onMove={handleQueueMove}
           onRemove={handleQueueRemove}
+          sleepTimer={sleepTimer}
+          sleepTimerStartedAt={sleepTimerStartedAt}
         />
       </MotionConfig>
     </DeepOledProvider>

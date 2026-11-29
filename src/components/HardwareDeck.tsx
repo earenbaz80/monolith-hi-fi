@@ -23,6 +23,8 @@ import { useI18n } from '../context/LanguageContext';
 import { AutoScrollText } from './AutoScrollText';
 import { WaveStrip } from './WaveStrip';
 import { formatTime } from '../utils/formatTime';
+import type { SleepTimerChoice } from '../utils/sleepTimer';
+import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
 
 interface HardwareDeckProps {
@@ -71,6 +73,10 @@ interface HardwareDeckProps {
   onOpenSettings: () => void;
   /** Opens the editable queue: what plays next, in order. */
   onOpenQueue: () => void;
+  /** Armed sleep timer: the deck says what will stop the music, and when. */
+  sleepTimer: SleepTimerChoice;
+  /** Moment the mode was armed; the badge counts down from it. */
+  sleepTimerStartedAt: number | null;
 }
 
 export const HardwareDeck: React.FC<HardwareDeckProps> = ({
@@ -113,6 +119,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   onToggleFavorite,
   onOpenSettings,
   onOpenQueue,
+  sleepTimer,
+  sleepTimerStartedAt,
 }) => {
   const { t } = useI18n();
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
@@ -644,21 +652,26 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <span className="shrink-0">{track.genre}</span>
                 {/* The favourite lives on the identity block, next to the album
                     and the genre: it is a note about this song, not part of the
-                    transport, so it does not take a key in the deck's own row. */}
-                <button
-                  type="button"
-                  onClick={() => triggerButtonHaptic('favorite', onToggleFavorite)}
-                  aria-label={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
-                  aria-pressed={isFavorite}
-                  title={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
-                  className={`ml-auto shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-                    isFavorite
-                      ? 'bg-[var(--signal)]/15 border-[var(--signal)]/70 text-[var(--signal)]'
-                      : 'bg-black/20 dark:bg-white/[0.06] border-black/10 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] hover:border-[var(--signal)]/50'
-                  }`}
-                >
-                  <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
-                </button>
+                    transport, so it does not take a key in the deck's own row.
+                    The sleep timer rides beside it for the same reason, and
+                    this is the row with the width to spell its mode out. */}
+                <div className="ml-auto shrink-0 flex items-center gap-1.5">
+                  <SleepTimerBadge choice={sleepTimer} startedAt={sleepTimerStartedAt} />
+                  <button
+                    type="button"
+                    onClick={() => triggerButtonHaptic('favorite', onToggleFavorite)}
+                    aria-label={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
+                    aria-pressed={isFavorite}
+                    title={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
+                    className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      isFavorite
+                        ? 'bg-[var(--signal)]/15 border-[var(--signal)]/70 text-[var(--signal)]'
+                        : 'bg-black/20 dark:bg-white/[0.06] border-black/10 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] hover:border-[var(--signal)]/50'
+                    }`}
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+                  </button>
+                </div>
               </div>
           </div>
 
