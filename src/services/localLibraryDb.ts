@@ -97,6 +97,41 @@ export async function saveLocalTrack(record: PersistedLocalTrackRecord): Promise
   });
 }
 
+/**
+ * Writes many rows in one transaction. A scan registers thousands of files and
+ * a transaction per file is what made the first pass crawl.
+ */
+export async function saveLocalTracksBatch(
+  records: PersistedLocalTrackRecord[]
+): Promise<boolean> {
+  if (records.length === 0) return true;
+  const db = await openLibraryDb();
+  if (!db) return false;
+
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      for (const record of records) store.put(record);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
 export async function loadAllLocalTracks(): Promise<Track[]> {
   const db = await openLibraryDb();
   if (!db) return [];
@@ -200,6 +235,89 @@ export async function updateLocalTrackMetadata(
       store.put(updated);
     };
   });
+}
+
+/**
+ * Stamps the tracks a scan pass saw, in one transaction: hundreds of files
+ * would otherwise mean hundreds of read-modify-write round trips.
+ */
+export async function markLocalTracksSeen(
+  entries: readonly { id: string; signature: string }[],
+  seenAt: number
+): Promise<void> {
+  if (entries.length === 0) return;
+  const db = await openLibraryDb();
+  if (!db) return;
+
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      for (const entry of entries) {
+        const getReq = store.get(entry.id);
+        getReq.onsuccess = () => {
+          const record = getReq.result as PersistedLocalTrackRecord | undefined;
+          if (!record) return;
+          store.put({
+            ...record,
+            track: { ...record.track, lastSeenAt: seenAt, fileSignature: entry.signature },
+          });
+        };
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  db.close();
+}
+
+/**
+ * Removes the tracks of a folder that a completed scan did not see.
+ *
+ * Deletion by timestamp instead of set comparison: the pass stamps what it
+ * finds, so anything older than the pass start is gone from the tree. The
+ * caller decides whether a pass may prune at all (`shouldPruneMissingTracks`).
+ */
+export async function deleteUnseenLocalTracks(
+  folderId: string,
+  seenBefore: number
+): Promise<string[]> {
+  const db = await openLibraryDb();
+  if (!db) return [];
+
+  const removed = await new Promise<string[]>((resolve) => {
+    const ids: string[] = [];
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result as IDBCursorWithValue | null;
+        if (!cursor) return;
+        const record = cursor.value as PersistedLocalTrackRecord;
+        const track = record?.track;
+        if (
+          track &&
+          track.sourceFolderId === folderId &&
+          (track.lastSeenAt ?? 0) < seenBefore
+        ) {
+          ids.push(record.id);
+          cursor.delete();
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve(ids);
+      tx.onerror = () => resolve(ids);
+      tx.onabort = () => resolve(ids);
+    } catch {
+      resolve(ids);
+    }
+  });
+  db.close();
+  return removed;
 }
 
 /** Whether the track already carries cover bytes in the library. */

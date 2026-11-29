@@ -54,6 +54,19 @@ export interface Track {
   fileName?: string;
   /** The last rescan did not find this file in its linked folder anymore. */
   sourceMissing?: boolean;
+  /**
+   * Android SAF: the document id inside the granted tree. With it the file is
+   * read from the provider when it is needed instead of being copied into the
+   * library, which is what makes a real music folder fit.
+   */
+  nativeDocumentId?: string;
+  /**
+   * Scan phase of a SAF track: 0 = listed, tags still pending; 1 = metadata
+   * read. Rows left at 0 are the queue the next scan drains.
+   */
+  tagStatus?: 0 | 1;
+  /** Epoch ms of the scan pass that last saw this file in its folder. */
+  lastSeenAt?: number;
 }
 
 export interface EqPreset {

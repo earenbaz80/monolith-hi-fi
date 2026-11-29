@@ -25,6 +25,10 @@ export async function rehydrateLocalTrackSources(
   for (const track of tracks) {
     if (track.sourceType !== 'file' || track.objectUrl) continue;
     if (!track.sourceFolderId || !track.relativePath) continue;
+    // SAF tracks carry their own document reference: reading them here would
+    // copy the whole library at every start, so the player fetches them on
+    // demand instead.
+    if (track.nativeDocumentId) continue;
     const group = tracksByFolder.get(track.sourceFolderId) ?? [];
     group.push(track);
     tracksByFolder.set(track.sourceFolderId, group);

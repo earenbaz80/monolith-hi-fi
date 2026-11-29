@@ -194,6 +194,8 @@ interface SettingsModalProps {
   libraryFolders: LibraryFolderRecord[];
   localTracksCount: number;
   isScanningLibrary: boolean;
+  /** Two-phase SAF scan in flight: the counter the button shows while it runs. */
+  safScanProgress?: { phase: 'listing' | 'tags'; done: number; total: number } | null;
   includeSubfolders: boolean;
   onToggleIncludeSubfolders: () => void;
   autoScanFolders: boolean;
@@ -269,6 +271,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   libraryFolders,
   localTracksCount,
   isScanningLibrary,
+  safScanProgress,
   includeSubfolders,
   onToggleIncludeSubfolders,
   autoScanFolders,
@@ -1203,7 +1206,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }`}
                     />
                     <span>
-                      {isScanningLibrary ? t.settings.scanning : t.settings.scanAllBtn}
+                      {safScanProgress
+                        ? safScanProgress.total > 0
+                          ? `${safScanProgress.done}/${safScanProgress.total}`
+                          : `${safScanProgress.done}`
+                        : isScanningLibrary
+                          ? t.settings.scanning
+                          : t.settings.scanAllBtn}
                     </span>
                   </button>
                 )}

@@ -20,8 +20,11 @@ import {
 import {
   deleteLibraryFolder,
   deleteLocalTrack,
+  deleteUnseenLocalTracks,
   loadAllLocalTracks,
   loadLibraryFolders,
+  markLocalTracksSeen,
+  saveLocalTracksBatch,
   saveLibraryFolder,
   saveLocalTrack,
   updateLocalTrackMetadata,
@@ -29,12 +32,16 @@ import {
 } from '../services/localLibraryDb';
 import { fileSignaturesMatch } from '../services/fileSignature';
 import {
-  listSafFolder,
+  isSafLibraryEntry,
+  isSafLyricsEntry,
   pickSafFolder,
-  planSafScan,
   readSafFile,
   releaseSafFolder,
+  safEntrySignature,
   safFolderAvailable,
+  shouldPruneMissingTracks,
+  walkSafFolder,
+  type SafFolderEntry,
 } from '../services/nativeSafFolder';
 import type { LibraryRestorePlan } from '../utils/libraryBackup';
 import { runWithConcurrency, type ImportProgress } from '../services/importBatch';
@@ -90,6 +97,7 @@ import {
   stripLrcTimestamps,
 } from '../utils/audioMetadata';
 import { measureAudioFileLoudness } from '../utils/loudnessAnalyzer';
+import { probeAudioDuration } from '../utils/audioDuration';
 import {
   estimateStorageUsage,
   requestPersistentStorage,
@@ -104,6 +112,19 @@ const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
 const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
 const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
+
+/** Progress of a two-phase SAF scan, shown while it runs. */
+/** Rows written per batch while the listing registers files. */
+const SAF_REGISTER_BATCH = 200;
+
+export interface SafScanProgress {
+  folderId: string;
+  folderName: string;
+  /** `listing` registers files, `tags` reads the metadata of the new ones. */
+  phase: 'listing' | 'tags';
+  done: number;
+  total: number;
+}
 
 // Read once: the platform cannot change while the app runs.
 const DIRECTORY_PICKER_USABLE = supportsDirectoryPicker(Capacitor.getPlatform());
@@ -193,6 +214,11 @@ export function useLocalLibrary({
   bulkRefreshEntriesRef.current = bulkRefreshEntries;
   /** Progress of the folder import, or null when nothing is being imported. */
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  /**
+   * Two-phase SAF scan in flight. Listing registers files without reading a
+   * byte, so it is fast; the tag pass is the slow part and needs a counter.
+   */
+  const [safScanProgress, setSafScanProgress] = useState<SafScanProgress | null>(null);
   const importCancelledRef = useRef<boolean>(false);
   /** Internet Archive import: true while the item resolves or downloads. */
   const [archiveImportBusy, setArchiveImportBusy] = useState<boolean>(false);
@@ -1103,53 +1129,287 @@ export function useLocalLibrary({
   scanDirectoryHandleRef.current = scanDirectoryHandle;
 
   /**
-   * Scan of a folder granted through SAF on Android. The system lists what is
-   * inside; only the files the library has never seen are read, because every
-   * read copies the bytes out of the provider. Missing-file detection is left
-   * to the web folders: knowing a file is gone would mean reading the whole
-   * tree on every scan, which is the cost this path exists to avoid.
+   * Phase 1 of a SAF scan: the row for one file, with its name as the only
+   * metadata and not a byte read. No audioBlob either: the bytes stay where
+   * they are and the row points at them.
+   */
+  const buildSafTrack = useCallback(
+    (folder: LibraryFolderRecord, entry: SafFolderEntry, scanStartedAt: number): Track => {
+      const parsed = parseFilenameArtistTitle(entry.name);
+      return {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        indexLabel: '00',
+        title: (parsed.title || entry.name).toUpperCase(),
+        artist: (parsed.artist || 'ARCHIVO LOCAL').toUpperCase(),
+        album: folder.name.toUpperCase(),
+        duration: 0,
+        durationEstimated: true,
+        format: detectAudioFormat(entry.name),
+        sampleRate: '—',
+        bitDepth: '—',
+        genre: 'Local Hi-Res',
+        notes: `Archivo local importado (${entry.name}).`,
+        sourceType: 'file',
+        fileSignature: safEntrySignature(entry),
+        sourceFolderId: folder.id,
+        relativePath: normalizeRelativePath(entry.relativePath),
+        fileName: entry.name,
+        nativeDocumentId: entry.documentId,
+        tagStatus: 0,
+        lastSeenAt: scanStartedAt,
+      };
+    },
+    []
+  );
+
+  /**
+   * Phase 2 of a SAF scan: reads one file, takes its tags and leaves the bytes
+   * out of the database. The object URL lives for this session only; after a
+   * restart the file is read again the first time it plays.
+   */
+  const promoteSafTrack = useCallback(
+    async (folder: LibraryFolderRecord, track: Track): Promise<boolean> => {
+      if (!folder.nativeTreeUri || !track.nativeDocumentId || !track.fileName) return false;
+      try {
+        const file = await readSafFile(folder.nativeTreeUri, {
+          documentId: track.nativeDocumentId,
+          name: track.fileName,
+        });
+        const objectUrl = URL.createObjectURL(file);
+        let duration = 0;
+        try {
+          duration = (await probeAudioDuration(objectUrl)) ?? 0;
+        } catch {
+          duration = 0;
+        }
+        const [meta, formatInfo] = await Promise.all([
+          extractAudioMetadata(file),
+          readAudioFormat(file),
+        ]);
+        const nativeRate = formatInfo?.sampleRate ?? null;
+        const patch: Parameters<typeof updateLocalTrackMetadata>[1] = {
+          title: (meta.title || track.title).toUpperCase(),
+          artist: (meta.artist || track.artist).toUpperCase(),
+          album: (meta.album || track.album).toUpperCase(),
+          duration: duration > 0 ? duration : track.duration || 180,
+          durationEstimated: duration > 0 ? undefined : true,
+          format: formatInfo?.format ?? track.format,
+          sampleRate: formatSampleRateLabel(nativeRate) ?? track.sampleRate,
+          bitDepth: formatBitDepthLabel(formatInfo) ?? track.bitDepth,
+          sourceSampleRate: nativeRate ?? undefined,
+          coverSource: meta.coverUrl ? 'local' : undefined,
+          lyrics: meta.lyrics ?? track.lyrics,
+          syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
+          lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
+          tagStatus: 1,
+          sourceMissing: false,
+        };
+        await updateLocalTrackMetadata(track.id, patch);
+        if (meta.coverUrl) void persistCoverBlob(track.id, meta.coverUrl);
+        setTracks((prev) =>
+          prev.map((trk) =>
+            trk.id === track.id
+              ? { ...trk, ...patch, coverUrl: meta.coverUrl ?? trk.coverUrl, objectUrl }
+              : trk
+          )
+        );
+        return true;
+      } catch {
+        // Unreadable file: it stays at tag_status 0 and the next scan retries.
+        return false;
+      }
+    },
+    []
+  );
+
+  /**
+   * Detail view of one SAF track, read on demand: after a restart the library
+   * holds references, not audio, so the bytes are fetched when they are needed.
+   */
+  const ensureLocalTrackSource = useCallback(async (track: Track): Promise<string | null> => {
+    if (track.objectUrl) return track.objectUrl;
+    if (!track.sourceFolderId || !track.nativeDocumentId || !track.fileName) return null;
+    const folder = libraryFoldersRef.current.find((f) => f.id === track.sourceFolderId);
+    if (!folder?.nativeTreeUri) return null;
+    try {
+      const file = await readSafFile(folder.nativeTreeUri, {
+        documentId: track.nativeDocumentId,
+        name: track.fileName,
+      });
+      const objectUrl = URL.createObjectURL(file);
+      setTracks((prev) => prev.map((trk) => (trk.id === track.id ? { ...trk, objectUrl } : trk)));
+      return objectUrl;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /**
+   * SAF scan, in the two phases Poweramp's binary showed: a listing pass that
+   * registers files and stamps what it saw, and a tag pass that only touches the
+   * pending rows. Deletion happens by that stamp, guarded against a listing that
+   * did not finish or came back empty.
    */
   const scanSafFolder = useCallback(
     async (folder: LibraryFolderRecord): Promise<boolean> => {
       if (!folder.nativeTreeUri) return false;
-      const listing = await listSafFolder(folder.nativeTreeUri);
-      const { entries } = planSafScan(listing.files, knownFileSignaturesRef.current);
-
+      const uri = folder.nativeTreeUri;
+      const scanStartedAt = Date.now();
       setIsScanningLibrary(true);
+      setSafScanProgress({
+        folderId: folder.id,
+        folderName: folder.name,
+        phase: 'listing',
+        done: 0,
+        total: 0,
+      });
+
       try {
-        if (entries.length > 0) {
-          const files: File[] = [];
-          const relativePaths = new Map<File, string>();
-          for (const entry of entries) {
-            const file = await readSafFile(listing.uri, entry);
-            files.push(file);
-            relativePaths.set(file, normalizeRelativePath(entry.relativePath));
-          }
-
-          const result = await handleFilesSelected(files, {
-            sourceFolderId: folder.id,
-            folderName: folder.name,
-            relativePaths,
-          });
-          await applyLyricsSidecars(folder.id, { files, relativePaths });
-
-          const imported = result.added + result.matched;
-          folder = {
-            ...folder,
-            trackCount:
-              folder.lastScannedAt === null ? imported : folder.trackCount + result.added,
-          };
+        const known = tracksRef.current.filter((trk) => trk.sourceFolderId === folder.id);
+        const knownBySignature = new Map<string, Track>();
+        for (const trk of known) {
+          if (trk.fileSignature) knownBySignature.set(trk.fileSignature, trk);
         }
 
-        const updated: LibraryFolderRecord = { ...folder, lastScannedAt: Date.now() };
+        const seen: { id: string; signature: string }[] = [];
+        const created: Track[] = [];
+        const lrcEntries: SafFolderEntry[] = [];
+        let listed = 0;
+
+        // Rows go to IndexedDB and to React in batches: one transaction and one
+        // render per file is what kept a big folder from showing anything.
+        let batch: Track[] = [];
+        const flush = async (): Promise<void> => {
+          if (batch.length === 0) return;
+          const pending = batch;
+          batch = [];
+          const records = pending.map((track) => ({
+            id: track.id,
+            addedAt: track.lastSeenAt ?? scanStartedAt,
+            track,
+          }));
+          if (!(await saveLocalTracksBatch(records))) return;
+          for (const track of pending) {
+            if (track.fileSignature) knownFileSignaturesRef.current.add(track.fileSignature);
+          }
+          created.push(...pending);
+          setTracks((prev) => {
+            const start = prev.length;
+            return [
+              ...prev,
+              ...pending.map((track, offset) => ({
+                ...track,
+                indexLabel: String(start + offset + 1).padStart(2, '0'),
+              })),
+            ];
+          });
+        };
+
+        const walk = await walkSafFolder(uri, {
+          onPage: async ([entry]) => {
+            if (!isSafLibraryEntry(entry)) return;
+            if (isSafLyricsEntry(entry)) {
+              lrcEntries.push(entry);
+              return;
+            }
+            listed += 1;
+            const signature = safEntrySignature(entry);
+            const match = knownBySignature.get(signature);
+            if (match) {
+              knownBySignature.delete(signature);
+              seen.push({ id: match.id, signature });
+            } else {
+              const track = buildSafTrack(folder, entry, scanStartedAt);
+              batch.push(track);
+              seen.push({ id: track.id, signature });
+              if (batch.length >= SAF_REGISTER_BATCH) await flush();
+            }
+            if (listed % 20 === 0) {
+              setSafScanProgress((prev) =>
+                prev && prev.phase === 'listing' ? { ...prev, done: listed } : prev
+              );
+            }
+          },
+        });
+
+        await flush();
+        await markLocalTracksSeen(seen, scanStartedAt);
+
+        let removedCount = 0;
+        if (
+          shouldPruneMissingTracks({
+            complete: walk.complete,
+            listedFiles: listed,
+            knownTracks: known.length,
+          })
+        ) {
+          const removed = await deleteUnseenLocalTracks(folder.id, scanStartedAt);
+          removedCount = removed.length;
+          if (removedCount > 0) removeTracksByIds(new Set(removed));
+        }
+
+        // Sidecars are tiny and every track they may attach to already exists.
+        if (lrcEntries.length > 0) {
+          const lrcFiles: File[] = [];
+          const lrcPaths = new Map<File, string>();
+          for (const entry of lrcEntries) {
+            try {
+              const file = await readSafFile(uri, {
+                documentId: entry.documentId,
+                name: entry.name,
+              });
+              lrcFiles.push(file);
+              lrcPaths.set(file, normalizeRelativePath(entry.relativePath));
+            } catch {
+              // An unreadable sidecar must not stop the scan.
+            }
+          }
+          await applyLyricsSidecars(folder.id, { files: lrcFiles, relativePaths: lrcPaths });
+        }
+
+        const pending = [
+          ...known.filter((trk) => trk.tagStatus !== 1),
+          ...created,
+        ];
+        if (pending.length > 0) {
+          setSafScanProgress({
+            folderId: folder.id,
+            folderName: folder.name,
+            phase: 'tags',
+            done: 0,
+            total: pending.length,
+          });
+          await runWithConcurrency({
+            items: pending,
+            concurrency: 4,
+            run: async (trk) => {
+              await promoteSafTrack(folder, trk);
+            },
+            onProgress: (progress) =>
+              setSafScanProgress({
+                folderId: folder.id,
+                folderName: folder.name,
+                phase: 'tags',
+                done: progress.completed,
+                total: progress.total,
+              }),
+          });
+        }
+
+        const updated: LibraryFolderRecord = {
+          ...folder,
+          trackCount: Math.max(0, known.length + created.length - removedCount),
+          lastScannedAt: Date.now(),
+        };
         await saveLibraryFolder(updated);
         setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
         return true;
       } finally {
+        setSafScanProgress(null);
         setIsScanningLibrary(false);
       }
     },
-    [applyLyricsSidecars, handleFilesSelected]
+    [applyLyricsSidecars, buildSafTrack, promoteSafTrack]
   );
 
   const handleAcceptBulkRefresh = useCallback(async () => {
@@ -1176,20 +1436,23 @@ export function useLocalLibrary({
   const handleAddLibraryFolder = useCallback(async () => {
     if (safFolderAvailable()) {
       pendingLinkFolderIdRef.current = null;
-      const listing = await pickSafFolder();
-      if (!listing) return;
+      // The picker answers with the grant itself, so the folder is saved and
+      // listed afterwards instead of holding the window on the UI thread.
+      const picked = await pickSafFolder();
+      if (!picked) return;
+      const folderName = picked.name || 'Carpeta local';
 
       const existing = libraryFoldersRef.current.find(
-        (f) => f.nativeTreeUri === listing.uri
+        (f) => f.nativeTreeUri === picked.uri
       );
       const record: LibraryFolderRecord = existing
-        ? { ...existing, nativeTreeUri: listing.uri, name: existing.name || listing.name }
+        ? { ...existing, nativeTreeUri: picked.uri, name: existing.name || folderName }
         : {
             id: `saf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            name: listing.name,
-            pathLabel: listing.name,
+            name: folderName,
+            pathLabel: folderName,
             kind: 'path',
-            nativeTreeUri: listing.uri,
+            nativeTreeUri: picked.uri,
             addedAt: Date.now(),
             lastScannedAt: null,
             trackCount: 0,
@@ -1746,6 +2009,8 @@ export function useLocalLibrary({
     libraryHealth,
     refreshLibraryHealth,
     importProgress,
+    safScanProgress,
+    ensureLocalTrackSource,
     handleCancelImport,
     libraryFolders,
     isScanningLibrary,

@@ -23,7 +23,12 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Folder access through the Storage Access Framework.
@@ -44,6 +49,28 @@ public class SafFolderPlugin extends Plugin {
 
   private static final int MAX_DEPTH = 12;
   private static final int MAX_BASE64_BYTES = 64 * 1024 * 1024;
+  private static final int DEFAULT_PAGE_SIZE = 300;
+
+  /**
+   * One walk per tree, resumed page by page. Holding the whole tree first made
+   * the first page wait for every directory: on a real music folder that was a
+   * minute of nothing. The walker keeps the stack of directories still to visit
+   * and hands out what it has.
+   */
+  private static final class Walker {
+    final Uri tree;
+    final ArrayDeque<String[]> pending = new ArrayDeque<>();
+    final List<JSObject> ready = new ArrayList<>();
+    int emitted = 0;
+    boolean done = false;
+
+    Walker(Uri tree) {
+      this.tree = tree;
+      this.pending.push(new String[] { DocumentsContract.getTreeDocumentId(tree), "" });
+    }
+  }
+
+  private final Map<String, Walker> walkers = new HashMap<>();
 
   @PluginMethod
   public void pickFolder(PluginCall call) {
@@ -53,6 +80,7 @@ public class SafFolderPlugin extends Plugin {
         | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
         | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
     );
+    walkers.clear();
     startActivityForResult(call, intent, "handlePickedFolder");
   }
 
@@ -76,15 +104,24 @@ public class SafFolderPlugin extends Plugin {
       // will report the lost permission instead of failing here.
     }
 
+    // Only the folder itself is answered here: this callback runs on the UI
+    // thread, and walking a real music tree inside it froze the window black.
+    JSObject out = new JSObject();
+    out.put("uri", tree.toString());
     try {
-      call.resolve(listTree(tree));
-    } catch (SecurityException e) {
-      call.reject("Permission lost", "PERMISSION_LOST");
+      out.put("name", queryDisplayName(tree, DocumentsContract.getTreeDocumentId(tree)));
     } catch (Exception e) {
-      call.reject(e.getMessage() == null ? "Listing failed" : e.getMessage());
+      out.put("name", "Carpeta local");
     }
+    call.resolve(out);
   }
 
+  /**
+   * One page of the tree: { uri, total, offset, entries, done }. The worker
+   * thread walks only as far as this page needs, so the first batch of files
+   * lands while the provider is still being read. `total` counts what has been
+   * found so far and `done` says whether the tree is exhausted.
+   */
   @PluginMethod
   public void listFolder(PluginCall call) {
     String raw = call.getString("uri");
@@ -92,13 +129,43 @@ public class SafFolderPlugin extends Plugin {
       call.reject("Missing uri");
       return;
     }
-    try {
-      call.resolve(listTree(Uri.parse(raw)));
-    } catch (SecurityException e) {
-      call.reject("Permission lost", "PERMISSION_LOST");
-    } catch (Exception e) {
-      call.reject(e.getMessage() == null ? "Listing failed" : e.getMessage());
-    }
+    int offset = Math.max(0, call.getInt("offset", 0));
+    int limit = Math.max(1, call.getInt("limit", DEFAULT_PAGE_SIZE));
+    Uri tree = Uri.parse(raw);
+
+    new Thread(() -> {
+      try {
+        List<JSObject> entries;
+        boolean finished;
+        int total;
+        synchronized (this) {
+          Walker walker = walkerFor(raw, tree, offset == 0);
+          while (!walker.done && walker.ready.size() < limit) step(walker);
+          int count = Math.min(limit, walker.ready.size());
+          entries = new ArrayList<>(walker.ready.subList(0, count));
+          walker.ready.subList(0, count).clear();
+          walker.emitted += count;
+          finished = walker.done && walker.ready.isEmpty();
+          if (finished) walkers.remove(raw);
+          total = walker.emitted;
+        }
+
+        JSArray page = new JSArray();
+        for (JSObject entry : entries) page.put(entry);
+
+        JSObject out = new JSObject();
+        out.put("uri", raw);
+        out.put("total", total);
+        out.put("offset", offset);
+        out.put("entries", page);
+        out.put("done", finished);
+        call.resolve(out);
+      } catch (SecurityException e) {
+        call.reject("Permission lost", "PERMISSION_LOST");
+      } catch (Exception e) {
+        call.reject(e.getMessage() == null ? "Listing failed" : e.getMessage());
+      }
+    }, "SafFolderList").start();
   }
 
   /**
@@ -200,16 +267,24 @@ public class SafFolderPlugin extends Plugin {
     }
   }
 
-  private JSObject listTree(Uri tree) {
-    ContentResolver resolver = getContext().getContentResolver();
-    String treeDocumentId = DocumentsContract.getTreeDocumentId(tree);
-    JSObject out = new JSObject();
-    out.put("uri", tree.toString());
-    out.put("name", queryDisplayName(tree, treeDocumentId));
-    JSArray files = new JSArray();
-    collect(resolver, tree, treeDocumentId, "", files, 0);
-    out.put("files", files);
-    return out;
+  /** The walker for a tree; `fresh` starts a new one, which a rescan wants. */
+  private Walker walkerFor(String key, Uri tree, boolean fresh) {
+    Walker walker = walkers.get(key);
+    if (walker == null || fresh) {
+      walker = new Walker(tree);
+      walkers.put(key, walker);
+    }
+    return walker;
+  }
+
+  /** Visits one directory: queues its subfolders, appends the files it holds. */
+  private void step(Walker walker) {
+    String[] next = walker.pending.poll();
+    if (next == null) {
+      walker.done = true;
+      return;
+    }
+    collectDir(walker.tree, next[0], next[1], walker.pending, walker.ready);
   }
 
   private String queryDisplayName(Uri tree, String documentId) {
@@ -225,14 +300,15 @@ public class SafFolderPlugin extends Plugin {
     return "Music";
   }
 
-  private void collect(
-    ContentResolver resolver,
+  private void collectDir(
     Uri tree,
     String parentDocumentId,
     String prefix,
-    JSArray out,
-    int depth
+    ArrayDeque<String[]> pending,
+    List<JSObject> out
   ) {
+    ContentResolver resolver = getContext().getContentResolver();
+    int depth = prefix.isEmpty() ? 0 : prefix.split("/").length;
     if (depth > MAX_DEPTH) return;
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentDocumentId);
     String[] projection = {
@@ -254,7 +330,7 @@ public class SafFolderPlugin extends Plugin {
         String relativePath = prefix.isEmpty() ? name : prefix + "/" + name;
 
         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-          collect(resolver, tree, documentId, relativePath, out, depth + 1);
+          pending.push(new String[] { documentId, relativePath });
           continue;
         }
         if (!isLibraryFile(name, mime)) continue;
@@ -266,7 +342,7 @@ public class SafFolderPlugin extends Plugin {
         file.put("size", size);
         file.put("lastModified", lastModified);
         file.put("mimeType", mime == null ? "" : mime);
-        out.put(file);
+        out.add(file);
       }
     }
   }

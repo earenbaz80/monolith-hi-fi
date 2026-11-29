@@ -179,6 +179,11 @@ export interface PlaybackQueueOptions {
   outputDeviceId: string | null;
   setRecentHistory: Dispatch<SetStateAction<RecentPlaybackEntry[]>>;
   relinkSourcesRef: MutableRefObject<(() => void) | null>;
+  /**
+   * Fetches the bytes of a track that only keeps a reference to its file, like
+   * the Android SAF folders. Optional: the web has real object URLs already.
+   */
+  resolveTrackSource?: (track: Track) => Promise<string | null>;
   /** Keyboard shortcut for the lyrics panel (L). */
   onToggleLyrics: () => void;
   /** A track actually began playing: the library counts it here, once. */
@@ -210,6 +215,7 @@ export function usePlaybackQueue({
   outputDeviceId,
   setRecentHistory,
   relinkSourcesRef,
+  resolveTrackSource,
   onToggleLyrics,
   onTrackStarted,
   sleepTimer = 'off',
@@ -595,8 +601,11 @@ export function usePlaybackQueue({
    */
   const isPlayable = useCallback((track: Track) => !track.sourceMissing, []);
 
+  const resolveTrackSourceRef = useRef(resolveTrackSource);
+  resolveTrackSourceRef.current = resolveTrackSource;
+
   const playTrackById = useCallback(
-    (trackId: string, startAt = 0, crossfade = false) => {
+    (trackId: string, startAt = 0, crossfade = false, fetchedUrl?: string) => {
       const queue = playbackQueue.length > 0 ? playbackQueue : tracks;
       // A missing track is never handed to the engine: playback moves to the
       // next one that can actually play. A playable request keeps its id, so
@@ -613,7 +622,21 @@ export function usePlaybackQueue({
       // A resume point belongs to the track the caller asked for.
       const resumeAt = resolvedId === trackId ? startAt : 0;
 
-      if (target.sourceType === 'file' && !target.objectUrl) {
+      const objectUrl = fetchedUrl ?? target.objectUrl;
+      if (target.sourceType === 'file' && !objectUrl) {
+        const resolver = resolveTrackSourceRef.current;
+        if (!fetchedUrl && resolver && (target.nativeDocumentId || target.relativePath)) {
+          // A reference-only track: read it now and start once the bytes are
+          // here, instead of asking the user to link the folder again.
+          void resolver(target).then((url) => {
+            if (url) {
+              playTrackByIdRef.current(trackId, startAt, crossfade, url);
+            } else {
+              relinkSourcesRef.current?.();
+            }
+          });
+          return;
+        }
         // The linked folder lost its permission: ask to reconnect instead of
         // entering a "playing" state with no audio source.
         relinkSourcesRef.current?.();
@@ -635,7 +658,7 @@ export function usePlaybackQueue({
       onTrackStartedRef.current(target.id);
 
       engine.startTrack(
-        target,
+        objectUrl && objectUrl !== target.objectUrl ? { ...target, objectUrl } : target,
         resumeAt,
         () => handleNextRef.current(),
         (t, d) => {
@@ -661,6 +684,11 @@ export function usePlaybackQueue({
       updateRecentResumePosition,
     ]
   );
+
+  // The resolver path re-enters this function with the fetched URL; a ref keeps
+  // that call on the latest closure without making the callback depend on itself.
+  const playTrackByIdRef = useRef(playTrackById);
+  playTrackByIdRef.current = playTrackById;
 
   // Stable random target for shuffle, kept in state instead of a ref mutated
   // during render: picking it is a side effect, so it belongs in an effect.

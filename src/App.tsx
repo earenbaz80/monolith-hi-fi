@@ -434,6 +434,7 @@ function MonolithApp() {
     outputDeviceId,
     setRecentHistory,
     relinkSourcesRef,
+    resolveTrackSource: library.ensureLocalTrackSource,
     onToggleLyrics: handleToggleLyrics,
     onTrackStarted: library.handleTrackStarted,
     sleepTimer,
@@ -533,6 +534,7 @@ function MonolithApp() {
     pendingSourceCount,
     libraryFolders,
     isScanningLibrary,
+    safScanProgress,
     libraryPermissionPending,
     missingTrackCount,
     libraryHealth,
@@ -1738,6 +1740,7 @@ function MonolithApp() {
             libraryFolders={libraryFolders}
             localTracksCount={tracks.filter((trk) => trk.sourceType === 'file').length}
             isScanningLibrary={isScanningLibrary}
+            safScanProgress={safScanProgress}
             includeSubfolders={includeSubfolders}
             onToggleIncludeSubfolders={handleToggleIncludeSubfolders}
             autoScanFolders={autoScanFolders}
