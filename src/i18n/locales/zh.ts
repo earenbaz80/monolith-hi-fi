@@ -334,6 +334,8 @@ const zh: Translations = {
       librarySummary: '{tracks} 首本地曲目 · {folders} 个来源',
       addFolderBtn: '添加文件夹',
       addFolderDesc: '选择本地或外部文件夹以填充您的音乐库',
+      addSongsBtn: '选择歌曲',
+      addSongsDesc: '从文件夹里选择歌曲，可多选，并会复制到应用内',
       addPathLabel: '手动添加路径',
       addPathPlaceholder: '例如 /storage/emulated/0/Music',
       addPathBtn: '添加路径',

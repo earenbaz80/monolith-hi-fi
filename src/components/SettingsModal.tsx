@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AudioLines,
@@ -34,6 +35,7 @@ import { LanguageCode } from '../i18n/translations';
 import type { ImportProgress } from '../services/importBatch';
 import { LibraryFolderRecord } from '../services/localLibraryDb';
 import { isLyricsAppTemplate, LYRICS_APP_PRESETS } from '../services/lyricsApp';
+import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
@@ -46,6 +48,10 @@ import type { SleepTimerChoice } from '../utils/sleepTimer';
 export type SettingsTab = 'general' | 'audio' | 'library' | 'about';
 
 /** Brand names of the CRT schemes: they are style names, not UI copy. */
+// Android's WebView ships a directory picker stub that only answers AbortError,
+// so there the button asks for the songs themselves and the copy says so.
+const FOLDER_PICKER_USABLE = supportsDirectoryPicker(Capacitor.getPlatform());
+
 const THEME_BRAND: Record<'phosphor' | 'amber', string> = {
   phosphor: 'CRT Phosphor',
   amber: 'CRT Amber',
@@ -1203,7 +1209,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Primary Add Folder + Import Files Actions */}
               <div className="space-y-2">
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  {t.settings.addFolderDesc}
+                  {FOLDER_PICKER_USABLE ? t.settings.addFolderDesc : t.settings.addSongsDesc}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -1213,7 +1219,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
                   >
                     <FolderPlus className="w-4 h-4 shrink-0" />
-                    <span>{t.settings.addFolderBtn}</span>
+                    <span>
+                      {FOLDER_PICKER_USABLE ? t.settings.addFolderBtn : t.settings.addSongsBtn}
+                    </span>
                   </button>
 
                   <button

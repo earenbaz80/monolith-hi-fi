@@ -334,6 +334,8 @@ const ja: Translations = {
       librarySummary: 'ローカル {tracks} 曲 · {folders} 件のソース',
       addFolderBtn: 'フォルダを追加',
       addFolderDesc: 'ライブラリに取り込むローカルフォルダを選択します',
+      addSongsBtn: '曲を選ぶ',
+      addSongsDesc: 'フォルダから曲を選びます。複数選べて、アプリ内にコピーされます',
       addPathLabel: 'パスを手動追加',
       addPathPlaceholder: '例: /storage/emulated/0/Music',
       addPathBtn: '追加',

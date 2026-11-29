@@ -334,6 +334,8 @@ const ar: Translations = {
       librarySummary: '{tracks} مقاطع محلية · {folders} مصادر',
       addFolderBtn: 'إضافة مجلد',
       addFolderDesc: 'اختر مجلدًا محليًا لتزويد مكتبة الموسيقى الخاصة بك',
+      addSongsBtn: 'اختيار الأغاني',
+      addSongsDesc: 'اختر الأغاني من مجلدك: يمكنك اختيار عدة أغانٍ وستُنسخ داخل التطبيق',
       addPathLabel: 'إضافة مسار يدويًا',
       addPathPlaceholder: 'مثال: /storage/emulated/0/Music',
       addPathBtn: 'إضافة مسار',

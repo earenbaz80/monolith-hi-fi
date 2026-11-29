@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   collectFilesFromDirectoryHandle,
   indexAudioFilesByPath,
+  supportsDirectoryPicker,
 } from '../src/services/libraryFolderScanner';
+
+describe('supportsDirectoryPicker', () => {
+  it('refuses the picker on Android, where it is a stub that answers AbortError', () => {
+    expect(supportsDirectoryPicker('android')).toBe(false);
+  });
+
+  it('keeps the real picker everywhere else', () => {
+    expect(supportsDirectoryPicker('web')).toBe(true);
+    expect(supportsDirectoryPicker('ios')).toBe(true);
+  });
+});
 
 type FakeFile = { kind: 'file'; name: string; getFile: () => Promise<File> };
 type FakeDir = { kind: 'directory'; name: string; values: () => AsyncIterable<FakeFile | FakeDir> };

@@ -334,6 +334,8 @@ const ru: Translations = {
       librarySummary: '{tracks} локальных треков · {folders} источников',
       addFolderBtn: 'Добавить папку',
       addFolderDesc: 'Выберите локальную папку для пополнения медиатеки',
+      addSongsBtn: 'Выбрать треки',
+      addSongsDesc: 'Выберите треки из папки: можно отметить несколько, они копируются в приложение',
       addPathLabel: 'Добавить путь вручную',
       addPathPlaceholder: 'Напр. /storage/emulated/0/Music',
       addPathBtn: 'Добавить',

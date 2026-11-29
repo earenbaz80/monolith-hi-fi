@@ -42,6 +42,18 @@ export function extractRootFolderName(files: File[], fallback = 'Carpeta local')
   return fallback;
 }
 
+/**
+ * Whether `showDirectoryPicker` can really pick a folder on this platform.
+ *
+ * Android's WebView ships the API as a stub that rejects with `AbortError`, the
+ * same error a cancellation produces, so the scanner reads it as "the user
+ * cancelled" and the folder button does nothing at all. The caller falls back
+ * to the file picker there instead.
+ */
+export function supportsDirectoryPicker(platform: string): boolean {
+  return platform !== 'android';
+}
+
 export type PickDirectoryResult =
   | { status: 'selected'; handle: FileSystemDirectoryHandle }
   | { status: 'cancelled' }

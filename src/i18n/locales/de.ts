@@ -334,6 +334,8 @@ const de: Translations = {
       librarySummary: '{tracks} lokale Titel · {folders} Quellen',
       addFolderBtn: 'Ordner hinzufügen',
       addFolderDesc: 'Lokalen Ordner zum Befüllen der Mediathek wählen',
+      addSongsBtn: 'Titel wählen',
+      addSongsDesc: 'Wähle die Titel aus deinem Ordner: Mehrfachauswahl möglich, sie werden in die App kopiert',
       addPathLabel: 'Pfad manuell hinzufügen',
       addPathPlaceholder: 'z. B. /storage/emulated/0/Music',
       addPathBtn: 'Hinzufügen',

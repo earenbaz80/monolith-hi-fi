@@ -334,6 +334,8 @@ const fr: Translations = {
       librarySummary: '{tracks} pistes locales · {folders} sources',
       addFolderBtn: 'Ajouter dossier',
       addFolderDesc: 'Sélectionnez un dossier local pour alimenter votre bibliothèque',
+      addSongsBtn: 'Choisir des titres',
+      addSongsDesc: 'Choisis les titres de ton dossier : sélection multiple possible, ils sont copiés dans l’application',
       addPathLabel: 'Ajouter chemin manuel',
       addPathPlaceholder: 'Ex. /storage/emulated/0/Music',
       addPathBtn: 'Ajouter',

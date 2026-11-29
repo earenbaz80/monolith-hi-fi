@@ -334,6 +334,8 @@ const it: Translations = {
       librarySummary: '{tracks} brani locali · {folders} sorgenti',
       addFolderBtn: 'Aggiungi cartella',
       addFolderDesc: 'Scegli una cartella locale per alimentare la libreria',
+      addSongsBtn: 'Scegli i brani',
+      addSongsDesc: 'Scegli i brani della cartella: puoi selezionarne più di uno e vengono copiati nell’app',
       addPathLabel: 'Aggiungi percorso manuale',
       addPathPlaceholder: 'Es. /storage/emulated/0/Music',
       addPathBtn: 'Aggiungi',

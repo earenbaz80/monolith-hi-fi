@@ -334,6 +334,8 @@ const es: Translations = {
       librarySummary: '{tracks} pistas locales · {folders} fuentes',
       addFolderBtn: 'Agregar carpeta',
       addFolderDesc: 'Selecciona una carpeta local o memoria externa para alimentar tu biblioteca',
+      addSongsBtn: 'Elegir canciones',
+      addSongsDesc: 'Elige las canciones de tu carpeta: podés marcar varias y quedan copiadas en la app',
       addPathLabel: 'Agregar ruta manual',
       addPathPlaceholder: 'Ej. /storage/emulated/0/Music o D:\\Musica',
       addPathBtn: 'Agregar ruta',

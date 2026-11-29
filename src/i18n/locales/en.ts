@@ -334,6 +334,8 @@ const en: Translations = {
       librarySummary: '{tracks} local tracks · {folders} sources',
       addFolderBtn: 'Add folder',
       addFolderDesc: 'Pick a local or external folder to feed your music library',
+      addSongsBtn: 'Choose songs',
+      addSongsDesc: 'Pick the songs in your folder: select as many as you want, they are copied into the app',
       addPathLabel: 'Add custom path',
       addPathPlaceholder: 'e.g. /storage/emulated/0/Music or D:\\Music',
       addPathBtn: 'Add path',

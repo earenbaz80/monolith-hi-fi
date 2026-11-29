@@ -376,6 +376,9 @@ export interface Translations {
     librarySummary: string;
     addFolderBtn: string;
     addFolderDesc: string;
+    /** Same slot where the platform can only hand over files, not a folder. */
+    addSongsBtn: string;
+    addSongsDesc: string;
     addPathLabel: string;
     addPathPlaceholder: string;
     addPathBtn: string;

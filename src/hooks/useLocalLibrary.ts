@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HiFiAudioEngine } from '../audio/hifiEngine';
@@ -13,6 +14,7 @@ import {
   isLrcFile,
   normalizeRelativePath,
   pickDirectoryHandle,
+  supportsDirectoryPicker,
   type ScannedFiles,
 } from '../services/libraryFolderScanner';
 import {
@@ -94,6 +96,9 @@ const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
 const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
 const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
+
+// Read once: the platform cannot change while the app runs.
+const DIRECTORY_PICKER_USABLE = supportsDirectoryPicker(Capacitor.getPlatform());
 
 function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean {
   try {
@@ -263,9 +268,15 @@ export function useLocalLibrary({
 
   useEffect(() => {
     const folderInput = folderInputRef.current;
-    if (folderInput) {
+    if (!folderInput) return;
+    if (DIRECTORY_PICKER_USABLE) {
       folderInput.setAttribute('webkitdirectory', '');
       folderInput.setAttribute('directory', '');
+    } else {
+      // Android's document picker cannot return a folder, so the fallback asks
+      // for the audio files themselves instead of for a directory.
+      folderInput.removeAttribute('webkitdirectory');
+      folderInput.removeAttribute('directory');
     }
   }, [folderInputRef]);
 
@@ -1105,6 +1116,12 @@ export function useLocalLibrary({
   }, [applyPresenceRefresh]);
 
   const handleAddLibraryFolder = useCallback(async () => {
+    if (!DIRECTORY_PICKER_USABLE) {
+      pendingLinkFolderIdRef.current = null;
+      folderInputRef.current?.click();
+      return;
+    }
+
     const picked = await pickDirectoryHandle();
     if (picked.status === 'cancelled') return;
 
@@ -1352,6 +1369,10 @@ export function useLocalLibrary({
       }
 
       pendingLinkFolderIdRef.current = folder.id;
+      if (!DIRECTORY_PICKER_USABLE) {
+        folderInputRef.current?.click();
+        return;
+      }
       const picked = await pickDirectoryHandle();
       if (picked.status === 'cancelled') {
         pendingLinkFolderIdRef.current = null;

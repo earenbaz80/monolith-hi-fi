@@ -334,6 +334,8 @@ const ko: Translations = {
       librarySummary: '로컬 트랙 {tracks}곡 · 소스 {folders}개',
       addFolderBtn: '폴더 추가',
       addFolderDesc: '라이브러리에 불러올 로컬 폴더를 선택하세요',
+      addSongsBtn: '곡 선택',
+      addSongsDesc: '폴더에서 곡을 선택하세요. 여러 곡을 고를 수 있고 앱에 복사됩니다',
       addPathLabel: '경로 수동 추가',
       addPathPlaceholder: '예: /storage/emulated/0/Music',
       addPathBtn: '추가',

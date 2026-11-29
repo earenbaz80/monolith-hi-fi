@@ -334,6 +334,8 @@ const hi: Translations = {
       librarySummary: '{tracks} स्थानीय ट्रैक · {folders} स्रोत',
       addFolderBtn: 'फ़ोल्डर जोड़ें',
       addFolderDesc: 'अपनी लाइब्रेरी भरने के लिए एक स्थानीय फ़ोल्डर चुनें',
+      addSongsBtn: 'गाने चुनें',
+      addSongsDesc: 'अपने फ़ोल्डर से गाने चुनें: कई चुन सकते हैं और वे ऐप में कॉपी हो जाते हैं',
       addPathLabel: 'मैन्युअल पथ जोड़ें',
       addPathPlaceholder: 'जैसे /storage/emulated/0/Music',
       addPathBtn: 'जोड़ें',
