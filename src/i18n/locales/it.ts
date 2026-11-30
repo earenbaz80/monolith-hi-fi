@@ -308,6 +308,8 @@ const it: Translations = {
       deepOledDesc: 'Riduce gli aggiornamenti grafici con batteria scarica o pausa',
       hapticFeedbackLabel: 'Feedback aptico',
       hapticFeedbackDesc: 'Impulso tattile discreto alla pressione dei comandi',
+      statusBarLabel: 'Mostra barra di stato',
+      statusBarDesc: 'Mantiene visibili ora, batteria e notifiche del telefono sopra l\'app',
       dockFloatingLabel: 'Icone dock fluttuanti',
       dockFloatingDesc: 'Mostra i pulsanti del dock come icone fluttuanti trasparenti con ombra',
       oledDepthLabel: 'Modalità Profondità OLED',

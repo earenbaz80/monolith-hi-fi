@@ -166,6 +166,10 @@ interface SettingsModalProps {
   onSetWaveStyle: (style: WaveStyle) => void;
   hapticFeedback: boolean;
   onToggleHapticFeedback: () => void;
+  /** Android only: the phone's status bar drawn over the app. */
+  statusBarVisible: boolean;
+  onToggleStatusBar: () => void;
+  statusBarOptionAvailable: boolean;
   dockFloatingBevels: boolean;
   onToggleDockFloatingBevels: () => void;
   oledDepthMode: boolean;
@@ -244,6 +248,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSetWaveStyle,
   hapticFeedback,
   onToggleHapticFeedback,
+  statusBarVisible,
+  onToggleStatusBar,
+  statusBarOptionAvailable,
   dockFloatingBevels,
   onToggleDockFloatingBevels,
   oledDepthMode,
@@ -674,6 +681,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Status Bar Toggle (Android only: the deck owns the whole screen) */}
+              {statusBarOptionAvailable && (
+                <div className="py-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">{t.settings.statusBarLabel}</div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {t.settings.statusBarDesc}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={statusBarVisible}
+                    aria-label={t.settings.statusBarLabel}
+                    onClick={onToggleStatusBar}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                      statusBarVisible ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        statusBarVisible
+                          ? dir === 'rtl'
+                            ? '-translate-x-5'
+                            : 'translate-x-5'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
 
               {/* Haptic Feedback Toggle */}
               <div className="py-3.5 flex items-center justify-between gap-3">

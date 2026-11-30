@@ -308,6 +308,8 @@ const zh: Translations = {
       deepOledDesc: '在低电量或空闲时降低界面刷新率',
       hapticFeedbackLabel: '触觉反馈',
       hapticFeedbackDesc: '点击界面控制按钮时提供细腻的触感脉冲',
+      statusBarLabel: '显示状态栏',
+      statusBarDesc: '在应用界面上方保留手机的时钟、电量和通知',
       dockFloatingLabel: '浮动无边框图标',
       dockFloatingDesc: '将底部栏图标渲染为带深度阴影的透明浮动图标',
       oledDepthLabel: 'OLED 深度模式',

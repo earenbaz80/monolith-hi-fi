@@ -43,6 +43,9 @@
  * phosphor and amber add a CRT display treatment below.
  * ------------------------------------------------------------------ */
 :root {
+  /* Height of the phone's own status bar while it is shown; the app is edge
+     to edge, so the chassis subtracts it from the viewport. */
+  --app-inset-top: 0px;
   --signal: #ff4d00;
   --signal-rgb: 255, 77, 0;
   --signal-hi: #ff611a;
@@ -416,7 +419,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 
   .console-card {
-    max-height: min(800px, calc(100dvh - 85px));
+    max-height: min(800px, calc(100dvh - var(--app-inset-top) - 85px));
   }
 
   /* `overflow-y: auto` computes a visible x axis to `auto` too, which would add
@@ -492,11 +495,11 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
      only the breathing room the card keeps inside the track, and they came
      down from 36/28 so the art, not the margin, takes the height. */
   .oled-bay {
-    --oled-track: clamp(140px, calc(100dvh - 623px), 221px);
+    --oled-track: clamp(140px, calc(100dvh - var(--app-inset-top) - 623px), 221px);
     --oled-cover: calc(var(--oled-track) - 18px);
     --oled-hero: calc(var(--oled-track) - 12px);
     /* The lyrics chamber keeps its own floor: it replaces the stage. */
-    --oled-lyrics: clamp(150px, calc(100dvh - 622px), 222px);
+    --oled-lyrics: clamp(150px, calc(100dvh - var(--app-inset-top) - 622px), 222px);
   }
 
   .oled-stage {
@@ -542,7 +545,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 
   .oled-bay {
-    --oled-track: clamp(112px, calc(100dvh - 521px), 221px);
+    --oled-track: clamp(112px, calc(100dvh - var(--app-inset-top) - 521px), 221px);
     --oled-lyrics: var(--oled-track);
     padding-block: 8px;
   }
@@ -572,18 +575,18 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  */
 @media (min-width: 1024px) and (min-height: 981px) {
   .oled-track {
-    height: clamp(192px, calc(100dvh - 800px), 276px);
+    height: clamp(192px, calc(100dvh - var(--app-inset-top) - 800px), 276px);
   }
 
   .oled-cover {
-    width: clamp(180px, calc(100dvh - 812px), 264px);
-    height: clamp(180px, calc(100dvh - 812px), 264px);
+    width: clamp(180px, calc(100dvh - var(--app-inset-top) - 812px), 264px);
+    height: clamp(180px, calc(100dvh - var(--app-inset-top) - 812px), 264px);
   }
 
   /* The classic cover shares its row with the notes, so it stops earlier: past
      200px the liner notes lose the width they need to read. */
   .oled-cover-hero {
-    width: clamp(176px, calc(100dvh - 816px), 200px);
-    height: clamp(176px, calc(100dvh - 816px), 200px);
+    width: clamp(176px, calc(100dvh - var(--app-inset-top) - 816px), 200px);
+    height: clamp(176px, calc(100dvh - var(--app-inset-top) - 816px), 200px);
   }
 }

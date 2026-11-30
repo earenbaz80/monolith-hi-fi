@@ -308,6 +308,8 @@ const fr: Translations = {
       deepOledDesc: 'Réduit le rafraîchissement sur batterie faible ou veille',
       hapticFeedbackLabel: 'Retour haptique',
       hapticFeedbackDesc: 'Effet tactile subtil lors de l’appui sur les contrôles',
+      statusBarLabel: 'Afficher la barre d\'état',
+      statusBarDesc: 'Garde l\'heure, la batterie et les notifications du téléphone visibles au-dessus de l\'application',
       dockFloatingLabel: 'Icônes flottantes sans cadre',
       dockFloatingDesc: 'Affiche les boutons du dock comme des icônes flottantes transparentes avec ombre',
       oledDepthLabel: 'Mode Profondeur OLED',

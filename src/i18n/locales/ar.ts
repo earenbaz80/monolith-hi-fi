@@ -308,6 +308,8 @@ const ar: Translations = {
       deepOledDesc: 'يخفض معدل التحديث عند انخفاض البطارية أو الخمول',
       hapticFeedbackLabel: 'الاستجابة اللمسية',
       hapticFeedbackDesc: 'نبضة لمسية لطيفة عند الضغط على أزرار التحكم',
+      statusBarLabel: 'إظهار شريط الحالة',
+      statusBarDesc: 'يبقي ساعة الهاتف والبطارية والإشعارات ظاهرة فوق التطبيق',
       dockFloatingLabel: 'أيقونات الشريط العائمة',
       dockFloatingDesc: 'عرض أزرار الشريط كأيقونات شفافة عائمة مع ظل عميق',
       oledDepthLabel: 'وضع عمق OLED',

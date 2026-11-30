@@ -308,6 +308,8 @@ const ja: Translations = {
       deepOledDesc: '低バッテリー・待機時に描画頻度を抑制',
       hapticFeedbackLabel: '触覚フィードバック',
       hapticFeedbackDesc: '操作ボタン押下時の繊細なクリック感を有効化',
+      statusBarLabel: 'ステータスバーを表示',
+      statusBarDesc: 'アプリの上に時計・バッテリー・通知を表示します',
       dockFloatingLabel: 'フローティングドックアイコン',
       dockFloatingDesc: '下部バーのアイコンをフレームレスの透明なフローティング表示にし、奥行きのある影を付与',
       oledDepthLabel: 'OLED デプスモード',

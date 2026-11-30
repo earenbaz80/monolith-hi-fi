@@ -308,6 +308,8 @@ const ru: Translations = {
       deepOledDesc: 'Снижает частоту обновления при низком заряде или простое',
       hapticFeedbackLabel: 'Тактильный отклик',
       hapticFeedbackDesc: 'Лёгкий тактильный импульс при нажатии элементов управления',
+      statusBarLabel: 'Показывать строку состояния',
+      statusBarDesc: 'Оставляет часы, заряд и уведомления телефона видимыми поверх приложения',
       dockFloatingLabel: 'Плавающие иконки дока',
       dockFloatingDesc: 'Отображать кнопки дока как прозрачные парящие иконки с тенью глубины',
       oledDepthLabel: 'Режим OLED Depth',

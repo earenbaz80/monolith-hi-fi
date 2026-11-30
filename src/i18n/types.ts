@@ -350,6 +350,8 @@ export interface Translations {
     deepOledDesc: string;
     hapticFeedbackLabel: string;
     hapticFeedbackDesc: string;
+    statusBarLabel: string;
+    statusBarDesc: string;
     dockFloatingLabel: string;
     dockFloatingDesc: string;
     oledDepthLabel: string;

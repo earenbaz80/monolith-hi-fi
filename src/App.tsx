@@ -38,6 +38,11 @@ import {
   sleepTimerRemainingMs as computeSleepTimerRemaining,
 } from './utils/sleepTimer';
 import type { SleepTimerChoice } from './utils/sleepTimer';
+import {
+  appChromeAvailable,
+  getStatusBarVisible as readStatusBarVisible,
+  setStatusBarVisible as applyStatusBarVisible,
+} from './services/appChrome';
 import type { AlbumFocus } from './services/librarySearch';
 import { loadLyricsAppUrl, openLyricsApp, saveLyricsAppUrl } from './services/lyricsApp';
 import {
@@ -119,6 +124,7 @@ const RECENT_PLAYBACK_STORAGE_KEY = 'monolith-recent-playback-v1';
 const AUTO_UPDATE_STORAGE_KEY = 'monolith-auto-update-v1';
 const UPDATE_FEED_STORAGE_KEY = 'monolith-update-feed-v1';
 const HAPTIC_FEEDBACK_STORAGE_KEY = 'monolith-haptic-feedback-v1';
+const STATUS_BAR_STORAGE_KEY = 'monolith-status-bar-visible-v1';
 const DOCK_FLOATING_STORAGE_KEY = 'monolith-dock-floating-v1';
 const WAVE_STYLE_STORAGE_KEY = 'monolith-wave-style-v1';
 const OLED_DEPTH_STORAGE_KEY = 'monolith-oled-depth-v1';
@@ -700,6 +706,53 @@ function MonolithApp() {
     setHapticFeedback((prev) => !prev);
   }, []);
 
+  // The phone's own status bar (clock, battery, notifications) sits over a deck
+  // that is drawn edge to edge as hardware, so it is hidden unless asked for.
+  const [statusBarVisible, setStatusBarVisible] = useState<boolean>(() =>
+    loadInitialBooleanSetting(STATUS_BAR_STORAGE_KEY, false)
+  );
+  const statusBarOptionAvailable = appChromeAvailable();
+  /** Space the visible system bar takes at the top, in CSS pixels. */
+  const [statusBarInset, setStatusBarInset] = useState<number>(0);
+
+  useEffect(() => {
+    // The chassis outside this div sizes itself against the viewport, so the
+    // strip the bar takes is published as a variable it can subtract.
+    document.documentElement.style.setProperty('--app-inset-top', `${statusBarInset}px`);
+  }, [statusBarInset]);
+
+  useEffect(() => {
+    // Native keeps its own copy: MainActivity applies it before the first frame,
+    // so the bar is never painted and then taken away. The WebView is edge to
+    // edge, so the space it takes is reserved here.
+    let cancelled = false;
+    void (async () => {
+      const state = await applyStatusBarVisible(statusBarVisible);
+      if (!cancelled) setStatusBarInset(state?.insetTop ?? 0);
+    })();
+    try {
+      localStorage.setItem(STATUS_BAR_STORAGE_KEY, String(statusBarVisible));
+    } catch {
+      // ignore storage errors
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [statusBarVisible]);
+
+  useEffect(() => {
+    void (async () => {
+      const stored = await readStatusBarVisible();
+      if (!stored) return;
+      setStatusBarVisible(stored.visible);
+      setStatusBarInset(stored.insetTop);
+    })();
+  }, []);
+
+  const handleToggleStatusBar = useCallback(() => {
+    setStatusBarVisible((prev) => !prev);
+  }, []);
+
   const [waveStyle, setWaveStyle] = useState<WaveStyle>(() => {
     try {
       return parseWaveStyle(localStorage.getItem(WAVE_STYLE_STORAGE_KEY));
@@ -1086,6 +1139,7 @@ function MonolithApp() {
           className={`min-h-dvh bg-[#DDE1E8] dark:bg-[#0B0C0F] text-[#111317] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200 ${
             deepOled.active ? 'deep-oled-active' : ''
           }`}
+          style={statusBarInset > 0 ? { paddingTop: statusBarInset } : undefined}
         >
           {/* Hidden Global Audio & LRC File Input */}
           <input
@@ -1221,7 +1275,7 @@ function MonolithApp() {
                 </div>
 
                 {/* Inner Screen Container */}
-                <div className="w-full min-h-[calc(100dvh-2px)] sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                <div className="w-full min-h-[calc(100dvh-2px-var(--app-inset-top))] sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div className={activeTab === 'player' ? '' : 'hidden lg:block'}>
                     <CyberOledScreen
@@ -1717,6 +1771,9 @@ function MonolithApp() {
             onSetWaveStyle={setWaveStyle}
             hapticFeedback={hapticFeedback}
             onToggleHapticFeedback={handleToggleHapticFeedback}
+            statusBarVisible={statusBarVisible}
+            onToggleStatusBar={handleToggleStatusBar}
+            statusBarOptionAvailable={statusBarOptionAvailable}
             dockFloatingBevels={dockFloatingBevels}
             onToggleDockFloatingBevels={handleToggleDockFloatingBevels}
             oledDepthMode={oledDepthMode}

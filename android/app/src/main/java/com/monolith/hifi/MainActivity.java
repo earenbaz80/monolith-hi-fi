@@ -13,6 +13,17 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(MediaSessionPlugin.class);
     // Real folder access on Android: the WebView cannot offer one.
     registerPlugin(SafFolderPlugin.class);
+    // The system status bar follows the user's choice, not the last session.
+    registerPlugin(AppChromePlugin.class);
     super.onCreate(savedInstanceState);
+    AppChromePlugin.applyStatusBar(this, AppChromePlugin.read(this));
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    // The window is re-inset on the way back from the background; the stored
+    // choice is applied again so the bar cannot reappear on its own.
+    AppChromePlugin.applyStatusBar(this, AppChromePlugin.read(this));
   }
 }

@@ -308,6 +308,8 @@ const de: Translations = {
       deepOledDesc: 'Senkt Bildrate bei niedrigem Akku oder Leerlauf',
       hapticFeedbackLabel: 'Haptisches Feedback',
       hapticFeedbackDesc: 'Dezenter Tastimpuls beim Tippen auf Bedienelemente',
+      statusBarLabel: 'Statusleiste anzeigen',
+      statusBarDesc: 'Uhr, Akku und Benachrichtigungen des Telefons bleiben über der App sichtbar',
       dockFloatingLabel: 'Schwebende Dock-Symbole',
       dockFloatingDesc: 'Stellt Dock-Buttons als transparente schwebende Symbole mit Tiefenschatten dar',
       oledDepthLabel: 'OLED-Tiefenmodus',

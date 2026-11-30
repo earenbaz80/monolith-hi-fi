@@ -308,6 +308,8 @@ const ko: Translations = {
       deepOledDesc: '배터리 부족 또는 유휴 시 화면 주사율 절감',
       hapticFeedbackLabel: '햅틱 피드백',
       hapticFeedbackDesc: '컨트롤 버튼을 누를 때 미세한 촉각 반응 적용',
+      statusBarLabel: '상태 표시줄 표시',
+      statusBarDesc: '앱 위에 시계, 배터리, 알림을 계속 표시합니다',
       dockFloatingLabel: '플로팅 독 아이콘',
       dockFloatingDesc: '하단 독 버튼을 투명한 플로팅 아이콘 및 깊이감 있는 그림자로 표시',
       oledDepthLabel: 'OLED 깊이 모드',

@@ -308,6 +308,8 @@ const pt: Translations = {
       deepOledDesc: 'Reduz a taxa visual com bateria baixa ou ociosidade',
       hapticFeedbackLabel: 'Resposta tátil',
       hapticFeedbackDesc: 'Pulso tátil sutil ao pressionar controles da interface',
+      statusBarLabel: 'Mostrar barra de estado',
+      statusBarDesc: 'Mantém a hora, a bateria e as notificações do telefone visíveis sobre o app',
       dockFloatingLabel: 'Ícones flutuantes sem borda',
       dockFloatingDesc: 'Exibe os botões do dock como ícones flutuantes transparentes com sombra',
       oledDepthLabel: 'Modo Profundidade OLED',
