@@ -130,8 +130,9 @@ const SAF_PROMOTE_BATCH = 50;
 /**
  * Tag reads in flight during the second pass. Four left the disk and the
  * decoders idle on a 400 file folder; a dozen keeps both busy without a queue
- * of probes waiting behind it, and the pass yields at background priority
- * between files so the deck keeps painting.
+ * of probes waiting behind it, the pass yields at background priority between
+ * files and the native copy runs on a thread at priority 1, so the deck keeps
+ * painting.
  */
 const SAF_TAG_CONCURRENCY = 12;
 

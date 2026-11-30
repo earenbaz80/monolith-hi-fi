@@ -231,6 +231,25 @@ public class SafFolderPlugin extends Plugin {
       call.reject("Missing uri, documentId or name");
       return;
     }
+    // The copy walks a provider stream: it leaves the bridge thread so a dozen
+    // tag reads in flight do not hold the window.
+    startLowPriority("SafFolderRead", () -> copyDocument(call, rawTree, documentId, name));
+  }
+
+  /**
+   * Runs one document read on its own thread at the lowest Java priority (1),
+   * the way a media scanner keeps its file IO out of the UI's way. The page
+   * cannot lower the priority of the WebView thread, but the copy is the part
+   * the plugin owns, so this is where a scan can ask for less scheduler time.
+   */
+  private void startLowPriority(String name, Runnable body) {
+    Thread thread = new Thread(body, name);
+    thread.setPriority(Thread.MIN_PRIORITY);
+    thread.start();
+  }
+
+  /** Body of readFile, already off the bridge thread. */
+  private void copyDocument(PluginCall call, String rawTree, String documentId, String name) {
     try {
       File target = cacheTarget(name);
       Uri document = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(rawTree), documentId);
@@ -339,6 +358,11 @@ public class SafFolderPlugin extends Plugin {
       call.reject("Missing uri or documentId");
       return;
     }
+    startLowPriority("SafFolderReadInline", () -> copyDocumentBase64(call, rawTree, documentId));
+  }
+
+  /** Body of readFileBase64, already off the bridge thread. */
+  private void copyDocumentBase64(PluginCall call, String rawTree, String documentId) {
     try {
       Uri document = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(rawTree), documentId);
       try (InputStream in = getContext().getContentResolver().openInputStream(document)) {
