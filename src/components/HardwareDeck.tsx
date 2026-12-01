@@ -908,7 +908,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Seek ladder: played part solid signal, the rest dashed rail ticks, glowing
-          playhead on top. The clock rides the ends of this 16px row: pinned over
+          playhead on top. The clock rides the ends of this 28px row: pinned over
           the transport it used to print on top of shuffle and repeat as soon as
           the card narrowed, and a row of its own would cost the carousel air. */}
       <div className="px-4 sm:px-5 mb-2 sm:mb-3 flex items-center gap-2">
@@ -936,6 +936,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             className="pointer-events-none absolute top-1/2 h-[11px] w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-1 ring-black/30 shadow-[0_0_8px_rgba(var(--signal-rgb),0.85)] transition-[left] duration-100 dark:ring-white/30"
             style={{ left: `${progressPct}%` }}
           />
+          {/* The rail row keeps its 28px drawn height; only the input grows 8px
+              each way, so the grab band is 44px like the AGC latch. It needs a
+              stacking step: the dock below paints over its own top padding and
+              would swallow the bottom 6px of the band. */}
           <input
             type="range"
             aria-label={t.deck.seekAria}
@@ -947,7 +951,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             step={0.1}
             value={currentTime}
             onChange={(e) => onSeek(Number(e.target.value))}
-            className="hifi-slider absolute inset-0 w-full opacity-0 cursor-pointer"
+            className="hifi-slider absolute inset-x-0 -top-[8px] -bottom-[8px] z-10 w-full opacity-0 cursor-pointer"
           />
         </div>
         <span
