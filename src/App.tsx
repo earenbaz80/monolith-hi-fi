@@ -1257,7 +1257,7 @@ function MonolithApp() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] text-white dark:text-[var(--signal-ink)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FolderPlus className="w-4 h-4 text-[var(--signal)] dark:text-white" />
                 <span>{t.app.loadAudio}</span>
@@ -1416,7 +1416,7 @@ function MonolithApp() {
                             type="button"
                             onClick={handleTogglePlay}
                             aria-label={isPlaying ? t.deck.pause : t.deck.play}
-                            className="haptic-btn w-10 h-10 rounded-full bg-[var(--signal)] hover:bg-[var(--signal)]/85 text-white flex items-center justify-center cursor-pointer"
+                            className="haptic-btn w-10 h-10 rounded-full bg-[var(--signal)] hover:bg-[var(--signal)]/85 text-[var(--signal-ink)] flex items-center justify-center cursor-pointer"
                           >
                             {isPlaying ? (
                               <Pause className="w-4 h-4 relative z-10" />
@@ -1562,7 +1562,7 @@ function MonolithApp() {
                                   onClick={() => setActiveTab(tab)}
                                   className={`relative z-10 px-2.5 py-2 rounded-xl text-xs font-semibold min-h-[40px] whitespace-nowrap transition-colors cursor-pointer ${
                                     isTabActive
-                                      ? 'bg-[var(--signal)] text-white'
+                                      ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                                       : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
                                   }`}
                                 >
@@ -1626,7 +1626,7 @@ function MonolithApp() {
                           onClick={() => setDesktopConsoleTab(tab.id)}
                           className={`relative z-10 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             isTabActive
-                              ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                              ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                               : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                           }`}
                         >

@@ -502,7 +502,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               type="button"
               onClick={onDownloadAllMissingCovers}
               disabled={isBatchDownloadingCovers}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
             >
               {isBatchDownloadingCovers ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -573,8 +573,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <span
                   className={
                     healthPressure.level === 'critical'
-                      ? 'font-semibold text-red-600 dark:text-red-400'
-                      : 'font-semibold text-amber-700 dark:text-amber-300'
+                      ? 'font-semibold text-[var(--danger-ink)]'
+                      : 'font-semibold text-[var(--warn-ink)]'
                   }
                 >
                   {healthPressure.level === 'critical'
@@ -595,14 +595,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           )}
 
           {libraryHealth.writeFailures > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--danger-ink)]">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               {t.lib.healthWriteFailures.replace('{n}', String(libraryHealth.writeFailures))}
             </div>
           )}
 
           {libraryHealth.estimatedDurations > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--warn-ink)]">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               {t.lib.healthEstimatedDuration.replace(
                 '{n}',
@@ -615,14 +615,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
       {bulkRefreshPendingCount > 0 && (
         <div className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+          <span className="text-xs font-semibold text-[var(--warn-ink)]">
             {t.lib.bulkRefreshTitle.replace('{n}', String(bulkRefreshPendingCount))}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onAcceptBulkRefresh}
-              className="px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
             >
               {t.lib.bulkRefreshAction}
             </button>
@@ -686,7 +686,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             onClick={() => handleSelectContainer('all')}
             className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
               activePlaylistId === 'all'
-                ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                 : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
             }`}
           >
@@ -711,7 +711,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 onClick={() => handleSelectContainer(pl.id)}
                 className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                     : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
                 }`}
               >
@@ -771,7 +771,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{t.lib.createAndSave}</span>
@@ -825,7 +825,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   <button
                     type="submit"
                     disabled={!renameDraft.trim()}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-[var(--signal-ink)] text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{t.lib.saveName}</span>
@@ -867,7 +867,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectTrack(displayedTracks[0].id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>{t.lib.play}</span>
@@ -879,7 +879,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     onClick={() => setIsOrganizingActivePlaylist((prev) => !prev)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0 ${
                       isOrganizingActivePlaylist
-                        ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
+                        ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)]'
                         : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-200 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
                     }`}
                   >
@@ -982,7 +982,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               <span
                                 className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
                                   included
-                                    ? 'bg-[var(--signal)] border-[var(--signal)] text-white'
+                                    ? 'bg-[var(--signal)] border-[var(--signal)] text-[var(--signal-ink)]'
                                     : 'border-neutral-400 dark:border-neutral-600'
                                 }`}
                               >
@@ -1084,7 +1084,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           <span
                             className={`relative w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shrink-0 font-mono text-[11px] font-bold ${
                               isCurrent
-                                ? 'bg-[var(--signal)] text-white'
+                                ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                                 : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
                             }`}
                           >
@@ -1222,7 +1222,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               aria-pressed={active}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap ${
                 active
-                  ? 'bg-[var(--signal)] text-white'
+                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                   : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
               }`}
             >
@@ -1287,7 +1287,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOrganizingActivePlaylist(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
               >
                 <ListPlus className="w-4 h-4" />
                 <span>{t.lib.organizeLibraryTracks}</span>
@@ -1357,7 +1357,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       <div
                         className={`relative w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
                           isCurrent
-                            ? 'bg-[var(--signal)] text-white ring-2 ring-[var(--signal)]'
+                            ? 'bg-[var(--signal)] text-[var(--signal-ink)] ring-2 ring-[var(--signal)]'
                             : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300'
                         }`}
                       >
@@ -1465,7 +1465,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         aria-label={`${t.lib.organizeInLists}: ${trk.title}`}
                         className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                           isAssigning
-                            ? 'bg-[var(--signal)] text-white'
+                            ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                             : isCurrent
                               ? 'text-neutral-300 hover:text-white hover:bg-white/10'
                               : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
@@ -1541,7 +1541,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               aria-label={`${t.lib.playNext}: ${trk.title}`}
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                 isCurrent
-                                  ? 'bg-[var(--signal)] text-white'
+                                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                                   : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
                               }`}
                             >
@@ -1609,7 +1609,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                     onClick={() => onToggleTrackInPlaylist(pl.id, trk.id)}
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                       inList
-                                        ? 'bg-[var(--signal)] text-white'
+                                        ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                                         : isCurrent
                                           ? 'bg-white/10 text-neutral-200 hover:bg-white/20'
                                           : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300 hover:bg-[#E2E5EC] dark:hover:bg-[#2C303B]'
@@ -1646,7 +1646,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             <button
                               type="submit"
                               disabled={!quickListName.trim()}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-45 text-[var(--signal-ink)] text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
                             >
                               <Plus className="w-3 h-3" />
                               <span>{t.lib.create}</span>

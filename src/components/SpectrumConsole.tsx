@@ -575,7 +575,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
               aria-pressed={autoGain}
               className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap tabular-nums ${
                 autoGain
-                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
+                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)]'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -616,7 +616,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                   aria-pressed={display === mode}
                   className={`px-1.5 py-0.5 rounded font-mono text-[9px] tracking-wider transition-colors cursor-pointer ${
                     display === mode
-                      ? 'bg-[var(--signal)] text-white'
+                      ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                       : 'text-neutral-400 hover:text-white'
                   }`}
                 >
@@ -674,7 +674,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
                     onClick={() => setPalette('amber')}
                     className={`relative z-10 px-2 py-1 rounded-md font-mono text-[10px] transition-colors cursor-pointer whitespace-nowrap ${
                       palette === 'amber'
-                        ? 'bg-[var(--signal)] text-white'
+                        ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                         : 'text-neutral-400 hover:text-white'
                     }`}
                   >

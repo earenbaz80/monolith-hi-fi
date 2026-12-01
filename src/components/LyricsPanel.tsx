@@ -193,7 +193,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
         <button
           type="submit"
           disabled={lyricsLoading}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
         >
           <Search className="w-3.5 h-3.5" />
           <span>{t.lyrics.searchBtn}</span>
@@ -282,7 +282,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           <button
             type="button"
             onClick={resumeLyricsFollow}
-            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[10px] font-semibold tracking-wide text-[var(--signal)] shadow-[0_8px_20px_rgba(0,0,0,0.55)] hover:bg-[var(--signal)] hover:text-white transition-colors cursor-pointer"
+            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[10px] font-semibold tracking-wide text-[var(--signal)] shadow-[0_8px_20px_rgba(0,0,0,0.55)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
           >
             <ChevronDown className="w-3.5 h-3.5" />
             <span>{t.oled.followLive}</span>

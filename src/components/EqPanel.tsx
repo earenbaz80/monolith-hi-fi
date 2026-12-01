@@ -91,7 +91,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               aria-pressed={autoGain}
               className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap tabular-nums ${
                 autoGain
-                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
+                  ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)]'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -111,7 +111,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
               onClick={onTogglePureDirect}
               className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] whitespace-nowrap ${
                 pureDirect
-                  ? 'bg-[var(--signal)] text-white'
+                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                   : 'bg-[#E3E6EC] dark:bg-[#262A34] text-[#111317] dark:text-[#F3F4F6] hover:bg-[#D5D9E2] dark:hover:bg-[#323744]'
               }`}
             >
@@ -169,7 +169,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
                 onClick={() => onSelectPreset(preset.id)}
                 className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white'
+                    ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)]'
                     : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white border border-black/10 dark:border-white/10'
                 }`}
               >

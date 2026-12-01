@@ -291,7 +291,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             carousel3D
               ? deepOledActive
                 ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
-                : 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
+                : 'bg-[var(--signal)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
               : 'bg-white/10 border-white/15 text-neutral-200 hover:bg-white/15'
           }`}
         >
@@ -611,7 +611,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       />
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
                       >
                         <Search className="w-3 h-3" />
                         <span>{t.oled.search}</span>
@@ -637,7 +637,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 <button
                   type="button"
                   onClick={resumeLyricsFollow}
-                  className="absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[9px] font-mono font-semibold tracking-wider text-[var(--signal)] shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:bg-[var(--signal)] hover:text-white transition-colors cursor-pointer"
+                  className="absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[9px] font-mono font-semibold tracking-wider text-[var(--signal)] shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
                 >
                   <ChevronDown className="w-3 h-3" />
                   <span>{t.oled.followLive}</span>
@@ -740,7 +740,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                                   onDownloadCover();
                                 }}
                                 disabled={coverLoading}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-[9px] font-semibold transition-colors cursor-pointer shadow-sm"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-[9px] font-semibold transition-colors cursor-pointer shadow-sm"
                               >
                                 <CloudDownload className="w-2.5 h-2.5 shrink-0" />
                                 <span className="whitespace-nowrap">
@@ -1019,7 +1019,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           type="button"
                           onClick={onDownloadCover}
                           disabled={coverLoading}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-[10px] font-semibold transition-colors cursor-pointer shadow-sm"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-[10px] font-semibold transition-colors cursor-pointer shadow-sm"
                         >
                           <CloudDownload className="w-3 h-3 shrink-0" />
                           <span className="whitespace-nowrap">

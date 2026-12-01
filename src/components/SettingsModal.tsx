@@ -546,7 +546,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setActiveTab(tab.id)}
                   className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     selected
-                      ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                      ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                       : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                   }`}
                 >
@@ -823,7 +823,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -864,7 +864,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <button
                     type="submit"
-                    className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     {t.about.saveFeed}
                   </button>
@@ -1077,7 +1077,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={selected}
                         className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap border ${
                           selected
-                            ? 'bg-[var(--signal)] border-[var(--signal)] text-white shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
+                            ? 'bg-[var(--signal)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
                             : 'bg-white dark:bg-[#111318] border-black/15 dark:border-white/15 text-neutral-600 dark:text-neutral-300 hover:border-[var(--signal)]/60'
                         }`}
                       >
@@ -1165,7 +1165,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -1196,7 +1196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white shadow-sm'
+                            ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
                         }`}
                       >
@@ -1257,7 +1257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={onAddLibraryFolder}
                     disabled={isScanningLibrary}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
                   >
                     <FolderPlus className="w-4 h-4 shrink-0" />
                     <span>
@@ -1361,7 +1361,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={onConfirmLibraryRestore}
                         disabled={libraryBackupBusy || pendingLibraryRestore.empty}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-50 text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                         <span>{t.settings.backupConfirmApply}</span>
@@ -1735,7 +1735,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                       <button
                         type="submit"
-                        className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                       >
                         {t.about.saveFeed}
                       </button>
@@ -1791,7 +1791,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={onCheckUpdatesNow}
                     disabled={updateStatus === 'checking'}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-60 text-white dark:text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
@@ -1815,7 +1815,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         href={updateResult.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>{t.about.downloadUpdate}</span>
@@ -1824,7 +1824,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={handleReloadToApply}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>{t.about.reloadToApply}</span>

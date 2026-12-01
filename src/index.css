@@ -52,6 +52,28 @@
   --signal-lo: #e64500;
   --signal-flash: #ff7538;
   --crt-hue: 0deg;
+
+  /*
+   * Ink for text that sits on a signal-coloured fill. White on #ff4d00 is
+   * 3.3:1, under the 4.5:1 a small label needs; a near-black ink is 5.5:1 and
+   * keeps the brand orange at full strength instead of darkening the surface.
+   */
+  --signal-ink: #0b0c0f;
+
+  /*
+   * Diagnosis is not the brand. A warning and a failure used to borrow the
+   * accent, so a row that could not be read looked like a call to action. These
+   * are the inks for light surfaces; the dark and CRT schemes below flip them.
+   */
+  --warn-ink: #8a5200;
+  --danger-ink: #b42318;
+}
+
+html.dark,
+html[data-theme="phosphor"],
+html[data-theme="amber"] {
+  --warn-ink: #ffc866;
+  --danger-ink: #ff9a8a;
 }
 
 :root[data-theme="phosphor"] {

@@ -794,7 +794,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
               className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
-                  ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-white shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                  ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
                   : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
               }`}
             >
@@ -996,7 +996,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
                   : item.active
-                    ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-white shadow-[0_12px_24px_rgba(var(--signal-rgb),0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
+                    ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-[var(--signal-ink)] shadow-[0_12px_24px_rgba(var(--signal-rgb),0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
                     : 'bg-gradient-to-b from-[#262A34] to-[#15171D] dark:from-[#2C303B] dark:to-[#1B1E26] text-white shadow-[0_10px_22px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.16)] group-hover:from-[#323744] group-hover:to-[#1E212A]'
               }`}
             >
