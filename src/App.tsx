@@ -54,6 +54,7 @@ import { DEFAULT_UPDATE_FEED_URL } from './config/appInfo';
 import { DeepOledPreference, DeepOledProvider } from './context/DeepOledContext';
 import { LanguageProvider, useI18n } from './context/LanguageContext';
 import { useEqSettings } from './hooks/useEqSettings';
+import { useBuds } from './hooks/useBuds';
 import { useLocalLibrary } from './hooks/useLocalLibrary';
 import { usePlaybackQueue } from './hooks/usePlaybackQueue';
 import {
@@ -235,6 +236,9 @@ function MonolithApp() {
   const [outputDevices, setOutputDevices] = useState<OutputDevice[]>([]);
   const [outputDeviceError, setOutputDeviceError] = useState<boolean>(false);
   const outputSelectionSupported = isOutputSelectionSupported();
+  // Paired earbuds: the socket stays open for the session, not just while the
+  // settings panel that shows the battery is mounted.
+  const buds = useBuds();
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
   const [desktopConsoleTab, setDesktopConsoleTab] = useState<
     'library' | 'eq' | 'spectrum' | 'lyrics'
@@ -1807,6 +1811,7 @@ function MonolithApp() {
             onSelectOutputDevice={(deviceId) => void handleSelectOutputDevice(deviceId)}
             onRefreshOutputDevices={() => void refreshOutputDevices()}
             outputError={outputDeviceError}
+            buds={buds}
             libraryFolders={libraryFolders}
             localTracksCount={tracks.filter((trk) => trk.sourceType === 'file').length}
             isScanningLibrary={isScanningLibrary}

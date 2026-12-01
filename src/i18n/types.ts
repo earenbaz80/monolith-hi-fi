@@ -373,6 +373,14 @@ export interface Translations {
     outputPermission: string;
     outputRefresh: string;
     outputError: string;
+    budsLabel: string;
+    budsDesc: string;
+    budsConnect: string;
+    budsDisconnect: string;
+    budsNotPaired: string;
+    budsLeft: string;
+    budsRight: string;
+    budsCase: string;
     dspModeLabel: string;
     libraryTitle: string;
     librarySummary: string;

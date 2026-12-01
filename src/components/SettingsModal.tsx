@@ -38,6 +38,8 @@ import { isLyricsAppTemplate, LYRICS_APP_PRESETS } from '../services/lyricsApp';
 import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
 import { safFolderAvailable } from '../services/nativeSafFolder';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
+import { BudsCard } from './BudsCard';
+import type { BudsState } from '../hooks/useBuds';
 import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
@@ -194,6 +196,8 @@ interface SettingsModalProps {
   outputDeviceId: string | null;
   onSelectOutputDevice: (deviceId: string) => void;
   onRefreshOutputDevices: () => void;
+  /** Live state of the paired Galaxy Buds; the card hides itself off Android. */
+  buds: BudsState;
   outputError: boolean;
   libraryFolders: LibraryFolderRecord[];
   localTracksCount: number;
@@ -274,6 +278,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   outputDeviceId,
   onSelectOutputDevice,
   onRefreshOutputDevices,
+  buds,
   outputError,
   libraryFolders,
   localTracksCount,
@@ -1160,6 +1165,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </p>
                 )}
               </div>
+
+              <BudsCard buds={buds} />
 
               {/* Gain Stage */}
               <div className="py-3.5 space-y-2">

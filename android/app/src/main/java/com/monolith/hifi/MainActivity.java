@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(MediaSessionPlugin.class);
     // Real folder access on Android: the WebView cannot offer one.
     registerPlugin(SafFolderPlugin.class);
+    // The earbuds' control channel is a Classic Bluetooth socket.
+    registerPlugin(BudsSppPlugin.class);
     // The system status bar follows the user's choice, not the last session.
     registerPlugin(AppChromePlugin.class);
     super.onCreate(savedInstanceState);

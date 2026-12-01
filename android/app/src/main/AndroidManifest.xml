@@ -47,4 +47,9 @@
          voice assistant keep driving playback while the app is not on screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Galaxy Buds status and noise control: the earbuds answer over a Classic
+         Bluetooth RFCOMM socket, which the WebView cannot open. Below Android 12
+         the Bluetooth permissions are install-time and had no suffix. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 </manifest>
