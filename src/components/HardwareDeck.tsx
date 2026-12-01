@@ -686,7 +686,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               >
                 {volPercent}
               </span>
-              <span className="font-mono text-[8px] text-[var(--signal)] mt-0.5 tabular-nums whitespace-nowrap">
+              <span className="font-mono text-[8px] text-[var(--signal-text)] mt-0.5 tabular-nums whitespace-nowrap">
                 {dbReadout}
               </span>
             </div>
@@ -699,7 +699,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                 <AutoScrollText text={track.title} className="w-full" />
               </h1>
-              <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal)] leading-tight mt-0.5">
+              <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal-text)] leading-tight mt-0.5">
                 <AutoScrollText text={track.artist} className="w-full" />
               </p>
               <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />

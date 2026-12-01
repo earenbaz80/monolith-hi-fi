@@ -301,7 +301,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
             <span
               className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
                 crossfadeDuration > 0
-                  ? 'text-[var(--signal)]'
+                  ? 'text-[var(--signal-text)]'
                   : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >

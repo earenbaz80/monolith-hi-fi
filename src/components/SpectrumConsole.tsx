@@ -796,7 +796,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
 
         <div className="bg-white dark:bg-[#23262F] rounded-xl p-3 border border-black/5 dark:border-white/10">
           <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">{t.spec.gainStage}</div>
-          <div className="font-display text-xl font-bold text-[var(--signal)] mt-0.5 tabular-nums">
+          <div className="font-display text-xl font-bold text-[var(--signal-text)] mt-0.5 tabular-nums">
             {gainMode}
             {autoGain ? ` ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}` : ''}
           </div>
