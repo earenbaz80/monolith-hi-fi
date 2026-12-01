@@ -34,7 +34,10 @@ function contentSecurityPolicy(): Plugin {
     // redirect to per-cluster hosts (ia######.us.archive.org), so the wildcard
     // has to cover the subdomains too. Local audio is decoded from a blob:
     // URL, so the fetch of a library file is a connect, not a media load.
-    "connect-src 'self' blob: https://itunes.apple.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
+    // iTunes answers with artwork URLs on the mzstatic CDN, and a cover that is
+    // downloaded to the library is a fetch of that URL, not an <img> load: the
+    // host list has to name it or "Descargar carátula" dies on the policy.
+    "connect-src 'self' blob: https://itunes.apple.com https://*.mzstatic.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
   ].join('; ');
 
   return {
