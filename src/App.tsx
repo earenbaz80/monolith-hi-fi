@@ -729,6 +729,26 @@ function MonolithApp() {
   }, [statusBarInset]);
 
   useEffect(() => {
+    // The deck is the phone's screen, so it is sized to the window it is really
+    // painted in rather than to 100dvh: the WebView's layout viewport runs a
+    // fraction past innerHeight, and rounding four nested boxes up left the
+    // document at 741 over a 734 viewport with the dock 2px under the frame.
+    // innerHeight is whole CSS pixels and follows the real window.
+    const publishAppHeight = () => {
+      const height = window.innerHeight;
+      if (!Number.isFinite(height) || height <= 0) return;
+      document.documentElement.style.setProperty('--app-vh', `${Math.round(height)}px`);
+    };
+    publishAppHeight();
+    window.addEventListener('resize', publishAppHeight);
+    window.addEventListener('orientationchange', publishAppHeight);
+    return () => {
+      window.removeEventListener('resize', publishAppHeight);
+      window.removeEventListener('orientationchange', publishAppHeight);
+    };
+  }, []);
+
+  useEffect(() => {
     // Native keeps its own copy: MainActivity applies it before the first frame,
     // so the bar is never painted and then taken away. The WebView is edge to
     // edge, so the space it takes is reserved here.
@@ -1147,7 +1167,7 @@ function MonolithApp() {
     <DeepOledProvider value={deepOledContextValue}>
       <MotionConfig reducedMotion={deepOled.active ? 'always' : 'user'}>
         <div
-          className={`min-h-dvh bg-[#DDE1E8] dark:bg-[#0B0C0F] text-[#111317] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200 ${
+          className={`min-h-[var(--app-vh)] bg-[#DDE1E8] dark:bg-[#0B0C0F] text-[#111317] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200 ${
             deepOled.active ? 'deep-oled-active' : ''
           }`}
           style={statusBarInset > 0 ? { paddingTop: statusBarInset } : undefined}
@@ -1286,7 +1306,10 @@ function MonolithApp() {
                 </div>
 
                 {/* Inner Screen Container */}
-                <div className="w-full min-h-[calc(100dvh-2px-var(--app-inset-top))] sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                {/* Inner Screen Container. Mobile gives it a definite height
+                    instead of a minimum: with min-height the column could grow
+                    past the window and carry the document with it. */}
+                <div className="w-full h-[calc(var(--app-vh)-2px-var(--app-inset-top))] sm:h-auto sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div className={activeTab === 'player' ? '' : 'hidden lg:block'}>
                     <CyberOledScreen
@@ -1372,7 +1395,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="flex flex-col h-[calc(100dvh-2px-var(--app-inset-top))] lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="flex flex-col h-[calc(var(--app-vh)-2px-var(--app-inset-top))] lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
