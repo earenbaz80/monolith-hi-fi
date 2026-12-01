@@ -563,11 +563,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       {(healthPressure ||
         libraryHealth.writeFailures > 0 ||
         libraryHealth.estimatedDurations > 0) && (
-        <div className="mt-2.5 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2 flex flex-col gap-1">
+        /* One line: the library's own storage is a caption, not a card. The two
+           warnings below keep a row of their own only when they happen. */
+        <div className="mt-1.5 flex flex-col gap-1 text-[10.5px]">
           {libraryHealth.storage && healthPressure && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Database className="w-3 h-3" />
+            <div className="flex items-center gap-1.5 min-w-0 text-neutral-500 dark:text-neutral-400">
+              <span className="truncate font-mono tabular-nums">
+                <Database className="w-3 h-3 shrink-0 inline-block align-[-1px] mr-1" />
                 {t.lib.healthStorage
                   .replace('{pct}', String(Math.round(healthPressure.ratio * 100)))
                   .replace('{used}', formatBytes(libraryHealth.storage.usage))
@@ -577,8 +579,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <span
                   className={
                     healthPressure.level === 'critical'
-                      ? 'font-semibold text-[var(--error)]'
-                      : 'font-semibold text-[var(--warn)]'
+                      ? 'shrink-0 font-semibold text-[var(--error)]'
+                      : 'shrink-0 font-semibold text-[var(--warn)]'
                   }
                 >
                   {healthPressure.level === 'critical'
@@ -591,7 +593,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 onClick={onRefreshLibraryHealth}
                 title={t.lib.healthRefresh}
                 aria-label={t.lib.healthRefresh}
-                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                className="ml-auto shrink-0 p-1 -m-1 rounded text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
               </button>
@@ -1013,16 +1015,20 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Reproducidas Recientemente Quick-Resume Panel */}
-      <div className="mb-2.5 rounded-xl bg-white/75 dark:bg-[#23262F]/75 border border-black/8 dark:border-white/10 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Reproducidas Recientemente: one line of chips instead of a card, so the
+          tracks below start that much higher on a phone. */}
+      <div className="mb-2.5 flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setIsRecentExpanded((prev) => !prev)}
+            aria-label={t.lib.recentlyPlayed}
             className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
           >
             <Clock3 className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
-            <span className="font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
+            {/* The label needs half the row on a phone and would leave the chips
+                no width; from sm up it comes back in full. */}
+            <span className="hidden sm:inline font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
               {t.lib.recentlyPlayed}
             </span>
             <span className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums shrink-0">
@@ -1035,15 +1041,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             )}
           </button>
 
-          {resolvedRecentSessions.length > 0 && isRecentExpanded && (
-            <button
-              type="button"
-              onClick={onClearRecentHistory}
-              className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {t.lib.clear}
-            </button>
-          )}
         </div>
 
         <AnimatePresence initial={false}>
@@ -1054,10 +1051,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               animate={{ opacity: 1, height: 'auto' }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden"
+              className="flex-1 min-w-0 overflow-hidden"
             >
               {resolvedRecentSessions.length === 0 ? (
-                <p className="pt-2 text-xs text-neutral-500 dark:text-neutral-400">
+                <p className="text-[10.5px] text-neutral-500 dark:text-neutral-400">
                   {t.lib.noRecentSessions}
                 </p>
               ) : (
@@ -1065,29 +1062,24 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                    ancestors' min-content: seven 224px cards add up to 1624px and
                    that number climbed through every block up to the console card,
                    pushing the deck 346px off screen. */
-                <div className="pt-2 pb-1 flex items-stretch gap-2 overflow-x-auto hw-scroll px-1 -mx-1 [contain:inline-size]">
+                <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll [contain:inline-size]">
                   {resolvedRecentSessions.map(({ entry, track, containerName }) => {
                     const isCurrent = track.id === currentTrackId;
                     const canResume = entry.resumeAt > 5 && entry.resumeAt < track.duration - 5;
                     return (
-                      <div key={entry.trackId} className="relative w-[224px] shrink-0">
-                        <AmbientGlow
-                          active={isCurrent}
-                          pulse={isCurrent && isPlaying}
-                          intensity="subtle"
-                          className="-inset-0.5 rounded-xl"
-                        />
+                      <div key={entry.trackId} className="relative shrink-0">
                         <button
                           type="button"
                           onClick={() => onSelectRecentTrack(track.id, canResume ? entry.resumeAt : 0)}
-                          className={`relative z-10 w-full h-full flex items-center gap-2.5 p-2 rounded-xl text-left transition-colors cursor-pointer ${
+                          aria-label={`${track.title} · ${track.artist}${containerName ? ` · ${containerName}` : ''} · ${isCurrent && isPlaying ? t.lib.inProgress : formatRelativeTime(entry.playedAt, t.lib)}`}
+                          className={`relative z-10 inline-flex max-w-[150px] items-center gap-1.5 rounded-lg pl-1 pr-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                             isCurrent
                               ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[var(--signal)]/50'
                               : 'bg-[#EFF1F5] dark:bg-[#171920] hover:bg-[#E2E5EC] dark:hover:bg-[#1E212B] text-[#111317] dark:text-[#F3F4F6]'
                           }`}
                         >
                           <span
-                            className={`relative w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shrink-0 font-mono text-[11px] font-bold ${
+                            className={`relative w-5 h-5 rounded overflow-hidden flex items-center justify-center shrink-0 font-mono text-[9px] font-bold ${
                               isCurrent
                                 ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                                 : 'bg-white dark:bg-[#23262F] text-neutral-700 dark:text-neutral-300'
@@ -1101,60 +1093,24 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                   referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover"
                                 />
-                                {isCurrent && (
-                                  <span className="absolute inset-0 bg-black/45 flex items-center justify-center">
-                                    {isPlaying ? (
-                                      <AudioLines className="w-3.5 h-3.5 text-[var(--signal)]" />
-                                    ) : (
-                                      <Play className="w-3.5 h-3.5 fill-current text-[var(--signal)]" />
-                                    )}
-                                  </span>
-                                )}
                               </>
                             ) : isCurrent && isPlaying ? (
-                              <AudioLines className="w-3.5 h-3.5" />
+                              <AudioLines className="w-2.5 h-2.5" />
                             ) : (
-                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <Play className="w-2.5 h-2.5 fill-current" />
                             )}
                           </span>
 
-                          <span className="block min-w-0 flex-1">
-                            <span className="block text-xs font-semibold leading-tight">
-                              <AutoScrollText text={track.title} className="w-full" />
-                            </span>
-                            <span
-                              className={`block text-[10.5px] mt-0.5 truncate ${
-                                isCurrent
-                                  ? 'text-neutral-300'
-                                  : 'text-neutral-500 dark:text-neutral-400'
-                              }`}
-                            >
-                              {track.artist}
-                              {containerName ? ` · ${containerName}` : ''}
-                            </span>
-                            <span className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] tabular-nums">
-                              <span
-                                className={
-                                  isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
-                                }
-                              >
-                                {isCurrent && isPlaying
-                                  ? t.lib.inProgress
-                                  : formatRelativeTime(entry.playedAt, t.lib)}
-                              </span>
-                              {canResume && !isCurrent && (
-                                <>
-                                  <span aria-hidden="true" className="text-neutral-400">
-                                    ·
-                                  </span>
-                                  <span className="inline-flex items-center gap-0.5 text-[var(--signal-text)] font-semibold">
-                                    <RotateCcw className="w-2.5 h-2.5" />
-                                    {formatDuration(entry.resumeAt)}
-                                  </span>
-                                </>
-                              )}
-                            </span>
-                          </span>
+                          <span className="truncate">{track.title}</span>
+                          {isCurrent && isPlaying && (
+                            <AudioLines className="w-2.5 h-2.5 shrink-0 text-[var(--signal)]" />
+                          )}
+                          {canResume && !isCurrent && (
+                            <RotateCcw
+                              className="w-2.5 h-2.5 shrink-0 text-[var(--signal-text)]"
+                              aria-hidden="true"
+                            />
+                          )}
                         </button>
                       </div>
                     );
@@ -1164,6 +1120,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </motion.div>
           )}
         </AnimatePresence>
+
+        {resolvedRecentSessions.length > 0 && isRecentExpanded && (
+          <button
+            type="button"
+            onClick={onClearRecentHistory}
+            className="shrink-0 text-[10.5px] font-semibold text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t.lib.clear}
+          </button>
+        )}
       </div>
 
       {/* Search + sort: a view over the container, it never reorders the queue */}
