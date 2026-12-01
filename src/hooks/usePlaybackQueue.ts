@@ -956,25 +956,6 @@ export function usePlaybackQueue({
     return () => window.clearInterval(timer);
   }, [isPlaying, currentTrack.sourceType, duration, deepOled.active, engineRef]);
 
-  /**
-   * The deck prints `currentTime`, and that clock comes from the audio context:
-   * if the OS suspends or interrupts it, the ticker would keep re-emitting the
-   * same frozen position while the system's media session (anchored to the last
-   * published jump and extrapolated by Android) keeps moving. The engine pauses
-   * itself and reports the stall, so the transport stops claiming it plays.
-   */
-  useEffect(() => {
-    const engine = getEngine();
-    engine.onClockStall = (position) => {
-      setIsPlaying(false);
-      setCurrentTime(position);
-      updateRecentResumePosition(currentTrack.id, position, duration);
-    };
-    return () => {
-      engine.onClockStall = null;
-    };
-  }, [currentTrack.id, duration, getEngine, updateRecentResumePosition]);
-
   // Pre-buffer upcoming audio file into standby deck ahead of crossfade / track end
   const isNearEndForPreload =
     duration > 0 && currentTime >= Math.max(0, duration - Math.max(crossfadeDuration + 10, 12));
