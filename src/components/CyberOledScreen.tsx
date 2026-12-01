@@ -491,7 +491,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 that cannot be changed from this screen is worth less than the
                 rate and gain that describe what is playing. */}
             <span
-              className={`min-w-0 flex-1 truncate ${
+              className={`shrink-0 max-w-[62%] truncate ${
                 deepOledActive || rateResampled ? 'text-[var(--signal)]' : 'text-white/90'
               }`}
             >
@@ -502,7 +502,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 <span aria-hidden="true" className="shrink-0 text-white/25">
                   ·
                 </span>
-                <span className="shrink-0 max-w-[38%] truncate text-white/70">{readoutOut}</span>
+                <span className="min-w-0 flex-1 truncate text-white/70">{readoutOut}</span>
               </>
             )}
           </div>
