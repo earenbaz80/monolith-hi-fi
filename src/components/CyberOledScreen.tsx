@@ -268,7 +268,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           title={deepOledTitle}
           aria-label={deepOledTitle}
           aria-pressed={deepOledActive}
-          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:-top-[14px] after:h-11 after:w-11 after:-translate-x-1/2 ${
             deepOledActive
               ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
               : deepOledPreference === 'off'
@@ -287,7 +287,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           onClick={() => setCarousel3D((prev) => !prev)}
           aria-pressed={carousel3D}
           aria-label={carousel3D ? t.oled.carouselDisable : t.oled.carouselEnable}
-          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border ${
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
             carousel3D
               ? deepOledActive
                 ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'

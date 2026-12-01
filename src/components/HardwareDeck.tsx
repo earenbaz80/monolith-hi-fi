@@ -431,33 +431,41 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           <span className="hidden sm:inline font-mono text-[9px] text-neutral-400">HI-RES</span>
         </div>
 
+        {/* The latch is a 25px plate, so the hit area is a transparent 44px
+            button around it: the plate keeps its notched clip, which would have
+            clipped any pseudo-element grown past its own box. The negative
+            margins cancel the added height, so the seam row keeps its size. */}
         <button
           type="button"
           onClick={() => triggerButtonHaptic('autogain', onToggleAutoGain)}
           aria-pressed={autoGain}
           aria-label={`${t.deck.autoGainAria}: ${autoGain ? t.deck.active : t.deck.inactive}`}
-          className={`px-2 sm:px-2.5 py-1 flex items-center gap-1 sm:gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 cursor-pointer border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-            autoGain
-              ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
-              : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
-          }`}
-          style={{
-            clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%)',
-          }}
+          className="h-11 -my-[9.5px] shrink-0 flex items-center bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full transition-colors ${
-              autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-500'
+            className={`px-2 sm:px-2.5 py-1 flex items-center gap-1 sm:gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap ${
+              autoGain
+                ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
+                : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
             }`}
-          />
-          <span>AGC</span>
-          <span
-            data-crt-tint
-            className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}
+            style={{
+              clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%)',
+            }}
           >
-            {autoGain
-              ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
-              : t.deck.off}
+            <span
+              className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-500'
+              }`}
+            />
+            <span>AGC</span>
+            <span
+              data-crt-tint
+              className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}
+            >
+              {autoGain
+                ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
+                : t.deck.off}
+            </span>
           </span>
         </button>
 
@@ -719,7 +727,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     aria-label={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
                     aria-pressed={isFavorite}
                     title={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
-                    className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
                       isFavorite
                         ? 'bg-[var(--signal)]/15 border-[var(--signal)]/70 text-[var(--signal)]'
                         : 'bg-black/20 dark:bg-white/[0.06] border-black/10 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] hover:border-[var(--signal)]/50'
@@ -939,7 +947,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             step={0.1}
             value={currentTime}
             onChange={(e) => onSeek(Number(e.target.value))}
-            className="hifi-slider absolute inset-0 w-full opacity-0 cursor-pointer"
+            className="hifi-slider absolute inset-x-0 -top-[14px] -bottom-[14px] w-full opacity-0 cursor-pointer"
           />
         </div>
         <span
