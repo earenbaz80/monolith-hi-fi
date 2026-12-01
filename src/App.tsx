@@ -587,6 +587,17 @@ function MonolithApp() {
     handleDownloadAllMissingLyrics,
   } = library;
 
+  // The settings sheet is always mounted, so these two counts are derived once
+  // per library change rather than on every render of the shell.
+  const missingCoverCount = useMemo(
+    () => tracks.filter((trk) => !trk.coverUrl).length,
+    [tracks]
+  );
+  const missingLyricsCount = useMemo(
+    () => tracks.filter((trk) => !trk.lyrics && !trk.syncedLyrics).length,
+    [tracks]
+  );
+
   // The deck shows the art of what is playing: the library keeps the picture
   // and hands it over when the track becomes the current one.
   useEffect(() => {
@@ -1502,7 +1513,12 @@ function MonolithApp() {
                             animate={{ opacity: 1, y: 0 }}
                             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                            className="h-auto lg:h-full"
+                            // The library owns its own scroller (the search has to
+                            // stay put), so it needs the sub-view's whole height;
+                            // the other panels still grow and scroll with it.
+                            className={
+                              activeTab === 'library' ? 'h-full min-h-0' : 'h-auto lg:h-full'
+                            }
                           >
                             {activeTab === 'library' && (
                               <SuspensePanel component={LibraryPanel}
@@ -1515,8 +1531,6 @@ function MonolithApp() {
                                 currentTrackId={currentTrack.id}
                                 isPlaying={isPlaying}
                                 downloadingCoverIds={downloadingCoverIds}
-                                isBatchDownloadingCovers={isBatchDownloadingCovers}
-                                isBatchDownloadingLyrics={isBatchDownloadingLyrics}
                                 onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                                 onSelectRecentTrack={(id, resumeAt) =>
                                   playTrackById(id, resumeAt, isPlaying)
@@ -1531,28 +1545,12 @@ function MonolithApp() {
                                 onFilesSelected={handleFilesSelected}
                                 onRemoveTrack={handleRemoveTrack}
                                 onDownloadTrackCover={handleDownloadTrackCover}
-                                onDownloadAllMissingCovers={() =>
-                                  void handleDownloadAllMissingCovers()
-                                }
-                                onDownloadAllMissingLyrics={() =>
-                                  void handleDownloadAllMissingLyrics()
-                                }
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 onRevealCovers={revealLocalCovers}
-                                pendingSourceCount={pendingSourceCount}
-                                libraryPermissionPending={libraryPermissionPending}
-                                bulkRefreshPendingCount={bulkRefreshPendingCount}
-                                onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
-                                onDismissBulkRefresh={handleDismissBulkRefresh}
-                                missingTrackCount={missingTrackCount}
-                                onRemoveMissingTracks={handleRemoveMissingTracks}
                                 onPlayNext={handlePlayNext}
                                 onAddToQueue={handleAddToQueue}
-                                libraryHealth={libraryHealth}
-                                onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                                 importProgress={importProgress}
                                 onCancelImport={handleCancelImport}
-                                onRelinkSources={() => relinkSourcesRef.current?.()}
                                 albumFocus={albumFocus}
                                 onClearAlbumFocus={() => setAlbumFocus(null)}
                               />
@@ -1737,8 +1735,6 @@ function MonolithApp() {
                         currentTrackId={currentTrack.id}
                         isPlaying={isPlaying}
                         downloadingCoverIds={downloadingCoverIds}
-                        isBatchDownloadingCovers={isBatchDownloadingCovers}
-                        isBatchDownloadingLyrics={isBatchDownloadingLyrics}
                         onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                         onSelectRecentTrack={(id, resumeAt) =>
                           playTrackById(id, resumeAt, isPlaying)
@@ -1753,24 +1749,12 @@ function MonolithApp() {
                         onFilesSelected={handleFilesSelected}
                         onRemoveTrack={handleRemoveTrack}
                         onDownloadTrackCover={handleDownloadTrackCover}
-                        onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
-                        onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
                         onOpenTrackLyrics={handleOpenTrackLyrics}
                         onRevealCovers={revealLocalCovers}
-                        pendingSourceCount={pendingSourceCount}
-                        libraryPermissionPending={libraryPermissionPending}
-                        bulkRefreshPendingCount={bulkRefreshPendingCount}
-                        onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
-                        onDismissBulkRefresh={handleDismissBulkRefresh}
-                        missingTrackCount={missingTrackCount}
-                        onRemoveMissingTracks={handleRemoveMissingTracks}
                         onPlayNext={handlePlayNext}
                         onAddToQueue={handleAddToQueue}
-                        libraryHealth={libraryHealth}
-                        onRefreshLibraryHealth={() => void refreshLibraryHealth()}
                         importProgress={importProgress}
                         onCancelImport={handleCancelImport}
-                        onRelinkSources={() => relinkSourcesRef.current?.()}
                         albumFocus={albumFocus}
                         onClearAlbumFocus={() => setAlbumFocus(null)}
                       />
@@ -1884,6 +1868,22 @@ function MonolithApp() {
             onAddLibraryFolder={() => void handleAddLibraryFolder()}
             onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
             onScanAllFolders={() => void handleScanAllFolders()}
+            libraryHealth={libraryHealth}
+            onRefreshLibraryHealth={() => void refreshLibraryHealth()}
+            pendingSourceCount={pendingSourceCount}
+            libraryPermissionPending={libraryPermissionPending}
+            onRelinkSources={() => relinkSourcesRef.current?.()}
+            bulkRefreshPendingCount={bulkRefreshPendingCount}
+            onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
+            onDismissBulkRefresh={handleDismissBulkRefresh}
+            missingTrackCount={missingTrackCount}
+            missingCoversCount={missingCoverCount}
+            missingLyricsCount={missingLyricsCount}
+            isBatchDownloadingCovers={isBatchDownloadingCovers}
+            isBatchDownloadingLyrics={isBatchDownloadingLyrics}
+            onRemoveMissingTracks={handleRemoveMissingTracks}
+            onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
+            onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
             onRemoveLibraryFolder={(folderId, options) =>
               void handleRemoveLibraryFolder(folderId, options)
             }

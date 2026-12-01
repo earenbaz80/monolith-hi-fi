@@ -2,9 +2,12 @@ import { Capacitor } from '@capacitor/core';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AudioLines,
+  CloudDownload,
+  Database,
   Download,
   ExternalLink,
   FileAudio,
+  FileText,
   Folder,
   FolderPlus,
   FolderSearch,
@@ -38,6 +41,7 @@ import { isLyricsAppTemplate, LYRICS_APP_PRESETS } from '../services/lyricsApp';
 import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
 import { safFolderAvailable } from '../services/nativeSafFolder';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
+import { formatBytes, storagePressure, type LibraryHealth } from '../services/libraryHealth';
 import { BudsCard } from './BudsCard';
 import type { BudsState } from '../hooks/useBuds';
 import { GainMode } from '../types/audio';
@@ -213,6 +217,23 @@ interface SettingsModalProps {
   onAddLibraryFolder: () => void;
   onRescanFolder: (folderId: string) => void;
   onScanAllFolders: () => void;
+  /** Upkeep that used to sit over the track list and eat its rows. */
+  libraryHealth: LibraryHealth;
+  onRefreshLibraryHealth: () => void;
+  pendingSourceCount: number;
+  libraryPermissionPending: boolean;
+  onRelinkSources: () => void;
+  bulkRefreshPendingCount: number;
+  onAcceptBulkRefresh: () => void;
+  onDismissBulkRefresh: () => void;
+  missingTrackCount: number;
+  missingCoversCount: number;
+  missingLyricsCount: number;
+  isBatchDownloadingCovers: boolean;
+  isBatchDownloadingLyrics: boolean;
+  onRemoveMissingTracks: () => void;
+  onDownloadAllMissingCovers: () => void;
+  onDownloadAllMissingLyrics: () => void;
   onRemoveLibraryFolder: (folderId: string, options?: { removeTracks?: boolean }) => void;
   onTriggerImportFiles: () => void;
   onExportLibraryBackup: () => void;
@@ -276,6 +297,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   libraryFolders,
   localTracksCount,
   isScanningLibrary,
+  libraryHealth,
+  onRefreshLibraryHealth,
+  pendingSourceCount,
+  libraryPermissionPending,
+  onRelinkSources,
+  bulkRefreshPendingCount,
+  onAcceptBulkRefresh,
+  onDismissBulkRefresh,
+  missingTrackCount,
+  missingCoversCount,
+  missingLyricsCount,
+  isBatchDownloadingCovers,
+  isBatchDownloadingLyrics,
+  onRemoveMissingTracks,
+  onDownloadAllMissingCovers,
+  onDownloadAllMissingLyrics,
   safScanProgress,
   includeSubfolders,
   onToggleIncludeSubfolders,
@@ -324,6 +361,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [lyricsAppInvalid, setLyricsAppInvalid] = useState(false);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
   const [confirmingFolderRemovalId, setConfirmingFolderRemovalId] = useState<string | null>(null);
+  /** Upkeep writes: dropping the tracks a scan could not find is not undoable. */
+  const [confirmingMissingRemoval, setConfirmingMissingRemoval] = useState(false);
+  const healthPressure = libraryHealth.storage
+    ? storagePressure(libraryHealth.storage.usage, libraryHealth.storage.quota)
+    : null;
   const crossfadeId = useId();
   const outputSelectId = useId();
   const langSelectId = useId();
@@ -1275,6 +1317,184 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span>{t.settings.importFilesBtn}</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Library upkeep, off the track list: the storage caption, the
+                  relink prompt and the three batch cleanups used to sit over
+                  the rows, and they cost the list more height than anything
+                  else on that surface. */}
+              <div className="pt-3 border-t border-black/10 dark:border-white/10 space-y-2">
+                {libraryHealth.storage && healthPressure && (
+                  <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <Database className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate font-mono tabular-nums">
+                      {t.lib.healthStorage
+                        .replace('{pct}', String(Math.round(healthPressure.ratio * 100)))
+                        .replace('{used}', formatBytes(libraryHealth.storage.usage))
+                        .replace('{quota}', formatBytes(libraryHealth.storage.quota))}
+                    </span>
+                    {healthPressure.level !== 'ok' && (
+                      <span
+                        className={
+                          healthPressure.level === 'critical'
+                            ? 'shrink-0 font-semibold text-[var(--error)]'
+                            : 'shrink-0 font-semibold text-[var(--warn)]'
+                        }
+                      >
+                        {healthPressure.level === 'critical'
+                          ? t.lib.healthStorageCritical
+                          : t.lib.healthStorageHigh}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onRefreshLibraryHealth}
+                      title={t.lib.healthRefresh}
+                      aria-label={t.lib.healthRefresh}
+                      className="ml-auto shrink-0 p-1 -m-1 rounded text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {libraryHealth.writeFailures > 0 && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--error)]">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {t.lib.healthWriteFailures.replace('{n}', String(libraryHealth.writeFailures))}
+                  </div>
+                )}
+
+                {libraryHealth.estimatedDurations > 0 && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-[var(--warn)]">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {t.lib.healthEstimatedDuration.replace(
+                      '{n}',
+                      String(libraryHealth.estimatedDurations)
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* One button for both cases: no source pending means the
+                      permission was lost and has to be re-asked, sources that
+                      came back have to be reconnected. */}
+                  {(pendingSourceCount > 0 || libraryPermissionPending) && (
+                    <button
+                      type="button"
+                      onClick={onRelinkSources}
+                      title={
+                        pendingSourceCount > 0 ? t.lib.reconnectAction : t.lib.permissionAction
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn)]/12 text-[var(--warn)] border border-[var(--warn)]/40 hover:bg-[var(--warn)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                    >
+                      <FolderSearch className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {pendingSourceCount > 0
+                          ? t.lib.reconnectTitle.replace('{n}', String(pendingSourceCount))
+                          : t.lib.permissionTitle}
+                      </span>
+                    </button>
+                  )}
+
+                  {missingTrackCount > 0 &&
+                    (confirmingMissingRemoval ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemoveMissingTracks();
+                            setConfirmingMissingRemoval(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error-solid)] hover:opacity-90 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.lib.confirm}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingMissingRemoval(false)}
+                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/15 dark:border-white/15 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                        >
+                          {t.lib.cancel}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingMissingRemoval(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error)]/10 text-[var(--error)] border border-[var(--error)]/40 hover:bg-[var(--error)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {t.lib.missingRemoveAction.replace(
+                            '{n}',
+                            String(missingTrackCount)
+                          )}
+                        </span>
+                      </button>
+                    ))}
+
+                  {missingCoversCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onDownloadAllMissingCovers}
+                      disabled={isBatchDownloadingCovers}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                    >
+                      <CloudDownload className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isBatchDownloadingCovers
+                          ? t.lib.downloading
+                          : `${t.lib.completeCovers} (${missingCoversCount})`}
+                      </span>
+                    </button>
+                  )}
+
+                  {missingLyricsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onDownloadAllMissingLyrics}
+                      disabled={isBatchDownloadingLyrics}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-[#111317] dark:text-[#F3F4F6] border border-black/15 dark:border-white/15 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--signal)]" />
+                      <span>
+                        {isBatchDownloadingLyrics
+                          ? t.lib.downloading
+                          : `${t.lib.completeLyrics} (${missingLyricsCount})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {bulkRefreshPendingCount > 0 && (
+                  <div className="rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--warn)]">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      {t.lib.bulkRefreshTitle.replace(
+                        '{n}',
+                        String(bulkRefreshPendingCount)
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={onAcceptBulkRefresh}
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
+                      >
+                        {t.lib.bulkRefreshAction}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onDismissBulkRefresh}
+                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
+                      >
+                        {t.lib.bulkRefreshDismiss}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Library backup: the library is this browser's IndexedDB, so a

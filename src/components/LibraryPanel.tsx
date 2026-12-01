@@ -2,18 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
-  AlertTriangle,
   AudioLines,
   Check,
   ChevronDown,
   ChevronUp,
   Clock3,
   CloudDownload,
-  Database,
   FileText,
   FolderMinus,
   FolderPlus,
-  FolderSearch,
   ListMusic,
   ListPlus,
   Loader2,
@@ -21,7 +18,6 @@ import {
   Play,
   Search,
   Plus,
-  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
@@ -31,7 +27,6 @@ import {
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
-import { formatBytes, storagePressure, type LibraryHealth } from '../services/libraryHealth';
 import {
   LIBRARY_QUICK_FILTERS,
   filterLibraryTracks,
@@ -60,8 +55,6 @@ interface LibraryPanelProps {
   /** Ids of the favourited tracks, for the quick filter that shows them. */
   favoriteIds: string[];
   downloadingCoverIds: Set<string>;
-  isBatchDownloadingCovers: boolean;
-  isBatchDownloadingLyrics: boolean;
   onSelectTrack: (trackId: string) => void;
   onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
   onClearRecentHistory: () => void;
@@ -78,33 +71,16 @@ interface LibraryPanelProps {
   onFilesSelected: (files: FileList) => void;
   onRemoveTrack: (trackId: string) => void;
   onDownloadTrackCover: (trackId: string) => void;
-  onDownloadAllMissingCovers: () => void;
-  onDownloadAllMissingLyrics: () => void;
   onOpenTrackLyrics: (trackId: string) => void;
-  /** Local tracks whose folder permission expired and need a rescan. */
-  pendingSourceCount: number;
-  /** A linked folder could not be rescanned automatically: ask for access. */
-  libraryPermissionPending: boolean;
-  /** Files whose bytes changed on disk, waiting for the user to allow a reread. */
-  bulkRefreshPendingCount: number;
-  onAcceptBulkRefresh: () => void;
-  onDismissBulkRefresh: () => void;
-  /** Tracks the last scan flagged as missing; they can be dropped in one step. */
-  missingTrackCount: number;
-  onRemoveMissingTracks: () => void;
   /** Puts the track right after the one playing. */
   onPlayNext: (trackId: string) => void;
   /** Appends the track to the end of the queue. */
   onAddToQueue: (trackId: string) => void;
   /** Asks the library for the stored art of the rows about to render. */
   onRevealCovers?: (trackIds: string[]) => void;
-  /** Counts of the failures the import cannot show in place. */
-  libraryHealth: LibraryHealth;
-  onRefreshLibraryHealth: () => void;
   /** Folder import progress, or null when nothing is being imported. */
   importProgress: ImportProgress | null;
   onCancelImport: () => void;
-  onRelinkSources: () => void;
   /** Record a long press on a cover opened; the list shows that album alone. */
   albumFocus: AlbumFocus | null;
   /** Drops the album focus and returns to the whole library. */
@@ -151,8 +127,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   isPlaying,
   favoriteIds,
   downloadingCoverIds,
-  isBatchDownloadingCovers,
-  isBatchDownloadingLyrics,
   onSelectTrack,
   onSelectRecentTrack,
   onClearRecentHistory,
@@ -165,24 +139,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onFilesSelected,
   onRemoveTrack,
   onDownloadTrackCover,
-  onDownloadAllMissingCovers,
-  onDownloadAllMissingLyrics,
   onOpenTrackLyrics,
   onRevealCovers,
-  pendingSourceCount,
-  libraryPermissionPending,
-  bulkRefreshPendingCount,
-  onAcceptBulkRefresh,
-  onDismissBulkRefresh,
-  missingTrackCount,
-  onRemoveMissingTracks,
   onPlayNext,
   onAddToQueue,
-  libraryHealth,
-  onRefreshLibraryHealth,
   importProgress,
   onCancelImport,
-  onRelinkSources,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
@@ -193,7 +155,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   const [isOrganizingActivePlaylist, setIsOrganizingActivePlaylist] = useState(false);
   const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
-  const [isConfirmingMissingRemoval, setIsConfirmingMissingRemoval] = useState(false);
 
   const [assigningTrackId, setAssigningTrackId] = useState<string | null>(null);
   const [quickListName, setQuickListName] = useState('');
@@ -210,9 +171,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   };
 
   const shouldReduceMotion = useReducedMotion();
-  const healthPressure = libraryHealth.storage
-    ? storagePressure(libraryHealth.storage.usage, libraryHealth.storage.quota)
-    : null;
   const { t } = useI18n();
 
   const activePlaylist = useMemo(
@@ -333,8 +291,28 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   }, [displayedTracks, onRevealCovers, windowEnd, windowStart]);
 
   const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
-  const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;
-  const missingLyricsCount = displayedTracks.filter((t) => !t.lyrics && !t.syncedLyrics).length;
+
+  // 16k tracks: summing them on every render (the window moves on each scroll
+  // frame) is work the header does not need to repeat.
+  const totalDurationLabel = useMemo(
+    () => formatTotalDuration(displayedTracks),
+    [displayedTracks]
+  );
+
+  // The list is its own scroller now, so it keeps its offset when the view
+  // changes: without this, switching container or typing a search dropped the
+  // reader in the middle of a different list.
+  useEffect(() => {
+    const box = trackListRef.current;
+    if (box) box.scrollTop = 0;
+  }, [activePlaylistId, searchQuery, quickFilters, sortKey, albumFocus, trackListRef]);
+
+  const handleFilesInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      onFilesSelected(e.target.files);
+      e.target.value = '';
+    }
+  };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -389,11 +367,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   return (
     <div
-      // On a phone the whole panel scrolls with the sub-view's content area: the
-      // header card, the health cards and the toolbar alone are taller than the
-      // viewport, so a fixed-height column leaves the list a few pixels high.
-      // Desktop has room for the console layout, where only the list scrolls.
-      className="flex flex-col lg:h-full"
+      // The panel is the column the sub-view hands its height to: the header,
+      // the strip and the search keep their box at the top and the list is the
+      // only row that scrolls, so the search never leaves the screen and every
+      // row the surface does not spend on chrome is a row of music.
+      className="flex flex-col h-full min-h-0"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -401,251 +379,58 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-black/10 dark:border-white/10">
-        <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6]">
-            {t.lib.title}
-          </h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            {displayedTracks.length}{' '}
-            {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural} ·{' '}
-            {formatTotalDuration(displayedTracks)} ·{' '}
-            {albumFocus
-              ? `${albumFocus.album} · ${albumFocus.artist}`
-              : activePlaylist
-                ? activePlaylist.name
-                : t.lib.fullLibrary}
-          </p>
-          {/* The record the covers opened. It stays until it is cleared, so the
-              short list never reads as a library that lost its tracks. */}
-          {albumFocus && (
-            <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-2 py-1">
-              <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--signal)]">
-                {t.lib.sortAlbum}
-              </span>
-              <span className="truncate text-[11px] font-semibold text-[#111317] dark:text-[#F3F4F6]">
-                {albumFocus.album}
-              </span>
-              <span className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                · {albumFocus.artist}
-              </span>
-              <button
-                type="button"
-                onClick={onClearAlbumFocus}
-                aria-label={`${t.lib.clear}: ${albumFocus.album}`}
-                title={`${t.lib.clear}: ${albumFocus.album}`}
-                className="ml-0.5 shrink-0 rounded-md p-0.5 text-neutral-500 hover:text-[#111317] dark:text-neutral-400 dark:hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {libraryPermissionPending && pendingSourceCount === 0 && (
-            <button
-              type="button"
-              onClick={onRelinkSources}
-              title={t.lib.permissionAction}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn)]/12 text-[var(--warn)] border border-[var(--warn)]/40 hover:bg-[var(--warn)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-            >
-              <FolderSearch className="w-3.5 h-3.5" />
-              <span>{t.lib.permissionTitle}</span>
-            </button>
-          )}
-
-          {pendingSourceCount > 0 && (
-            <button
-              type="button"
-              onClick={onRelinkSources}
-              title={t.lib.reconnectAction}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn)]/12 text-[var(--warn)] border border-[var(--warn)]/40 hover:bg-[var(--warn)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-            >
-              <FolderSearch className="w-3.5 h-3.5" />
-              <span>{t.lib.reconnectTitle.replace('{n}', String(pendingSourceCount))}</span>
-            </button>
-          )}
-
-          {missingTrackCount > 0 &&
-            (isConfirmingMissingRemoval ? (
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onRemoveMissingTracks();
-                    setIsConfirmingMissingRemoval(false);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error-solid)] hover:opacity-90 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{t.lib.confirm}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsConfirmingMissingRemoval(false)}
-                  className="px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/15 dark:border-white/15 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
-                >
-                  {t.lib.cancel}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsConfirmingMissingRemoval(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error)]/10 text-[var(--error)] border border-[var(--error)]/40 hover:bg-[var(--error)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{t.lib.missingRemoveAction.replace('{n}', String(missingTrackCount))}</span>
-              </button>
-            ))}
-
-          {missingCoversCount > 0 && (
-            <button
-              type="button"
-              onClick={onDownloadAllMissingCovers}
-              disabled={isBatchDownloadingCovers}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] disabled:opacity-60 text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-            >
-              {isBatchDownloadingCovers ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <CloudDownload className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {isBatchDownloadingCovers
-                  ? t.lib.downloading
-                  : `${t.lib.completeCovers} (${missingCoversCount})`}
-              </span>
-            </button>
-          )}
-
-          {missingLyricsCount > 0 && (
-            <button
-              type="button"
-              onClick={onDownloadAllMissingLyrics}
-              disabled={isBatchDownloadingLyrics}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#23262F] text-[#111317] dark:text-[#F3F4F6] border border-black/15 dark:border-white/15 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-            >
-              {isBatchDownloadingLyrics ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <FileText className="w-3.5 h-3.5 text-[var(--signal)]" />
-              )}
-              <span>
-                {isBatchDownloadingLyrics
-                  ? t.lib.downloading
-                  : `${t.lib.completeLyrics} (${missingLyricsCount})`}
-              </span>
-            </button>
-          )}
-
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0">
-            <FolderPlus className="w-4 h-4 text-[var(--signal)]" />
-            <span>{t.lib.importAudio}</span>
-            <input
-              type="file"
-              accept="audio/*,.lrc"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  onFilesSelected(e.target.files);
-                  e.target.value = '';
-                }
-              }}
-            />
-          </label>
-        </div>
+      {/* Header: one line, like the bands under it. Title, scope and the
+          import button share the row (the scope truncates) so the surface
+          keeps its height for rows of music. */}
+      <div className="shrink-0 flex items-center gap-2 pb-2 border-b border-black/10 dark:border-white/10">
+        <h2 className="shrink-0 font-display text-[12px] font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6]">
+          {t.lib.title}
+        </h2>
+        <span className="min-w-0 flex-1 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+          {displayedTracks.length}{' '}
+          {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural} ·{' '}
+          {totalDurationLabel} ·{' '}
+          {albumFocus
+            ? `${albumFocus.album} · ${albumFocus.artist}`
+            : activePlaylist
+              ? activePlaylist.name
+              : t.lib.fullLibrary}
+        </span>
+        {/* The record the covers opened. It stays until it is cleared, so the
+            short list never reads as a library that lost its tracks; inline,
+            as a scope marker rather than a second row of chrome. */}
+        {albumFocus && (
+          <button
+            type="button"
+            onClick={onClearAlbumFocus}
+            aria-label={`${t.lib.clear}: ${albumFocus.album}`}
+            title={`${t.lib.clear}: ${albumFocus.album}`}
+            className="inline-flex shrink-0 items-center gap-1 max-w-[45%] rounded-md border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-1.5 py-1 text-[var(--signal)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+          >
+            <span className="truncate text-[10px] font-semibold">{albumFocus.album}</span>
+            <X className="w-3 h-3 shrink-0" />
+          </button>
+        )}
+        {/* Icon-only here: the title and the scope need the row's width on a
+            338px phone, and the label is still the accessible name. */}
+        <label
+          aria-label={t.lib.importAudio}
+          title={t.lib.importAudio}
+          className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
+        >
+          <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+          <input
+            type="file"
+            accept="audio/*,.lrc"
+            multiple
+            className="hidden"
+            onChange={handleFilesInput}
+          />
+        </label>
       </div>
 
-      {(healthPressure ||
-        libraryHealth.writeFailures > 0 ||
-        libraryHealth.estimatedDurations > 0) && (
-        /* One line: the library's own storage is a caption, not a card. The two
-           warnings below keep a row of their own only when they happen. */
-        <div className="mt-1.5 flex flex-col gap-1 text-[10.5px]">
-          {libraryHealth.storage && healthPressure && (
-            <div className="flex items-center gap-1.5 min-w-0 text-neutral-500 dark:text-neutral-400">
-              <span className="truncate font-mono tabular-nums">
-                <Database className="w-3 h-3 shrink-0 inline-block align-[-1px] mr-1" />
-                {t.lib.healthStorage
-                  .replace('{pct}', String(Math.round(healthPressure.ratio * 100)))
-                  .replace('{used}', formatBytes(libraryHealth.storage.usage))
-                  .replace('{quota}', formatBytes(libraryHealth.storage.quota))}
-              </span>
-              {healthPressure.level !== 'ok' && (
-                <span
-                  className={
-                    healthPressure.level === 'critical'
-                      ? 'shrink-0 font-semibold text-[var(--error)]'
-                      : 'shrink-0 font-semibold text-[var(--warn)]'
-                  }
-                >
-                  {healthPressure.level === 'critical'
-                    ? t.lib.healthStorageCritical
-                    : t.lib.healthStorageHigh}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={onRefreshLibraryHealth}
-                title={t.lib.healthRefresh}
-                aria-label={t.lib.healthRefresh}
-                className="ml-auto shrink-0 p-1 -m-1 rounded text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-              </button>
-            </div>
-          )}
-
-          {libraryHealth.writeFailures > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--error)]">
-              <AlertTriangle className="w-3 h-3 shrink-0" />
-              {t.lib.healthWriteFailures.replace('{n}', String(libraryHealth.writeFailures))}
-            </div>
-          )}
-
-          {libraryHealth.estimatedDurations > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--warn)]">
-              <AlertTriangle className="w-3 h-3 shrink-0" />
-              {t.lib.healthEstimatedDuration.replace(
-                '{n}',
-                String(libraryHealth.estimatedDurations)
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {bulkRefreshPendingCount > 0 && (
-        <div className="mt-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--warn)]">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            {t.lib.bulkRefreshTitle.replace('{n}', String(bulkRefreshPendingCount))}
-          </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onAcceptBulkRefresh}
-              className="px-2.5 py-1.5 rounded-lg bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
-            >
-              {t.lib.bulkRefreshAction}
-            </button>
-            <button
-              type="button"
-              onClick={onDismissBulkRefresh}
-              className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap"
-            >
-              {t.lib.bulkRefreshDismiss}
-            </button>
-          </div>
-        </div>
-      )}
-
       {importProgress && importProgress.total > 0 && (
-        <div className="mt-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#23262F]/75 px-3 py-2.5">
+        <div className="shrink-0 mt-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#23262F]/75 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#111317] dark:text-[#F3F4F6]">
               {t.lib.importProgress
@@ -681,7 +466,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )}
 
       {/* Multi-Container Playlist Bar */}
-      <div className="py-2.5 flex items-center gap-1.5 overflow-x-auto hw-scroll px-1 -mx-1">
+      {/* One navigation strip: the containers and the quick filters are the same
+          kind of chip, so they share a line that scrolls sideways. On a phone
+          the filters used to wrap into three rows above the list. */}
+      <div className="shrink-0 py-2.5 flex items-center gap-1.5 flex-nowrap overflow-x-auto hw-scroll px-1 -mx-1">
         <div className="relative shrink-0">
           <AmbientGlow
             active={activePlaylistId === 'all'}
@@ -744,6 +532,45 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <Plus className="w-3.5 h-3.5" />
           <span>{t.lib.newPlaylist}</span>
         </button>
+        <span aria-hidden="true" className="shrink-0 mx-0.5 h-5 w-px bg-black/10 dark:bg-white/15" />
+        {LIBRARY_QUICK_FILTERS.map((filter) => {
+          const active = quickFilters.includes(filter);
+          const label =
+            filter === 'missing'
+              ? t.lib.filterMissing
+              : filter === 'noCover'
+                ? t.lib.filterNoCover
+                : filter === 'favorite'
+                  ? t.lib.filterFavorite
+                  : t.lib.filterNoLyrics;
+          return (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => toggleQuickFilter(filter)}
+              aria-pressed={active}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap ${
+                active
+                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
+                  : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+        {hasViewFilter && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuickFilters([]);
+              setSearchQuery('');
+            }}
+            className="ml-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-500 hover:text-[var(--signal)] transition-colors cursor-pointer"
+          >
+            {t.lib.filterClear}
+          </button>
+        )}
       </div>
 
       {/* Inline Create Playlist Form */}
@@ -1017,7 +844,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
       {/* Reproducidas Recientemente: one line of chips instead of a card, so the
           tracks below start that much higher on a phone. */}
-      <div className="mb-2.5 flex items-center gap-2 min-w-0">
+      <div className="shrink-0 mb-2.5 flex items-center gap-2 min-w-0">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -1133,7 +960,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       </div>
 
       {/* Search + sort: a view over the container, it never reorders the queue */}
-      <div className="flex items-center gap-2 pb-2.5">
+      <div className="shrink-0 flex items-center gap-2 pb-2.5">
         <div className="relative flex-1 min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
           <input
@@ -1173,48 +1000,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </label>
       </div>
 
-      {/* Quick filters: each one narrows the same view as the search */}
-      <div className="flex flex-wrap items-center gap-1.5 pb-2.5">
-        {LIBRARY_QUICK_FILTERS.map((filter) => {
-          const active = quickFilters.includes(filter);
-          const label =
-            filter === 'missing'
-              ? t.lib.filterMissing
-              : filter === 'noCover'
-                ? t.lib.filterNoCover
-                : filter === 'favorite'
-                  ? t.lib.filterFavorite
-                  : t.lib.filterNoLyrics;
-          return (
-            <button
-              key={filter}
-              type="button"
-              onClick={() => toggleQuickFilter(filter)}
-              aria-pressed={active}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap ${
-                active
-                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
-                  : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-        {hasViewFilter && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuickFilters([]);
-              setSearchQuery('');
-            }}
-            className="ml-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-500 hover:text-[var(--signal)] transition-colors cursor-pointer"
-          >
-            {t.lib.filterClear}
-          </button>
-        )}
-      </div>
-
       {/* Drag & Drop Zone (shown in main library or when dragging files).
           Phones cannot drag files in and already import through the button, so
           it only costs height there. */}
@@ -1244,7 +1029,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         // replaced by the top spacer, and that shift made the window jump to the
         // end of the list. The spacers already keep the height stable.
         style={{ overflowAnchor: 'none' }}
-        className="lg:flex-1 lg:overflow-y-auto lg:hw-scroll space-y-1.5 px-1 py-1 -mx-1"
+        className="flex-1 min-h-0 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1"
       >
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
@@ -1255,6 +1040,22 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mx-auto">
                 {t.lib.emptyContainerDesc}
               </p>
+            )}
+            {/* An empty library on a phone has no drop zone and the header's
+                action is icon-only: the label belongs where there is nothing
+                else to press. */}
+            {!hasViewFilter && tracks.length === 0 && (
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap">
+                <FolderPlus className="w-4 h-4 shrink-0" />
+                <span>{t.lib.importAudio}</span>
+                <input
+                  type="file"
+                  accept="audio/*,.lrc"
+                  multiple
+                  className="hidden"
+                  onChange={handleFilesInput}
+                />
+              </label>
             )}
             {activePlaylist && (
               <button
