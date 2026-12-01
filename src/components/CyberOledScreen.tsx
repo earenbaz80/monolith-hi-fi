@@ -1022,42 +1022,24 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 <div className="pointer-events-none absolute -bottom-1 -right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-[var(--signal)]" />
               </motion.div>
 
-              {/* Right Column: Geometric Index Stencil + Editorial Liner Notes */}
-              <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
-                <div>
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="inline-block w-5 h-[3px] bg-[var(--signal)] -rotate-12 rounded-full shrink-0" />
-                    <span className="font-display text-2xl font-bold tracking-tight leading-none text-white relative">
-                      {track.format}
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0.5 top-1/2 w-[105%] h-[2px] bg-[#090A0C] -rotate-12 -translate-y-1/2"
-                      />
-                    </span>
-                  </div>
+              {/* Right Column: the DSP path and the two view switches.
 
-                  <div className="flex items-baseline gap-1.5 relative">
-                    <span className="font-display text-[48px] font-bold leading-[0.88] tracking-tight text-white tabular-nums">
-                      {track.indexLabel}
-                    </span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--signal)] inline-block shrink-0 mb-1" />
-                  </div>
+                  The format stencil, the 48px track number and the liner notes
+                  ("Archivo local importado …") filled this column with text the
+                  cover leaves no room for: the notes were clipped mid-sentence
+                  and the track number told a listener nothing about the music.
+                  The switches stay, wrapping onto a second line on a narrow
+                  screen instead of being cut off by the chamber. */}
+              <div className="flex-1 min-w-0 flex flex-col justify-center gap-2.5 self-stretch py-0.5">
+                <div className="font-mono text-[9px] leading-tight text-[var(--signal)] tabular-nums">
+                  {pureDirect
+                    ? t.oled.directBypass
+                    : analogWarmth
+                      ? t.oled.analogWarmth
+                      : t.oled.tenBandDsp}
                 </div>
 
-                <div className="flex items-center gap-1.5">{oledToggles}</div>
-
-                <div className="pt-2 border-t border-white/10">
-                  <p className="text-[10px] leading-[1.38] text-neutral-300 font-normal line-clamp-3">
-                    {track.notes}
-                  </p>
-                  <div className="mt-1.5 font-mono text-[9px] text-[var(--signal)] tabular-nums">
-                    {pureDirect
-                      ? t.oled.directBypass
-                      : analogWarmth
-                        ? t.oled.analogWarmth
-                        : t.oled.tenBandDsp}
-                  </div>
-                </div>
+                <div className="flex flex-wrap items-center gap-1.5">{oledToggles}</div>
               </div>
             </div>
           )}
