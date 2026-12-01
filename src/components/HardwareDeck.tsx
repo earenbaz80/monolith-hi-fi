@@ -520,9 +520,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
         <div className="relative w-[82px] h-[204px] shrink-0">
           {/* Deep recessed pocket shadow cast onto the deck surface */}
+          {/* 212, not 220: the pocket is 204 tall, so a 220 shadow hanging from
+              -8 ended 7px below the knob row and stretched the frame past the
+              viewport once its clip was gone. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -left-[136px] -top-[8px] w-[220px] h-[220px] rounded-full bg-gradient-to-r from-black/35 via-black/20 to-transparent dark:from-black/75 dark:via-black/45 blur-[6px]"
+            className="pointer-events-none absolute -left-[136px] -top-[8px] w-[220px] h-[212px] rounded-full bg-gradient-to-r from-black/35 via-black/20 to-transparent dark:from-black/75 dark:via-black/45 blur-[6px]"
           />
 
           <div
