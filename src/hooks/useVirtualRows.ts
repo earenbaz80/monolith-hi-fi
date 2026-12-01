@@ -2,10 +2,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 /**
- * One row plus the 6px gap that `space-y-1.5` puts between rows. The row itself
- * is 76px tall, which is also its `contain-intrinsic-size` in index.css.
+ * Fallback pitch and gap: one row plus the `space-y-1.5` gap between rows. The
+ * row mixes px with rem, so the real pitch moves with the system font; it is
+ * measured off the row on screen and these only cover the first paint.
  */
 export const ROW_PITCH = 82;
+export const ROW_GAP = 6;
 /** Rows rendered beyond the viewport, so fast scrolling does not show blanks. */
 const OVERSCAN = 4;
 
@@ -14,6 +16,10 @@ export interface VirtualRowsResult {
   listRef: RefObject<HTMLDivElement | null>;
   start: number;
   end: number;
+  /** Measured row plus gap, so the caller's spacers match the browser. */
+  pitch: number;
+  /** Measured gap between rows (`space-y`-style margin). */
+  gap: number;
 }
 
 /**
@@ -58,6 +64,41 @@ function visibleSlice(box: HTMLElement): { top: number; bottom: number } {
  */
 export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResult {
   const listRef = useRef<HTMLDivElement | null>(null);
+  // The pitch lives here: only the list knows the row that is actually on
+  // screen. A ref keeps `compute` from being rebuilt on every measurement.
+  const pitchRef = useRef(ROW_PITCH);
+  const gapRef = useRef(ROW_GAP);
+  const [geometry, setGeometry] = useState({ pitch: ROW_PITCH, gap: ROW_GAP });
+
+  /**
+   * The row is partly sized in rem (and its `content-visibility` placeholder is
+   * 76px), so neither a constant nor the distance between two rows is reliable
+   * on the first frame: the offsetHeight of the row in view is. The gap is that
+   * row's own margin-top, which is what `space-y` puts there.
+   */
+  const measureGeometry = useCallback((box: HTMLElement) => {
+    const first = box.querySelector<HTMLElement>('.library-row');
+    if (!first || first.offsetHeight <= 0) return;
+
+    // Tailwind's `space-y` puts the gap on every row but the last, as
+    // margin-bottom; older stacks put it as the next row's margin-top.
+    const own = getComputedStyle(first);
+    const next = first.nextElementSibling;
+    const gap =
+      Number.parseFloat(own.marginBottom) ||
+      (next && next.classList.contains('library-row')
+        ? Number.parseFloat(getComputedStyle(next).marginTop) || 0
+        : 0) ||
+      gapRef.current;
+    const pitch = first.offsetHeight + gap;
+
+    if (Math.abs(pitch - pitchRef.current) > 0.5 || Math.abs(gap - gapRef.current) > 0.5) {
+      pitchRef.current = pitch;
+      gapRef.current = gap;
+      setGeometry({ pitch, gap });
+    }
+  }, []);
+
   // The first render must already be a window: mounting the whole list once and
   // shrinking afterwards would pay the very cost this hook exists to avoid.
   const [range, setRange] = useState(() => ({
@@ -79,17 +120,23 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
     // intersection of its rect with the window and with every ancestor that
     // clips it, which holds whether the document scrolls (the list grows with
     // its content) or the box does (fixed height).
+    measureGeometry(box);
+
     const rect = box.getBoundingClientRect();
     const { top: viewportTop, bottom: viewportBottom } = visibleSlice(box);
     const visibleHeight = Math.max(0, viewportBottom - viewportTop);
     const offset = box.scrollTop + (viewportTop - rect.top);
-    const firstVisible = Math.floor(offset / ROW_PITCH);
-    const span = Math.ceil(visibleHeight / ROW_PITCH) + OVERSCAN * 2 + 1;
+    // The pitch is the measured row, not a 76px guess: with a 61px row the
+    // spacers used to claim 82 and the scrollbar overstated the list by 15px a
+    // row (and understated it at large type).
+    const pitch = pitchRef.current;
+    const firstVisible = Math.floor(offset / pitch);
+    const span = Math.ceil(visibleHeight / pitch) + OVERSCAN * 2 + 1;
     const start = Math.max(0, Math.min(Math.max(0, count - 1), firstVisible - OVERSCAN));
     const end = Math.max(start, Math.min(count, start + span));
 
     setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
-  }, [count, enabled]);
+  }, [count, enabled, measureGeometry]);
 
   // Layout effect, not effect: the first measurement must land in the same
   // commit as the rows, so the list never paints a window it then replaces.
@@ -112,5 +159,7 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
     listRef,
     start: enabled ? range.start : 0,
     end: enabled ? range.end : count,
+    pitch: geometry.pitch,
+    gap: geometry.gap,
   };
 }

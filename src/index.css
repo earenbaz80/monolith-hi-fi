@@ -462,16 +462,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 
 
 /*
- * Long libraries: rows outside the viewport skip layout and paint instead of
- * being laid out on every scroll. The intrinsic size is the measured row height
- * so the scrollbar keeps a stable length while the real rows are measured.
- */
-.library-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 76px;
-}
-
-/*
  * Height-fit layout. The console is the tallest column, so it is capped to the
  * viewport and its panel scrolls inside instead of pushing the page down; the
  * 85px is the header (65) plus the main padding (20).

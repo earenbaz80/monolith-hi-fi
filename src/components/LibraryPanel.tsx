@@ -38,11 +38,10 @@ import { Translations } from '../i18n/translations';
 import { sortLibraryTracks, type LibrarySortKey } from '../utils/librarySort';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
-import { useVirtualRows, ROW_PITCH } from '../hooks/useVirtualRows';
+import { useVirtualRows } from '../hooks/useVirtualRows';
 
 /** Above this many rows the list renders a window instead of every row. */
 const VIRTUALIZE_ABOVE = 80;
-const ROW_GAP_ABOVE = 6;
 
 interface LibraryPanelProps {
   tracks: Track[];
@@ -253,6 +252,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     listRef: trackListRef,
     start: firstVisibleRow,
     end: lastVisibleRow,
+    pitch: rowPitch,
+    gap: rowGap,
   } = useVirtualRows(displayedTracks.length, virtualizeRows);
   // The range comes from a scroll measurement, so it can be stale for a frame
   // while the list changes under it (clearing a search is the worst case).
@@ -270,11 +271,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )
     : displayedTracks.length;
   const visibleTracks = displayedTracks.slice(windowStart, windowEnd);
-  const rowsAbovePad =
-    windowStart > 0 ? windowStart * ROW_PITCH - ROW_GAP_ABOVE : 0;
+  // The spacers use the row the list measured, minus the gap that `space-y`
+  // puts after the spacer's own box.
+  const rowsAbovePad = windowStart > 0 ? windowStart * rowPitch - rowGap : 0;
   const rowsBelowPad =
     windowEnd < displayedTracks.length
-      ? (displayedTracks.length - windowEnd) * ROW_PITCH - ROW_GAP_ABOVE
+      ? (displayedTracks.length - windowEnd) * rowPitch - rowGap
       : 0;
 
   // Art is stored, not loaded: the rows in the window ask for theirs and the
@@ -382,7 +384,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       {/* Header: one line, like the bands under it. Title, scope and the
           import button share the row (the scope truncates) so the surface
           keeps its height for rows of music. */}
-      <div className="shrink-0 flex items-center gap-2 pb-2 border-b border-black/10 dark:border-white/10">
+      <div className="shrink-0 flex items-center gap-[8px] pb-[8px] border-b border-black/10 dark:border-white/10">
         <h2 className="shrink-0 font-display text-[12px] font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6]">
           {t.lib.title}
         </h2>
@@ -416,7 +418,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         <label
           aria-label={t.lib.importAudio}
           title={t.lib.importAudio}
-          className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
+          className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
         >
           <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
           <input
@@ -1122,14 +1124,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         : 'bg-white dark:bg-[#23262F] hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] text-[#111317] dark:text-[#F3F4F6]'
                     }`}
                   >
-                  <div className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-[10px] px-[12px] py-[10px]">
                     <button
                       type="button"
                       onClick={() => onSelectTrack(trk.id)}
-                      className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
+                      className="flex items-center gap-[12px] flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <div
-                        className={`relative w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
+                        className={`relative w-[40px] h-[40px] rounded-lg overflow-hidden flex items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
                           isCurrent
                             ? 'bg-[var(--signal)] text-[var(--signal-ink)] ring-2 ring-[var(--signal)]'
                             : 'bg-[#EFF1F5] dark:bg-[#171920] text-neutral-700 dark:text-neutral-300'
@@ -1162,7 +1164,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         )}
                       </div>
 
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 overflow-hidden">
                         <div className="font-semibold text-sm leading-tight">
                           <AutoScrollText text={trk.title} className="w-full" />
                         </div>
@@ -1193,7 +1195,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-[4px] shrink-0">
                       {!trk.coverUrl && (
                         <button
                           type="button"
@@ -1201,7 +1203,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           disabled={isCoverDownloading}
                           title={t.lib.downloadCoverInternet}
                           aria-label={`${t.lib.downloadCoverInternet}: ${trk.title}`}
-                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
                             isCurrent
                               ? 'text-[var(--signal)] hover:bg-white/10'
                               : 'text-[var(--signal)] hover:bg-[var(--signal)]/10'
@@ -1210,7 +1212,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           {isCoverDownloading ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <CloudDownload className="w-3.5 h-3.5" />
+                            <CloudDownload className="w-[14px] h-[14px]" />
                           )}
                         </button>
                       )}
@@ -1220,13 +1222,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         onClick={() => onOpenTrackLyrics(trk.id)}
                         title={t.lib.viewOrSearchLyrics}
                         aria-label={`${t.lib.viewOrSearchLyrics}: ${trk.title}`}
-                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
                           isCurrent
                             ? 'text-neutral-300 hover:text-white hover:bg-white/10'
                             : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
                         }`}
                       >
-                        <FileText className="w-3.5 h-3.5" />
+                        <FileText className="w-[14px] h-[14px]" />
                       </button>
 
                       <button
@@ -1237,7 +1239,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         }}
                         title={t.lib.organizeInLists}
                         aria-label={`${t.lib.organizeInLists}: ${trk.title}`}
-                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
                           isAssigning
                             ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
                             : isCurrent
@@ -1245,11 +1247,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                               : 'text-neutral-400 hover:text-[#111317] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
                         }`}
                       >
-                        <ListPlus className="w-3.5 h-3.5" />
+                        <ListPlus className="w-[14px] h-[14px]" />
                       </button>
 
                       <span
-                        className={`font-mono text-xs tabular-nums ml-0.5 ${
+                        className={`font-mono text-[11px] tabular-nums ml-0.5 ${
                           isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
                         }`}
                       >
@@ -1262,13 +1264,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           onClick={() => onToggleTrackInPlaylist(activePlaylist.id, trk.id)}
                           title={`${t.lib.removeFromList} ${activePlaylist.name}`}
                           aria-label={`${t.lib.removeFromList} ${activePlaylist.name}: ${trk.title}`}
-                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
                             isCurrent
                               ? 'text-neutral-400 hover:text-white hover:bg-white/10'
                               : 'text-neutral-400 hover:text-[var(--error)] hover:bg-black/5 dark:hover:bg-white/10'
                           }`}
                         >
-                          <FolderMinus className="w-3.5 h-3.5" />
+                          <FolderMinus className="w-[14px] h-[14px]" />
                         </button>
                       ) : (
                         trk.sourceType === 'file' && (
@@ -1276,13 +1278,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             type="button"
                             onClick={() => onRemoveTrack(trk.id)}
                             aria-label={`${t.lib.removeTrack} ${trk.title}`}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
                               isCurrent
                                 ? 'text-neutral-400 hover:text-white hover:bg-white/10'
                                 : 'text-neutral-400 hover:text-[var(--error)] hover:bg-black/5 dark:hover:bg-white/10'
                             }`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-[14px] h-[14px]" />
                           </button>
                         )
                       )}
