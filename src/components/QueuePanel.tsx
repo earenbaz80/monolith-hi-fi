@@ -205,7 +205,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onClick={() => onRemove(index)}
                       disabled={isCurrent}
                       aria-label={`${t.lib.queueRemove}: ${track.title}`}
-                      className="p-1 rounded-md text-neutral-400 hover:text-red-500 disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
+                      className="p-1 rounded-md text-neutral-400 hover:text-[var(--error)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

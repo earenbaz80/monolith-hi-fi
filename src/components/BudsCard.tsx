@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bluetooth, Loader2 } from 'lucide-react';
+import { AlertTriangle, Bluetooth, Loader2 } from 'lucide-react';
 import { useI18n } from '../context/LanguageContext';
 import type { BudsState } from '../hooks/useBuds';
 
@@ -13,7 +13,7 @@ function BatteryChip({ label, value }: { label: string; value: number | null }) 
     value === null
       ? 'text-neutral-400 dark:text-neutral-500'
       : value <= 20
-        ? 'text-red-500'
+        ? 'text-[var(--error)]'
         : 'text-[var(--signal)]';
   return (
     <div className="flex-1 min-w-0 rounded-lg border border-black/10 dark:border-white/10 px-2 py-1.5">
@@ -80,7 +80,10 @@ export function BudsCard({ buds }: BudsCardProps) {
         <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t.settings.budsNotPaired}</p>
       )}
       {buds.error && buds.error !== 'not-paired' && buds.error !== 'permission' && (
-        <p className="text-[11px] text-red-500 break-words">{buds.error}</p>
+        <p className="inline-flex items-start gap-1 text-[11px] text-[var(--error)] break-words">
+          <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+          <span>{buds.error}</span>
+        </p>
       )}
     </div>
   );

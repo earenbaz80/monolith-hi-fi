@@ -445,7 +445,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               type="button"
               onClick={onRelinkSources}
               title={t.lib.permissionAction}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn)]/12 text-[var(--warn)] border border-[var(--warn)]/40 hover:bg-[var(--warn)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
             >
               <FolderSearch className="w-3.5 h-3.5" />
               <span>{t.lib.permissionTitle}</span>
@@ -457,7 +457,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               type="button"
               onClick={onRelinkSources}
               title={t.lib.reconnectAction}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn)]/12 text-[var(--warn)] border border-[var(--warn)]/40 hover:bg-[var(--warn)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
             >
               <FolderSearch className="w-3.5 h-3.5" />
               <span>{t.lib.reconnectTitle.replace('{n}', String(pendingSourceCount))}</span>
@@ -473,7 +473,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     onRemoveMissingTracks();
                     setIsConfirmingMissingRemoval(false);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error-solid)] hover:opacity-90 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t.lib.confirm}</span>
@@ -490,7 +490,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setIsConfirmingMissingRemoval(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/40 hover:bg-red-500/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--error)]/10 text-[var(--error)] border border-[var(--error)]/40 hover:bg-[var(--error)]/20 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t.lib.missingRemoveAction.replace('{n}', String(missingTrackCount))}</span>
@@ -573,8 +573,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <span
                   className={
                     healthPressure.level === 'critical'
-                      ? 'font-semibold text-[var(--danger-ink)]'
-                      : 'font-semibold text-[var(--warn-ink)]'
+                      ? 'font-semibold text-[var(--error)]'
+                      : 'font-semibold text-[var(--warn)]'
                   }
                 >
                   {healthPressure.level === 'critical'
@@ -595,14 +595,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           )}
 
           {libraryHealth.writeFailures > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--danger-ink)]">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--error)]">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               {t.lib.healthWriteFailures.replace('{n}', String(libraryHealth.writeFailures))}
             </div>
           )}
 
           {libraryHealth.estimatedDurations > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--warn-ink)]">
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--warn)]">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               {t.lib.healthEstimatedDuration.replace(
                 '{n}',
@@ -614,8 +614,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )}
 
       {bulkRefreshPendingCount > 0 && (
-        <div className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[var(--warn-ink)]">
+        <div className="mt-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--warn)]">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             {t.lib.bulkRefreshTitle.replace('{n}', String(bulkRefreshPendingCount))}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -648,7 +649,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <button
               type="button"
               onClick={onCancelImport}
-              className="px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-600 dark:text-neutral-300 hover:text-[var(--error)] text-[11px] font-semibold transition-colors cursor-pointer min-h-[34px] whitespace-nowrap shrink-0"
             >
               {t.lib.cancel}
             </button>
@@ -913,7 +914,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           onDeletePlaylist(activePlaylist.id);
                           setConfirmDeletePlaylistId(null);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--error-solid)] hover:opacity-90 text-white text-[11px] font-semibold cursor-pointer min-h-[34px] whitespace-nowrap"
                       >
                         {t.lib.confirm}
                       </button>
@@ -931,7 +932,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       onClick={() => setConfirmDeletePlaylistId(activePlaylist.id)}
                       aria-label={`${t.lib.deleteListAria} ${activePlaylist.name}`}
                       title={t.lib.deleteListTitle}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-500 dark:text-neutral-400 hover:text-red-500 transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#EFF1F5] dark:bg-[#171920] text-neutral-500 dark:text-neutral-400 hover:text-[var(--error)] transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1410,7 +1411,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           {trk.sourceMissing && (
                             <span
                               title={t.lib.missingBadgeHint}
-                              className="shrink-0 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              className="shrink-0 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded border border-[var(--warn)]/50 bg-[var(--warn)]/10 text-[var(--warn)]"
                             >
                               {t.lib.missingBadge}
                             </span>
@@ -1491,7 +1492,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isCurrent
                               ? 'text-neutral-400 hover:text-white hover:bg-white/10'
-                              : 'text-neutral-400 hover:text-red-500 hover:bg-black/5 dark:hover:bg-white/10'
+                              : 'text-neutral-400 hover:text-[var(--error)] hover:bg-black/5 dark:hover:bg-white/10'
                           }`}
                         >
                           <FolderMinus className="w-3.5 h-3.5" />
@@ -1505,7 +1506,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                               isCurrent
                                 ? 'text-neutral-400 hover:text-white hover:bg-white/10'
-                                : 'text-neutral-400 hover:text-red-500 hover:bg-black/5 dark:hover:bg-white/10'
+                                : 'text-neutral-400 hover:text-[var(--error)] hover:bg-black/5 dark:hover:bg-white/10'
                             }`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />

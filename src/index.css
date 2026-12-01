@@ -65,15 +65,18 @@
    * accent, so a row that could not be read looked like a call to action. These
    * are the inks for light surfaces; the dark and CRT schemes below flip them.
    */
-  --warn-ink: #8a5200;
-  --danger-ink: #b42318;
+  --warn: #8a5200;
+  --error: #b42318;
+  /* Solid fill for a destructive confirm: white on it is 6.6:1 in both
+     schemes, so it does not follow the lighter dark-mode ink. */
+  --error-solid: #b42318;
 }
 
 html.dark,
 html[data-theme="phosphor"],
 html[data-theme="amber"] {
-  --warn-ink: #ffc866;
-  --danger-ink: #ff9a8a;
+  --warn: #ffc866;
+  --error: #ff9a8a;
 }
 
 :root[data-theme="phosphor"] {

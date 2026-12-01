@@ -11,13 +11,13 @@ import {
   Globe,
   Info,
   Moon,
-  Plus,
   RefreshCw,
   RotateCcw,
   Settings,
   Sliders,
   Speaker,
   Trash2,
+  AlertTriangle,
   Upload,
   X,
 } from 'lucide-react';
@@ -858,7 +858,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-describedby={lyricsAppInvalid ? lyricsAppErrorId : undefined}
                     className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111318] border font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-[var(--signal)] ${
                       lyricsAppInvalid
-                        ? 'border-red-500 dark:border-red-500'
+                        ? 'border-[var(--error)]'
                         : 'border-black/15 dark:border-white/15'
                     }`}
                   />
@@ -913,8 +913,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <p
                     id={lyricsAppErrorId}
                     role="alert"
-                    className="text-[11px] text-red-600 dark:text-red-400"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--error)]"
                   >
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
                     {t.settings.lyricsAppInvalid}
                   </p>
                 )}
@@ -1347,7 +1348,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             .replace('{settings}', String(pendingLibraryRestore.settings))}
                     </p>
                     {pendingLibraryRestore.playlistsRenamed.length > 0 && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                      <p className="text-[11px] text-[var(--warn)] leading-relaxed">
                         {t.settings.backupConfirmRenames.replace(
                           '{list}',
                           pendingLibraryRestore.playlistsRenamed
@@ -1397,7 +1398,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </p>
                 )}
                 {libraryBackupStatus.kind === 'error' && (
-                  <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">
+                  <p
+                    role="alert"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--error)]"
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
                     {t.settings.backupError}
                   </p>
                 )}
@@ -1486,7 +1491,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               onClick={() => setConfirmingFolderRemovalId(folder.id)}
                               title={t.settings.removeFolder}
                               aria-label={t.settings.removeFolder}
-                              className="p-1.5 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-[var(--error)] hover:bg-[var(--error)]/10 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1507,7 +1512,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   setConfirmingFolderRemovalId(null);
                                   onRemoveLibraryFolder(folder.id, { removeTracks: true });
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/40 hover:bg-red-500/20 text-[11px] font-semibold transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--error)]/10 text-[var(--error)] border border-[var(--error)]/40 hover:bg-[var(--error)]/20 text-[11px] font-semibold transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 {t.settings.removeFolderWithTracks}
@@ -1771,7 +1776,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </span>
                       )}
                       {updateStatus === 'error' && (
-                        <span className="text-red-500">
+                        <span className="inline-flex items-center gap-1 text-[var(--error)]">
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
                           {t.about.checkError}
                           {updateResult?.errorMessage ? ` (${updateResult.errorMessage})` : ''}
                         </span>
