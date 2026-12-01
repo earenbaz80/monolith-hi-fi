@@ -975,21 +975,6 @@ export function usePlaybackQueue({
     };
   }, [currentTrack.id, duration, getEngine, updateRecentResumePosition]);
 
-  /**
-   * Hidden panels throttle timers, so coming back to the foreground has to
-   * re-anchor the readout on the audio clock instead of waiting for the next
-   * coalesced tick to catch up.
-   */
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible' || !isPlayingRef.current) return;
-      const position = getEngine().getPosition();
-      if (position > 0) jumpTo(position);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [getEngine, jumpTo]);
-
   // Pre-buffer upcoming audio file into standby deck ahead of crossfade / track end
   const isNearEndForPreload =
     duration > 0 && currentTime >= Math.max(0, duration - Math.max(crossfadeDuration + 10, 12));

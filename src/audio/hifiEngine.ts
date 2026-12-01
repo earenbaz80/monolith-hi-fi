@@ -1699,11 +1699,6 @@ export class HiFiAudioEngine {
   /** Consecutive ticks seen with a source scheduled and a context not running. */
   private stalledTicks = 0;
 
-  /** Position of the running deck, for a resync after the app was throttled. */
-  public getPosition(): number {
-    return this.deckPosition(this.decks[this.activeDeckIndex]);
-  }
-
   public getSpectrumData(): Uint8Array {
     if (this.analyser) {
       this.analyser.getByteFrequencyData(this.frequencyData);
