@@ -1095,6 +1095,7 @@ function MonolithApp() {
   }, []);
 
   const handleDockSelectTab = (tab: ActiveTab) => {
+    setIsQueueOpen(false);
     setActiveTab(tab);
     if (tab !== 'player') {
       setDesktopConsoleTab(tab);

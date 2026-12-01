@@ -56,6 +56,10 @@
   /* Height of the phone's own status bar while it is shown; the app is edge
      to edge, so the chassis subtracts it from the viewport. */
   --app-inset-top: 0px;
+  /* Height the phone's function dock covers from the bottom of the viewport:
+     its buttons start 67px above it (measured on the SM-S921B at 338x734), plus
+     1px of air. The queue sheet stops above it so the tab bar is not covered. */
+  --app-dock-h: 68px;
   --signal: #ff4d00;
   --signal-rgb: 255, 77, 0;
   --signal-hi: #ff611a;
