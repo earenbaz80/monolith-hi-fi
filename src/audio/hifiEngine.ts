@@ -1153,6 +1153,7 @@ export class HiFiAudioEngine {
     deck.pausedAt = null;
     deck.onEnded = onEnded ?? null;
     deck.onTimeUpdate = onTimeUpdate ?? null;
+    this.stalledTicks = 0;
 
     // Natural end only: `stopSource` detaches this before stopping, so a pause
     // or a seek can never look like a track that finished.
@@ -1234,6 +1235,22 @@ export class HiFiAudioEngine {
       }
       const deck = this.decks[this.activeDeckIndex];
       if (!deck.source || !deck.buffer || !deck.onTimeUpdate) return;
+      // A suspended or interrupted context keeps the clock frozen: emitting its
+      // last value again would leave the deck printing a time that never moves
+      // while the system's media session keeps extrapolating its own. Hand the
+      // transport back as paused instead, after two ticks so a resume that is
+      // still settling is not mistaken for a stall.
+      if (this.ctx && this.ctx.state !== 'running') {
+        this.stalledTicks += 1;
+        if (this.stalledTicks >= 2) {
+          const position = this.deckPosition(deck);
+          this.stalledTicks = 0;
+          this.pause();
+          this.onClockStall?.(position);
+        }
+        return;
+      }
+      this.stalledTicks = 0;
       deck.onTimeUpdate(this.deckPosition(deck), deck.buffer.duration);
     }, POSITION_TICK_MS);
   }
@@ -1670,6 +1687,21 @@ export class HiFiAudioEngine {
       hatGain.connect(targetBus);
       noise.start(now);
     }
+  }
+
+  /**
+   * Called when the audio graph stops running under a live source (the OS
+   * suspended or interrupted the context): the transport has to stop pretending
+   * it is playing, because `ctx.currentTime` no longer advances.
+   */
+  public onClockStall: ((position: number) => void) | null = null;
+
+  /** Consecutive ticks seen with a source scheduled and a context not running. */
+  private stalledTicks = 0;
+
+  /** Position of the running deck, for a resync after the app was throttled. */
+  public getPosition(): number {
+    return this.deckPosition(this.decks[this.activeDeckIndex]);
   }
 
   public getSpectrumData(): Uint8Array {
