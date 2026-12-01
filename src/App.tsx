@@ -1542,7 +1542,7 @@ function MonolithApp() {
                       <div className="px-3.5 py-2.5 bg-[#F2F3F5] dark:bg-[#191B22] border-t border-black/10 dark:border-white/10 flex items-center justify-between gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setActiveTab('player')}
+                          onClick={() => handleDockSelectTab('player')}
                           className="px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] text-white text-xs font-semibold min-h-[40px] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {t.app.deck}
@@ -1560,7 +1560,7 @@ function MonolithApp() {
                                 />
                                 <button
                                   type="button"
-                                  onClick={() => setActiveTab(tab)}
+                                  onClick={() => handleDockSelectTab(tab)}
                                   className={`relative z-10 px-2.5 py-2 rounded-xl text-xs font-semibold min-h-[40px] whitespace-nowrap transition-colors cursor-pointer ${
                                     isTabActive
                                       ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
