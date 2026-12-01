@@ -1,9 +1,11 @@
 import { Track } from '../types/audio';
 
 const DB_NAME = 'monolith-hifi-library';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = 'localTracks';
 const FOLDERS_STORE_NAME = 'libraryFolders';
+/** Cover bytes, one entry per distinct picture instead of one per track. */
+const COVERS_STORE_NAME = 'coverArt';
 
 export type LibraryFolderKind = 'handle' | 'directory' | 'path';
 
@@ -32,7 +34,10 @@ export interface PersistedLocalTrackRecord {
    * from the directory handle instead of being duplicated into the database.
    */
   audioBlob?: Blob;
+  /** Legacy: covers used to be copied into every record. */
   coverBlob?: Blob;
+  /** Content key of this track's picture in the cover store. */
+  coverKey?: string;
   coverRemoteUrl?: string;
   track: Omit<Track, 'objectUrl' | 'coverUrl'>;
 }
@@ -57,6 +62,9 @@ function openLibraryDb(): Promise<IDBDatabase | null> {
         if (!db.objectStoreNames.contains(FOLDERS_STORE_NAME)) {
           const folderStore = db.createObjectStore(FOLDERS_STORE_NAME, { keyPath: 'id' });
           folderStore.createIndex('addedAt', 'addedAt', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(COVERS_STORE_NAME)) {
+          db.createObjectStore(COVERS_STORE_NAME, { keyPath: 'key' });
         }
       };
 
@@ -152,14 +160,16 @@ export async function loadAllLocalTracks(): Promise<Track[]> {
         for (const rec of records) {
           if (!rec || !rec.track) continue;
           const objectUrl = rec.audioBlob ? URL.createObjectURL(rec.audioBlob) : undefined;
-          const coverUrl = rec.coverBlob
-            ? URL.createObjectURL(rec.coverBlob)
-            : rec.coverRemoteUrl;
+          // Stored art is not turned into a URL here: thousands of them at once
+          // is the memory bill that used to kill the renderer. The rows that
+          // are actually on screen ask for theirs.
+          const coverUrl = rec.coverRemoteUrl;
           hydrated.push({
             ...rec.track,
             sourceType: 'file',
             objectUrl,
             coverUrl,
+            localCoverKey: rec.coverKey,
           });
         }
         db.close();
@@ -358,29 +368,113 @@ export async function hasLocalTrackCover(id: string): Promise<boolean> {
     const getReq = store.get(id);
     getReq.onsuccess = () => {
       const record = getReq.result as PersistedLocalTrackRecord | undefined;
-      found = Boolean(record?.coverBlob);
+      found = Boolean(record?.coverBlob || record?.coverKey);
     };
   });
   return found;
 }
 
 /**
- * Stores the bytes of an online cover next to the track record, the same way
- * the audio blob is stored, so the library does not depend on the network.
- * Stored bytes win: asking twice for the same cover never rewrites the image.
+ * Content key of a picture: the same image on every track of an album is one
+ * entry, so a 14k-track library does not store its art fourteen thousand times.
+ */
+async function coverKeyFor(blob: Blob): Promise<string> {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    // No SubtleCrypto (or an unreadable blob): size and type still group the
+    // copies of one album together, which is what the key is for.
+    return `len-${blob.size}-${blob.type || 'image'}`;
+  }
+}
+
+/**
+ * Stores the bytes of a cover, the same way the audio blob is stored, so the
+ * library does not depend on the network or on the file still being there.
+ * The picture is written once per content key; records only point at it.
  */
 export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boolean> {
-  let stored = false;
-  await runTrackTransaction('readwrite', (store) => {
-    const getReq = store.get(id);
-    getReq.onsuccess = () => {
-      const existing = getReq.result as PersistedLocalTrackRecord | undefined;
-      if (!existing) return;
-      if (!existing.coverBlob) store.put({ ...existing, coverBlob: blob });
-      stored = true;
-    };
+  if (blob.size === 0) return false;
+  const key = await coverKeyFor(blob);
+  const db = await openLibraryDb();
+  if (!db) return false;
+
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction([STORE_NAME, COVERS_STORE_NAME], 'readwrite');
+      const tracks = tx.objectStore(STORE_NAME);
+      const covers = tx.objectStore(COVERS_STORE_NAME);
+      const getReq = tracks.get(id);
+      getReq.onsuccess = () => {
+        const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+        if (!existing) return;
+        if (existing.coverKey === key && !existing.coverBlob) return;
+        covers.put({ key, blob });
+        tracks.put({ ...existing, coverKey: key, coverBlob: undefined });
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
   });
-  return stored;
+}
+
+/** The stored picture of a track, or null when it has none yet. */
+export async function loadLocalTrackCover(id: string): Promise<Blob | null> {
+  const db = await openLibraryDb();
+  if (!db) return null;
+
+  return new Promise<Blob | null>((resolve) => {
+    let settled = false;
+    const answer = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(blob);
+    };
+    try {
+      const tx = db.transaction([STORE_NAME, COVERS_STORE_NAME], 'readonly');
+      const getReq = tx.objectStore(STORE_NAME).get(id);
+      getReq.onsuccess = () => {
+        const record = getReq.result as PersistedLocalTrackRecord | undefined;
+        if (record?.coverBlob) {
+          answer(record.coverBlob);
+          return;
+        }
+        if (!record?.coverKey) {
+          answer(null);
+          return;
+        }
+        const artReq = tx.objectStore(COVERS_STORE_NAME).get(record.coverKey);
+        artReq.onsuccess = () => {
+          const art = artReq.result as { blob?: Blob } | undefined;
+          answer(art?.blob ?? null);
+        };
+        artReq.onerror = () => answer(null);
+      };
+      getReq.onerror = () => answer(null);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+      tx.onabort = () => db.close();
+    } catch {
+      db.close();
+      answer(null);
+    }
+  });
 }
 
 export async function deleteLocalTrack(id: string): Promise<void> {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
@@ -96,6 +96,8 @@ interface LibraryPanelProps {
   onPlayNext: (trackId: string) => void;
   /** Appends the track to the end of the queue. */
   onAddToQueue: (trackId: string) => void;
+  /** Asks the library for the stored art of the rows about to render. */
+  onRevealCovers?: (trackIds: string[]) => void;
   /** Counts of the failures the import cannot show in place. */
   libraryHealth: LibraryHealth;
   onRefreshLibraryHealth: () => void;
@@ -166,6 +168,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDownloadAllMissingCovers,
   onDownloadAllMissingLyrics,
   onOpenTrackLyrics,
+  onRevealCovers,
   pendingSourceCount,
   libraryPermissionPending,
   bulkRefreshPendingCount,
@@ -315,6 +318,19 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     windowEnd < displayedTracks.length
       ? (displayedTracks.length - windowEnd) * ROW_PITCH - ROW_GAP_ABOVE
       : 0;
+
+  // Art is stored, not loaded: the rows in the window ask for theirs and the
+  // rest of the library costs nothing.
+  useEffect(() => {
+    if (!onRevealCovers) return;
+    const ids: string[] = [];
+    const end = Math.min(windowEnd, displayedTracks.length);
+    for (let i = windowStart; i < end; i += 1) {
+      const trk = displayedTracks[i];
+      if (trk && !trk.coverUrl) ids.push(trk.id);
+    }
+    if (ids.length > 0) onRevealCovers(ids);
+  }, [displayedTracks, onRevealCovers, windowEnd, windowStart]);
 
   const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
   const missingCoversCount = displayedTracks.filter((t) => !t.coverUrl).length;

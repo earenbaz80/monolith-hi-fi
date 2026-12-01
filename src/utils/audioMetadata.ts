@@ -4,6 +4,8 @@ export interface ExtractedAudioMetadata {
   album?: string;
   coverUrl?: string;
   coverBlob?: Blob;
+  /** Size of the embedded picture, even when no Blob was created for it. */
+  coverBytes?: number;
   lyrics?: string;
   syncedLyrics?: string;
 }
@@ -113,13 +115,28 @@ export function parseFilenameArtistTitle(filename: string): { artist?: string; t
   return { title: base || filename };
 }
 
-export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMetadata> {
+/**
+ * ID3v2 frames of an audio header, as plain bytes.
+ *
+ * The browser turns any Blob it is handed above a small quota into a file in
+ * blob_storage; a tag pass over thousands of files handed it one per file and
+ * grew that folder to gigabytes. This entry point keeps the pass on typed
+ * arrays the whole way.
+ */
+export function parseId3Metadata(
+  bytes: Uint8Array,
+  options: {
+    /**
+     * Largest cover worth turning into a Blob. A browser keeps every object URL
+     * it hands out, so a pass over a library with art in every file needs a
+     * ceiling; omit it for a single file, which has no such budget.
+     */
+    maxCoverBytes?: number;
+  } = {}
+): ExtractedAudioMetadata {
   const result: ExtractedAudioMetadata = {};
 
   try {
-    const slice = await file.slice(0, 2 * 1024 * 1024).arrayBuffer();
-    const bytes = new Uint8Array(slice);
-
     if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) {
       return result;
     }
@@ -196,7 +213,7 @@ export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMe
             }
           }
         }
-      } else if (frameId === 'APIC' && !result.coverUrl) {
+      } else if (frameId === 'APIC' && result.coverBytes === undefined) {
         const encoding = bytes[start];
         let p = start + 1;
         let mime = '';
@@ -207,10 +224,15 @@ export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMe
         p++; // skip picture type byte
         p = findNullTerminator(bytes.subarray(0, end), p, encoding);
         if (p < end) {
-          const imgBytes = bytes.slice(p, end);
-          const blob = new Blob([imgBytes], { type: mime || 'image/jpeg' });
-          result.coverBlob = blob;
-          result.coverUrl = URL.createObjectURL(blob);
+          result.coverBytes = end - p;
+          const allowed =
+            options.maxCoverBytes === undefined || result.coverBytes <= options.maxCoverBytes;
+          if (allowed) {
+            const imgBytes = bytes.slice(p, end);
+            const blob = new Blob([imgBytes], { type: mime || 'image/jpeg' });
+            result.coverBlob = blob;
+            result.coverUrl = URL.createObjectURL(blob);
+          }
         }
       }
 
@@ -221,4 +243,14 @@ export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMe
   }
 
   return result;
+}
+
+/** Tags of a file whose first two mebibytes are available as bytes. */
+export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMetadata> {
+  try {
+    const slice = await file.slice(0, 2 * 1024 * 1024).arrayBuffer();
+    return parseId3Metadata(new Uint8Array(slice));
+  } catch {
+    return {};
+  }
 }

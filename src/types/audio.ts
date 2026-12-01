@@ -30,6 +30,8 @@ export interface Track {
   notes: string;
   coverUrl?: string;
   coverSource?: 'local' | 'online';
+  /** Content key of the art the library keeps for this track. */
+  localCoverKey?: string;
   lyrics?: string;
   syncedLyrics?: string;
   lyricsSource?: 'offline' | 'online';

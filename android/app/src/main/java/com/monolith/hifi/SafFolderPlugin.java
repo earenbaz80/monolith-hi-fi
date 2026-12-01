@@ -4,9 +4,14 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.database.Cursor;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.util.Base64;
+import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
 
@@ -45,6 +50,9 @@ import java.util.Map;
 @CapacitorPlugin(name = "SafFolder")
 public class SafFolderPlugin extends Plugin {
 
+  /** Temporary: logcat tag for the page timings of a folder walk. */
+  private static final String TAG = "SafFolder";
+
   /** Extensions the library understands; the folder may hold anything else. */
   private static final String[] AUDIO_EXTENSIONS = {
     "mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "wma", "mp4", "m4b", "ape"
@@ -74,6 +82,16 @@ public class SafFolderPlugin extends Plugin {
   private final AtomicLong copiedSincePrune = new AtomicLong();
 
   private static final int MAX_BASE64_BYTES = 64 * 1024 * 1024;
+
+  /**
+   * Header ceiling for a tag read. An ID3v2 tag carries the cover art, and a
+   * 1000 px JPEG fits well inside a mebibyte; the container headers the page
+   * parses live in the first 256 KiB.
+   */
+  private static final int MAX_HEAD_BYTES = 1024 * 1024;
+
+  /** MediaFormat keeps the key private; the track format still holds the value. */
+  private static final String KEY_BITS_PER_SAMPLE = "bits-per-sample";
   private static final int DEFAULT_PAGE_SIZE = 300;
 
   /**
@@ -158,6 +176,11 @@ public class SafFolderPlugin extends Plugin {
     int limit = Math.max(1, call.getInt("limit", DEFAULT_PAGE_SIZE));
     Uri tree = Uri.parse(raw);
 
+    // Temporary measurement: each page is timed where it runs, not inferred
+    // from the gap between the calls the page makes.
+    long startedAt = SystemClock.elapsedRealtime();
+    Log.i(TAG, "listFolder start offset=" + offset + " limit=" + limit + " uri=" + raw);
+
     new Thread(() -> {
       try {
         List<JSObject> entries;
@@ -184,10 +207,20 @@ public class SafFolderPlugin extends Plugin {
         out.put("offset", offset);
         out.put("entries", page);
         out.put("done", finished);
+        Log.i(
+          TAG,
+          "listFolder end offset=" + offset
+            + " entries=" + entries.size()
+            + " total=" + total
+            + " done=" + finished
+            + " ms=" + (SystemClock.elapsedRealtime() - startedAt)
+        );
         call.resolve(out);
       } catch (SecurityException e) {
+        Log.w(TAG, "listFolder offset=" + offset + " permission lost after " + (SystemClock.elapsedRealtime() - startedAt) + "ms");
         call.reject("Permission lost", "PERMISSION_LOST");
       } catch (Exception e) {
+        Log.w(TAG, "listFolder offset=" + offset + " failed after " + (SystemClock.elapsedRealtime() - startedAt) + "ms: " + e);
         call.reject(e.getMessage() == null ? "Listing failed" : e.getMessage());
       }
     }, "SafFolderList").start();
@@ -283,6 +316,207 @@ public class SafFolderPlugin extends Plugin {
   }
 
   /**
+   * Tags without copying the file: the page gets the head of the document plus
+   * the fields the platform already decoded.
+   *
+   * The tag pass used to call readFile for every track, which fetched the whole
+   * file into the WebView; over a library of hi-res files the renderer's
+   * blob_storage grew to gigabytes until the system killed it. Tags live in the
+   * first few hundred kilobytes, so only those cross the bridge.
+   */
+  @PluginMethod
+  public void readFileHead(PluginCall call) {
+    String rawTree = call.getString("uri");
+    String documentId = call.getString("documentId");
+    if (rawTree == null || documentId == null) {
+      call.reject("Missing uri or documentId");
+      return;
+    }
+    Object requestedMax = call.getData().opt("maxBytes");
+    int cap = requestedMax instanceof Number && ((Number) requestedMax).intValue() > 0
+      ? Math.min(((Number) requestedMax).intValue(), MAX_HEAD_BYTES)
+      : MAX_HEAD_BYTES;
+    // Same reason as readFile: a dozen reads in flight must not hold a thread
+    // the window waits on.
+    startLowPriority("SafFolderHead", () -> readHead(call, rawTree, documentId, cap));
+  }
+
+  /** Body of readFileHead, already off the bridge thread. */
+  private void readHead(PluginCall call, String rawTree, String documentId, int cap) {
+    try {
+      Uri document = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(rawTree), documentId);
+      ContentResolver resolver = getContext().getContentResolver();
+      JSObject ret = new JSObject();
+      try (InputStream in = resolver.openInputStream(document)) {
+        if (in == null) {
+          call.reject("Cannot open document");
+          return;
+        }
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream(Math.min(cap, 64 * 1024));
+        byte[] chunk = new byte[64 * 1024];
+        int total = 0;
+        int read;
+        while (total < cap) {
+          read = in.read(chunk, 0, Math.min(chunk.length, cap - total));
+          if (read == -1) break;
+          buffer.write(chunk, 0, read);
+          total += read;
+        }
+        ret.put("data", Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP));
+        ret.put("headBytes", total);
+      }
+      appendPlatformTags(resolver, document, ret);
+      call.resolve(ret);
+    } catch (SecurityException e) {
+      call.reject("Permission lost", "PERMISSION_LOST");
+    } catch (Exception e) {
+      call.reject(e.getMessage() == null ? "Read failed" : e.getMessage());
+    }
+  }
+
+  /**
+   * Cover art of a document, read by the platform.
+   *
+   * The tag pass only sees the first megabyte of a file, and a cover frame can
+   * end well past it (a 2 MB scan is common), so the page never got that art.
+   * The platform walks the tags to the picture itself, with no copy of the audio.
+   */
+  @PluginMethod
+  public void readEmbeddedPicture(PluginCall call) {
+    String rawTree = call.getString("uri");
+    String documentId = call.getString("documentId");
+    if (rawTree == null || documentId == null) {
+      call.reject("Missing uri or documentId");
+      return;
+    }
+    startLowPriority("SafFolderArt", () -> readPicture(call, rawTree, documentId));
+  }
+
+  /** Body of readEmbeddedPicture, already off the bridge thread. */
+  private void readPicture(PluginCall call, String rawTree, String documentId) {
+    MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+    try {
+      Uri document = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(rawTree), documentId);
+      retriever.setDataSource(getContext(), document);
+      byte[] art = retriever.getEmbeddedPicture();
+      JSObject ret = new JSObject();
+      if (art == null || art.length == 0) {
+        // No picture in this file: an answer, not an error, so the page does
+        // not ask again on every render.
+        ret.put("data", "");
+        call.resolve(ret);
+        return;
+      }
+      ret.put("data", Base64.encodeToString(art, Base64.NO_WRAP));
+      ret.put("size", art.length);
+      ret.put("mime", sniffImageMime(art));
+      call.resolve(ret);
+    } catch (SecurityException e) {
+      call.reject("Permission lost", "PERMISSION_LOST");
+    } catch (Exception e) {
+      call.reject(e.getMessage() == null ? "Read failed" : e.getMessage());
+    } finally {
+      try {
+        retriever.release();
+      } catch (Exception ignored) {
+        // Nothing left to free.
+      }
+    }
+  }
+
+  /** Type of an image from its first bytes; the tags rarely state it. */
+  private static String sniffImageMime(byte[] bytes) {
+    if (bytes.length >= 3
+      && (bytes[0] & 0xFF) == 0xFF
+      && (bytes[1] & 0xFF) == 0xD8
+      && (bytes[2] & 0xFF) == 0xFF) {
+      return "image/jpeg";
+    }
+    if (bytes.length >= 8
+      && (bytes[0] & 0xFF) == 0x89
+      && bytes[1] == 'P'
+      && bytes[2] == 'N'
+      && bytes[3] == 'G') {
+      return "image/png";
+    }
+    if (bytes.length >= 12
+      && bytes[0] == 'R'
+      && bytes[1] == 'I'
+      && bytes[2] == 'F'
+      && bytes[3] == 'F'
+      && bytes[8] == 'W'
+      && bytes[9] == 'E'
+      && bytes[10] == 'B'
+      && bytes[11] == 'P') {
+      return "image/webp";
+    }
+    return "image/jpeg";
+  }
+
+  /**
+   * Duration and the fields a header may not carry (FLAC, Ogg, MP4): the
+   * platform already reads them, so the page does not have to decode a file it
+   * did not copy.
+   */
+  private void appendPlatformTags(ContentResolver resolver, Uri document, JSObject ret) {
+    MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+    try {
+      retriever.setDataSource(getContext(), document);
+      putIfPresent(ret, "durationMs", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+      putIfPresent(ret, "title", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE));
+      putIfPresent(ret, "artist", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST));
+      putIfPresent(ret, "album", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM));
+    } catch (Exception ignored) {
+      // A container the platform cannot open still has its header bytes.
+    } finally {
+      try {
+        retriever.release();
+      } catch (Exception ignored) {
+        // Nothing left to free.
+      }
+    }
+    MediaExtractor extractor = new MediaExtractor();
+    try {
+      extractor.setDataSource(getContext(), document, null);
+      if (extractor.getTrackCount() > 0) {
+        MediaFormat format = extractor.getTrackFormat(0);
+        if (format.containsKey(MediaFormat.KEY_MIME)) {
+          putIfPresent(ret, "mime", format.getString(MediaFormat.KEY_MIME));
+        }
+        if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+          ret.put("sampleRate", format.getInteger(MediaFormat.KEY_SAMPLE_RATE));
+        }
+        if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+          ret.put("channels", format.getInteger(MediaFormat.KEY_CHANNEL_COUNT));
+        }
+        // Only some decoders fill it: the page keeps the depth it parses from
+        // the header when this is missing.
+        if (format.containsKey(KEY_BITS_PER_SAMPLE)) {
+          ret.put("bitsPerSample", format.getInteger(KEY_BITS_PER_SAMPLE));
+        }
+      }
+    } catch (Exception ignored) {
+      // Not fatal: the header the page parsed is the fallback.
+    } finally {
+      extractor.release();
+    }
+  }
+
+  /** Metadata comes back as strings; only a numeric one is worth a number. */
+  private void putIfPresent(JSObject target, String key, String value) {
+    if (value == null || value.isEmpty()) return;
+    if (key.equals("durationMs")) {
+      try {
+        target.put(key, Long.parseLong(value.trim()));
+      } catch (NumberFormatException ignored) {
+        // A duration that is not a number is no duration.
+      }
+      return;
+    }
+    target.put(key, value);
+  }
+
+  /**
    * Trims the cache of copied documents down to `maxBytes`, oldest first.
    *
    * Every tag pass and every playback copies the whole file there and nothing
@@ -299,8 +533,18 @@ public class SafFolderPlugin extends Plugin {
       ? ((Number) requested).longValue()
       : CACHE_MAX_BYTES;
     new Thread(() -> {
+      long startedAt = SystemClock.elapsedRealtime();
       try {
-        call.resolve(pruneCacheDir(cap));
+        JSObject out = pruneCacheDir(cap);
+        // Temporary: the launch prune has to stay invisible in the startup time.
+        Log.i(
+          TAG,
+          "pruneCache ms=" + (SystemClock.elapsedRealtime() - startedAt)
+            + " removed=" + out.optInt("removed", 0)
+            + " freed=" + out.optInt("freed", 0)
+            + " left=" + out.optInt("bytes", 0)
+        );
+        call.resolve(out);
       } catch (Exception e) {
         call.reject(e.getMessage() == null ? "Prune failed" : e.getMessage());
       }

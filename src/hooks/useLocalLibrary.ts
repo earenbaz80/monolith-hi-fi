@@ -23,10 +23,12 @@ import {
   deleteUnseenLocalTracks,
   loadAllLocalTracks,
   loadLibraryFolders,
+  loadLocalTrackCover,
   markLocalTracksSeen,
   saveLocalTracksBatch,
   saveLibraryFolder,
   saveLocalTrack,
+  saveLocalTrackCover,
   updateLocalTrackMetadata,
   updateLocalTrackMetadataBatch,
   type LibraryFolderRecord,
@@ -38,7 +40,9 @@ import {
   isSafLyricsEntry,
   pickSafFolder,
   pruneSafFileCache,
+  readSafEmbeddedPicture,
   readSafFile,
+  readSafFileHead,
   releaseSafFolder,
   safEntrySignature,
   safFolderAvailable,
@@ -96,15 +100,17 @@ import {
   detectAudioFormat,
   formatBitDepthLabel,
   formatSampleRateLabel,
+  parseAudioFormatHeader,
   readAudioFormat,
+  type AudioFormatInfo,
 } from '../utils/audioFormat';
 import {
   extractAudioMetadata,
   parseFilenameArtistTitle,
+  parseId3Metadata,
   stripLrcTimestamps,
 } from '../utils/audioMetadata';
 import { measureAudioFileLoudness } from '../utils/loudnessAnalyzer';
-import { probeAudioDuration } from '../utils/audioDuration';
 import {
   estimateStorageUsage,
   requestPersistentStorage,
@@ -136,11 +142,23 @@ const SAF_PROMOTE_BATCH = 50;
  */
 const SAF_TAG_CONCURRENCY = 12;
 
+/**
+ * Cover art a tag pass may keep alive. An object URL is never collected while
+ * the track holds it, so art in every one of thousands of files would grow the
+ * renderer's blob_storage without bound; past this, a track keeps its tags and
+ * falls back to the placeholder or the online cover.
+ */
+const SAF_COVER_BUDGET_BYTES = 64 * 1024 * 1024;
+
 /** What reading one SAF file produces: a patch, not a database write. */
 interface SafTrackPromotion {
   id: string;
   patch: LocalTrackPatch;
   coverUrl?: string;
+  /** Art the library keeps for the track, whether or not a URL was taken. */
+  coverBlob?: Blob;
+  /** Bytes held by that cover, so a pass can stop taking new ones. */
+  coverBytes?: number;
 }
 
 export interface SafScanProgress {
@@ -455,13 +473,74 @@ export function useLocalLibrary({
     };
   }, [isPlayingRef]);
 
-  // Local files whose folder permission expired: they need a rescan to play.
-  // Missing files are excluded: no permission grants them back, so offering
-  // "reconnect" for them would promise something a rescan cannot deliver.
-  const pendingSourceCount = useMemo(
-    () => tracks.filter((t) => t.sourceType === 'file' && !t.objectUrl && !t.sourceMissing).length,
-    [tracks]
+  // Local files whose folder is no longer linked: they need a rescan to play.
+  // A file that is merely not loaded into this session is not one of them, and
+  // missing files are excluded too: no permission grants those back.
+  const linkedFolderIds = useMemo(
+    () => new Set(libraryFolders.map((folder) => folder.id)),
+    [libraryFolders]
   );
+  const pendingSourceCount = useMemo(
+    () =>
+      tracks.filter(
+        (t) =>
+          t.sourceType === 'file' &&
+          !t.sourceMissing &&
+          (!t.sourceFolderId || !linkedFolderIds.has(t.sourceFolderId))
+      ).length,
+    [linkedFolderIds, tracks]
+  );
+
+  /**
+   * Art for the tracks the interface is showing right now.
+   *
+   * The library keeps one copy of each picture, and a cover becomes an object
+   * URL only when a row or the deck asks for it: restoring fourteen thousand of
+   * them at launch is the memory bill that used to kill the renderer.
+   */
+  const revealedCoverIdsRef = useRef(new Set<string>());
+  const revealingCoverIdsRef = useRef(new Set<string>());
+  const revealLocalCovers = useCallback((ids: string[]) => {
+    for (const id of ids) {
+      if (revealedCoverIdsRef.current.has(id) || revealingCoverIdsRef.current.has(id)) continue;
+      const track = tracksRef.current.find((trk) => trk.id === id);
+      if (!track || track.coverUrl || track.sourceType !== 'file') continue;
+      revealingCoverIdsRef.current.add(id);
+      void (async () => {
+        try {
+          let blob = await loadLocalTrackCover(id);
+          if (!blob) {
+            const folder = libraryFoldersRef.current.find(
+              (entry) => entry.id === track.sourceFolderId
+            );
+            if (!folder?.nativeTreeUri || !track.nativeDocumentId || !track.fileName) return;
+            blob = await readSafEmbeddedPicture(folder.nativeTreeUri, {
+              documentId: track.nativeDocumentId,
+              name: track.fileName,
+            }).catch(() => null);
+            if (!blob) {
+              // The file really has no art: asking again on every render would
+              // cost a native read per row, so this one is settled.
+              revealedCoverIdsRef.current.add(id);
+              return;
+            }
+            void saveLocalTrackCover(id, blob);
+          }
+          revealedCoverIdsRef.current.add(id);
+          const coverUrl = URL.createObjectURL(blob);
+          setTracks((prev) =>
+            prev.map((trk) =>
+              trk.id === id ? { ...trk, coverUrl, coverSource: 'local' as const } : trk
+            )
+          );
+        } catch {
+          // A file with no art stays without one; the next visit retries.
+        } finally {
+          revealingCoverIdsRef.current.delete(id);
+        }
+      })();
+    }
+  }, []);
 
   /** Tracks the last rescan could not find; they can be dropped in one step. */
   const missingTrackIds = useMemo(() => selectMissingTrackIds(tracks), [tracks]);
@@ -1189,55 +1268,77 @@ export function useLocalLibrary({
   );
 
   /**
-   * Phase 2 of a SAF scan, one file: reads it, takes its tags and leaves the
-   * bytes out of the database. It writes nothing itself: the caller batches the
-   * patches, so a pass over thousands of files is not a transaction and a
-   * render per file.
+   * Phase 2 of a SAF scan, one file: reads its tags from the head of the
+   * document and leaves the audio where it is. It writes nothing itself: the
+   * caller batches the patches, so a pass over thousands of files is not a
+   * transaction and a render per file.
+   *
+   * The head is bounded (SAF_HEAD_BYTES). Copying whole files through the bridge
+   * for their tags filled the WebView's blob_storage with a mirror of the
+   * library, and the system killed the renderer in the middle of a scan.
    */
   const readSafTrackTags = useCallback(
-    async (folder: LibraryFolderRecord, track: Track): Promise<SafTrackPromotion | null> => {
+    async (
+      folder: LibraryFolderRecord,
+      track: Track,
+      coverBudgetBytes: number
+    ): Promise<SafTrackPromotion | null> => {
       if (!folder.nativeTreeUri || !track.nativeDocumentId || !track.fileName) return null;
       try {
-        const file = await readSafFile(folder.nativeTreeUri, {
+        const head = await readSafFileHead(folder.nativeTreeUri, {
           documentId: track.nativeDocumentId,
           name: track.fileName,
         });
-        const objectUrl = URL.createObjectURL(file);
-        try {
-          let duration = 0;
-          try {
-            duration = (await probeAudioDuration(objectUrl)) ?? 0;
-          } catch {
-            duration = 0;
-          }
-          const [meta, formatInfo] = await Promise.all([
-            extractAudioMetadata(file),
-            readAudioFormat(file),
-          ]);
-          const nativeRate = formatInfo?.sampleRate ?? null;
-          const patch: LocalTrackPatch = {
-            title: (meta.title || track.title).toUpperCase(),
-            artist: (meta.artist || track.artist).toUpperCase(),
-            album: (meta.album || track.album).toUpperCase(),
-            duration: duration > 0 ? duration : track.duration || 180,
-            durationEstimated: duration > 0 ? undefined : true,
-            format: formatInfo?.format ?? track.format,
-            sampleRate: formatSampleRateLabel(nativeRate) ?? track.sampleRate,
-            bitDepth: formatBitDepthLabel(formatInfo) ?? track.bitDepth,
-            sourceSampleRate: nativeRate ?? undefined,
-            coverSource: meta.coverUrl ? 'local' : undefined,
-            lyrics: meta.lyrics ?? track.lyrics,
-            syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
-            lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
-            tagStatus: 1,
-            sourceMissing: false,
-          };
-          return { id: track.id, patch, coverUrl: meta.coverUrl };
-        } finally {
-          // The pass only reads tags: holding this URL alive made the WebView
-          // write every audio file into blob_storage, a mirror of the library.
-          URL.revokeObjectURL(objectUrl);
-        }
+        // Bytes straight into the parsers: a File here would be stored in
+        // blob_storage, one per track, and that is what killed the renderer.
+        const meta = parseId3Metadata(head.bytes, { maxCoverBytes: coverBudgetBytes });
+        const formatInfo = parseAudioFormatHeader(head.bytes);
+        // The header decides the container and its depth; the platform reader
+        // covers what a header may not carry (a FLAC without ID3, an Ogg).
+        const nativeRate = formatInfo?.sampleRate ?? head.sampleRate ?? null;
+        const nativeFormat: AudioFormatInfo | null =
+          formatInfo ??
+          (nativeRate !== null || head.bitsPerSample !== null
+            ? {
+                format: detectAudioFormat(track.fileName),
+                sampleRate: nativeRate ?? 0,
+                bitDepth: head.bitsPerSample,
+              }
+            : null);
+        const duration = head.duration ?? 0;
+        // Only what the head already carried: reading the picture of every file
+        // here would put a native read in front of each of fourteen thousand
+        // tracks. The art of a track is read when its row is actually shown.
+        const coverBlob = meta.coverBlob ?? undefined;
+        const patch: LocalTrackPatch = {
+          title: (meta.title || head.tags.title || track.title).toUpperCase(),
+          artist: (meta.artist || head.tags.artist || track.artist).toUpperCase(),
+          album: (meta.album || head.tags.album || track.album).toUpperCase(),
+          duration: duration > 0 ? duration : track.duration || 180,
+          durationEstimated: duration > 0 ? undefined : true,
+          format: nativeFormat?.format ?? track.format,
+          sampleRate: formatSampleRateLabel(nativeRate) ?? track.sampleRate,
+          bitDepth: formatBitDepthLabel(nativeFormat) ?? track.bitDepth,
+          sourceSampleRate: nativeRate ?? undefined,
+          coverSource: coverBlob ? 'local' : undefined,
+          lyrics: meta.lyrics ?? track.lyrics,
+          syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
+          lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
+          tagStatus: 1,
+          sourceMissing: false,
+        };
+        // A URL is only kept while this pass still has room for one: the track
+        // would hold it for the whole session. The bytes are stored either way.
+        const coverUrl =
+          meta.coverUrl ??
+          (coverBlob && coverBudgetBytes > 0 ? URL.createObjectURL(coverBlob) : undefined);
+        return {
+          id: track.id,
+          patch,
+          coverUrl,
+          coverBlob,
+          coverBytes: coverBlob?.size,
+        };
       } catch {
         // Unreadable file: it stays at tag_status 0 and the next scan retries.
         return null;
@@ -1412,7 +1513,10 @@ export function useLocalLibrary({
               done.map((promotion) => ({ id: promotion.id, patch: promotion.patch }))
             );
             for (const promotion of done) {
-              if (promotion.coverUrl) void persistCoverBlob(promotion.id, promotion.coverUrl);
+              // The bytes are what the library keeps: a blob: URL would be
+              // refused by the downloader, which only takes a remote address.
+              if (promotion.coverBlob) void saveLocalTrackCover(promotion.id, promotion.coverBlob);
+              else if (promotion.coverUrl) void persistCoverBlob(promotion.id, promotion.coverUrl);
             }
             const byId = new Map(done.map((promotion) => [promotion.id, promotion]));
             setTracks((prev) =>
@@ -1427,13 +1531,17 @@ export function useLocalLibrary({
               })
             );
           };
+          // Art is taken only while this lasts: the URL a cover creates is held
+          // by its track for the whole session.
+          let coverBudgetBytes = SAF_COVER_BUDGET_BYTES;
           await runWithConcurrency({
             items: pending,
             concurrency: Math.min(pending.length, SAF_TAG_CONCURRENCY),
             run: async (trk) => {
               await yieldToBackground();
-              const promotion = await readSafTrackTags(folder, trk);
+              const promotion = await readSafTrackTags(folder, trk, coverBudgetBytes);
               if (!promotion) return;
+              if (promotion.coverUrl) coverBudgetBytes -= promotion.coverBytes ?? 0;
               batch.push(promotion);
               if (batch.length >= SAF_PROMOTE_BATCH) await flush();
             },
@@ -2099,6 +2207,7 @@ export function useLocalLibrary({
     coverErrors,
     handleDownloadTrackCover,
     handleDownloadAllMissingCovers,
+    revealLocalCovers,
     lyricsLoadingIds,
     lyricsErrors,
     autoSearchedLyricsIdsRef,

@@ -58,6 +58,26 @@ interface SafFolderPlugin {
     uri: string;
     documentId: string;
   }): Promise<{ data: string }>;
+  readFileHead(options: {
+    uri: string;
+    documentId: string;
+    maxBytes?: number;
+  }): Promise<{
+    data: string;
+    headBytes: number;
+    durationMs?: number;
+    title?: string;
+    artist?: string;
+    album?: string;
+    sampleRate?: number;
+    channels?: number;
+    bitsPerSample?: number;
+    mime?: string;
+  }>;
+  readEmbeddedPicture(options: {
+    uri: string;
+    documentId: string;
+  }): Promise<{ data: string | null; size?: number; mime?: string }>;
   releaseFolder(options: { uri: string }): Promise<void>;
   pruneCache(options: { maxBytes?: number }): Promise<SafCachePrune>;
 }
@@ -297,6 +317,75 @@ function base64ToBuffer(base64: string): ArrayBuffer {
  * inline instead. Used for tags during a scan and for playback on demand, never
  * to duplicate the library.
  */
+/**
+ * Header ceiling for a tag read: an ID3 tag with a 1000 px cover fits, and the
+ * container headers the parsers need live in the first 256 KiB.
+ */
+export const SAF_HEAD_BYTES = 1024 * 1024;
+
+/** What one tag read costs the page: a bounded head plus the platform's tags. */
+export interface SafFileHead {
+  /**
+   * First bytes of the document, as plain bytes. Not a `File`: the browser
+   * writes any Blob above its in-memory quota to blob_storage, and one per file
+   * over a whole library is what filled it until the renderer was killed.
+   */
+  bytes: Uint8Array;
+  /** Size of the document, when the provider reports it. */
+  size: number;
+  headBytes: number;
+  /** Seconds, from the platform reader; null when it cannot open the file. */
+  duration: number | null;
+  tags: { title?: string; artist?: string; album?: string };
+  sampleRate: number | null;
+  channels: number | null;
+  bitsPerSample: number | null;
+  mime: string | null;
+}
+
+/**
+ * Reads what a tag pass needs without copying the whole document: the head of
+ * the file and the fields the platform already decoded. The full copy stays for
+ * playback, where the bytes are actually going to be used.
+ */
+export async function readSafFileHead(
+  uri: string,
+  ref: SafDocumentRef & { lastModified?: number },
+  maxBytes = SAF_HEAD_BYTES
+): Promise<SafFileHead> {
+  const answer = await SafFolder.readFileHead({ uri, documentId: ref.documentId, maxBytes });
+  const head = new Uint8Array(base64ToBuffer(answer.data));
+  return {
+    bytes: head,
+    size: answer.headBytes ?? head.byteLength,
+    headBytes: answer.headBytes ?? head.byteLength,
+    duration: answer.durationMs && answer.durationMs > 0 ? answer.durationMs / 1000 : null,
+    tags: { title: answer.title, artist: answer.artist, album: answer.album },
+    sampleRate: answer.sampleRate ?? null,
+    channels: answer.channels ?? null,
+    bitsPerSample: answer.bitsPerSample ?? null,
+    mime: answer.mime ?? null,
+  };
+}
+
+/**
+ * The cover a document carries, read by the platform.
+ *
+ * Tags live in the first megabyte, but the picture inside them can end past it
+ * (a 2 MB scan is common), which is exactly the art a head read cannot see. The
+ * platform reads it however deep it sits, and no copy of the audio is made.
+ */
+export async function readSafEmbeddedPicture(
+  uri: string,
+  ref: SafDocumentRef
+): Promise<Blob | null> {
+  const answer = await SafFolder.readEmbeddedPicture({ uri, documentId: ref.documentId });
+  if (!answer?.data) return null;
+  const bytes = new Uint8Array(base64ToBuffer(answer.data));
+  if (bytes.byteLength === 0) return null;
+  return new Blob([bytes], { type: answer.mime ?? 'image/jpeg' });
+}
+
 export async function readSafFile(uri: string, ref: SafDocumentRef & { lastModified?: number }): Promise<File> {
   const type = ref.mimeType || 'application/octet-stream';
   const lastModified = ref.lastModified ?? Date.now();

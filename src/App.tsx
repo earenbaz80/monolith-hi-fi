@@ -578,6 +578,7 @@ function MonolithApp() {
     coverErrors,
     handleDownloadTrackCover,
     handleDownloadAllMissingCovers,
+    revealLocalCovers,
     lyricsLoadingIds,
     lyricsErrors,
     autoSearchedLyricsIdsRef,
@@ -585,6 +586,12 @@ function MonolithApp() {
     isBatchDownloadingLyrics,
     handleDownloadAllMissingLyrics,
   } = library;
+
+  // The deck shows the art of what is playing: the library keeps the picture
+  // and hands it over when the track becomes the current one.
+  useEffect(() => {
+    if (currentTrack?.id) revealLocalCovers([currentTrack.id]);
+  }, [currentTrack?.id, revealLocalCovers]);
 
   const handleOpenTrackLyrics = useCallback(
     (trackId: string) => {
@@ -1468,6 +1475,7 @@ function MonolithApp() {
                                   void handleDownloadAllMissingLyrics()
                                 }
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
+                                onRevealCovers={revealLocalCovers}
                                 pendingSourceCount={pendingSourceCount}
                                 libraryPermissionPending={libraryPermissionPending}
                                 bulkRefreshPendingCount={bulkRefreshPendingCount}
@@ -1685,6 +1693,7 @@ function MonolithApp() {
                         onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
                         onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
                         onOpenTrackLyrics={handleOpenTrackLyrics}
+                        onRevealCovers={revealLocalCovers}
                         pendingSourceCount={pendingSourceCount}
                         libraryPermissionPending={libraryPermissionPending}
                         bulkRefreshPendingCount={bulkRefreshPendingCount}
