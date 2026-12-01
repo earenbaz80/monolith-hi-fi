@@ -1318,7 +1318,7 @@ function MonolithApp() {
               className="w-full lg:w-[404px] xl:w-[424px] shrink-0 flex flex-col items-center justify-center"
             >
               {/* Aluminum / Titanium Android Device Outer Frame */}
-              <div className="w-full max-w-[430px] lg:rounded-[38px] bg-gradient-to-b from-[#FFFFFF] via-[#E4E7ED] to-[#C8CED8] dark:from-[#2F3440] dark:via-[#1E2128] dark:to-[#111318] p-0 sm:p-2 lg:p-[10px] shadow-[0_36px_75px_rgba(17,19,23,0.32),0_12px_26px_rgba(17,19,23,0.18),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_36px_80px_rgba(0,0,0,0.78),0_12px_28px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.14)] border border-white/80 dark:border-white/10 relative transition-colors duration-200">
+              <div className="app-chassis w-full max-w-[430px] lg:rounded-[38px] bg-gradient-to-b from-[#FFFFFF] via-[#E4E7ED] to-[#C8CED8] dark:from-[#2F3440] dark:via-[#1E2128] dark:to-[#111318] p-0 sm:p-2 lg:p-[10px] shadow-[0_36px_75px_rgba(17,19,23,0.32),0_12px_26px_rgba(17,19,23,0.18),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_36px_80px_rgba(0,0,0,0.78),0_12px_28px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.14)] border border-white/80 dark:border-white/10 relative transition-colors duration-200">
                 {/* Physical Left-Side Knurled Volume Wheel Guard aligned with narrower half-wheel */}
                 <div
                   aria-hidden="true"
@@ -1336,12 +1336,12 @@ function MonolithApp() {
                     document the library list's 1.31M px. Between the floor and
                     the ceiling the deck gets whatever it needs: the OLED stage
                     is the row that gives it back, so nothing is clipped. */}
-                <div className="w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div
                     className={
                       activeTab === 'player'
-                        ? 'max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:min-h-0'
+                        ? 'app-player max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:min-h-0'
                         : 'hidden lg:block'
                     }
                   >
@@ -1428,7 +1428,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">

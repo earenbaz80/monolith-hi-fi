@@ -874,7 +874,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               </div>
 
               {/* Compact 3D Carousel Track Index & DSP Telemetry Strip */}
-              <div className="flex items-center justify-between gap-2 px-1 pt-1.5 border-t border-white/10">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-1 pt-1.5 border-t border-white/10">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-display text-sm font-bold text-white tabular-nums">
                     {track.indexLabel}
@@ -920,7 +920,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           ) : (
             /* Center Hero (Classic Mode): Prominent Swipeable Album Cover Art + Geometric Track Stencil */
-            <div className="my-3.5 flex items-center gap-4">
+            <div className="oled-classic my-3.5 flex items-center gap-4">
               {/* Album / Track Artwork Frame (also swipeable with 3D tilt) */}
               <motion.div
                 title={t.oled.albumHoldHint}

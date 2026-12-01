@@ -548,6 +548,35 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 }
 
 /*
+ * Short windows (landscape on a phone: 734x338 here). The width no longer says
+ * "phone" -- 734 is past the sm breakpoint, which used to switch the screen's
+ * floor and ceiling off -- while the deck is a column that needs 845px, so the
+ * document grew to 862 over a 338 window. Below 1024 the screen is the phone's
+ * own glass again: the ceiling is the real window (--app-vh) and the deck
+ * scrolls inside it instead of dragging the page. The deck keeps its natural
+ * height there; a flex-1 item would be handed the capped height and pay for it
+ * by squeezing the stages instead of letting the frame scroll.
+ */
+@media (max-width: 1023px) and (max-height: 639px) {
+  .app-screen {
+    min-height: calc(var(--app-vh, 100vh) - 2px - var(--app-inset-top, 0px));
+    max-height: calc(var(--app-vh, 100vh) - 2px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .app-player {
+    flex: 0 0 auto;
+  }
+
+  /* The bezel costs height the window does not have: the glass is the window. */
+  .app-chassis {
+    padding: 0;
+  }
+}
+
+/*
  * Phones: the frame is exactly the viewport, so the main screen has to end at
  * the bottom without a scroll. The stage takes whatever the board leaves over
  * (221px of track at 844 of height) and gives it back on shorter screens
@@ -559,8 +588,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
      down from 36/28 so the art, not the margin, takes the height. */
   .oled-bay {
     --oled-track: clamp(140px, calc(var(--app-vh) - var(--app-inset-top) - 623px), 221px);
-    --oled-cover: calc(var(--oled-track) - 18px);
-    --oled-hero: calc(var(--oled-track) - 12px);
     /* The lyrics chamber keeps its own floor: it replaces the stage. */
     --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - 622px), 222px);
   }
@@ -623,9 +650,25 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     aspect-ratio: 1 / 1;
   }
 
+  /*
+   * Classic mode has no track to ride: the cover shares an auto-height row with
+   * the liner notes, so a percentage height resolved against nothing and the
+   * art fell back to the image's natural 593px -- 386px of it clipped by the
+   * panel. The row is the one that gives here (the bay's leftover) and its own
+   * rem margins grow with the system font -- 44px of air at 22px of type -- so
+   * it takes a fixed one instead. The cover is the row's height, square.
+   */
+  .oled-classic {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-block: 6px;
+    align-items: stretch;
+  }
+
   .oled-cover-hero {
     width: auto;
-    height: calc(100% - 12px);
+    height: 100%;
+    max-height: 100%;
     aspect-ratio: 1 / 1;
   }
 
