@@ -1371,7 +1371,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="flex flex-col h-full min-h-[700px] lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="flex flex-col h-[calc(100dvh-2px-var(--app-inset-top))] lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
