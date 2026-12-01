@@ -926,6 +926,9 @@ function MonolithApp() {
   }, []);
   // Automatically fetch lyrics from internet when Lyrics view is open and track lacks offline lyrics
   useEffect(() => {
+    // The empty library has no track to search for: without an id the panel used
+    // to announce that nothing was found for a song that does not exist.
+    if (!currentTrack.id) return;
     if (!autoFetchMetadata) return;
     const lyricsVisible = showLyrics || desktopConsoleTab === 'lyrics';
     if (!lyricsVisible) return;

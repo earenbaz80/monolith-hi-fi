@@ -596,7 +596,12 @@ export function usePlaybackQueue({
    * A track whose file the last scan could not find cannot be loaded. The queue
    * skips it; handing it to the engine only produced a silent stall.
    */
-  const isPlayable = useCallback((track: Track) => !track.sourceMissing, []);
+  // An empty slot has no id and nothing to load: treating it as playable put the
+  // deck in a playing state with no source.
+  const isPlayable = useCallback(
+    (track: Track) => Boolean(track.id) && !track.sourceMissing,
+    []
+  );
 
   const resolveTrackSourceRef = useRef(resolveTrackSource);
   resolveTrackSourceRef.current = resolveTrackSource;
