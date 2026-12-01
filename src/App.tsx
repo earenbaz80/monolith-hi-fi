@@ -1330,17 +1330,21 @@ function MonolithApp() {
                 </div>
 
                 {/* Inner Screen Container */}
-                {/* Inner Screen Container. Mobile gives it a definite height
-                    instead of a minimum: with min-height the column could grow
-                    past the window and carry the document with it. The
-                    max-height is the belt for that height: it is plain vh with
-                    no var in it, so a calc that fails to compute (a bad write
-                    to either variable drops the declaration) can only shrink
-                    the screen, never hand the document the library list's
-                    1.31M px. */}
-                <div className="w-full h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:h-auto sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                {/* Inner Screen Container. Mobile keeps a minimum (the screen
+                    is at least the window, never smaller) and a plain-vh
+                    ceiling so a calc that fails to compute cannot hand the
+                    document the library list's 1.31M px. Between the floor and
+                    the ceiling the deck gets whatever it needs: the OLED stage
+                    is the row that gives it back, so nothing is clipped. */}
+                <div className="w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
-                  <div className={activeTab === 'player' ? '' : 'hidden lg:block'}>
+                  <div
+                    className={
+                      activeTab === 'player'
+                        ? 'max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:min-h-0'
+                        : 'hidden lg:block'
+                    }
+                  >
                     <CyberOledScreen
                       track={currentTrack}
                       queueTracks={playbackQueue}

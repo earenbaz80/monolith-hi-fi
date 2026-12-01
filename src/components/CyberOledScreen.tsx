@@ -448,11 +448,14 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   };
 
   return (
-    <div dir="ltr" className="relative bg-[#F2F3F5] dark:bg-[#191B22] px-2 pt-1.5 pb-1 select-none transition-colors duration-200">
+    <div
+      dir="ltr"
+      className="oled-screen relative bg-[#F2F3F5] dark:bg-[#191B22] px-2 pt-1.5 pb-1 select-none transition-colors duration-200"
+    >
       {/* Stepped Chamfered OLED Chamber with deep recessed glass inset shadow (Pitch-black in Deep OLED) */}
       <div
         data-oled-crt
-        className={`relative text-white overflow-hidden transition-colors duration-300 ${
+        className={`oled-panel relative text-white overflow-hidden transition-colors duration-300 ${
           deepOledActive
             ? 'bg-black shadow-none'
             : 'bg-gradient-to-b from-[#060708] via-[#090A0C] to-[#0D0E12] shadow-[inset_0_18px_40px_rgba(0,0,0,0.98),inset_0_-12px_28px_rgba(0,0,0,0.88),inset_0_0_0_2px_rgba(255,255,255,0.22)]'

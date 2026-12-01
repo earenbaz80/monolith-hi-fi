@@ -565,22 +565,68 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - 622px), 222px);
   }
 
-  .oled-stage {
+  /*
+   * The deck is a bounded column: the shell sets a floor and a ceiling, and the
+   * stage is the only row that gives. Every box between them can shrink, the
+   * track takes what is left, and the covers ride the track, so a text row that
+   * grows (a larger system font, a longer title) is paid by the artwork instead
+   * of being clipped or pushing the document past the window.
+   */
+  /* The dial, the transport and both nav strips keep their size: the OLED is
+     the only row that gives. */
+  .deck-shell {
+    flex-shrink: 0;
     min-height: 0;
   }
 
-  .oled-track {
-    height: var(--oled-track);
+  /* The screen's own box has to be a flex item too, or an auto-height block in
+     between would eat the shrink before it reaches the stage. */
+  .oled-screen {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
+  .oled-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .oled-bay {
+    flex: 1 1 auto;
+  }
+
+  .oled-stage {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* The covers are positioned, so the track has no intrinsic height to fall
+     back on: its flex basis is the design's clamp, and it shrinks from there
+     when the rows around it need the space. */
+  .oled-track {
+    flex: 1 1 var(--oled-track);
+    height: auto;
+    max-height: var(--oled-track);
+    min-height: 0;
+  }
+
+  /* Square and sized from the track, which is what lets them shrink with it. */
   .oled-cover {
-    width: var(--oled-cover);
-    height: var(--oled-cover);
+    width: auto;
+    height: calc(100% - 18px);
+    aspect-ratio: 1 / 1;
   }
 
   .oled-cover-hero {
-    width: var(--oled-hero);
-    height: var(--oled-hero);
+    width: auto;
+    height: calc(100% - 12px);
+    aspect-ratio: 1 / 1;
   }
 
   /* A definite height so the list can scroll; the board's 208-222px window is
