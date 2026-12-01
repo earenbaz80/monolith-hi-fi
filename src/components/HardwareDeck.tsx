@@ -918,7 +918,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         >
           {formatTime(currentTime)}
         </span>
-        <div className="relative flex-1 min-w-0 flex items-center h-4 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
+        <div className="relative flex-1 min-w-0 flex items-center h-7 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
           <div
             aria-hidden="true"
             className="w-full h-[6px] overflow-hidden rounded-full"
@@ -947,7 +947,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             step={0.1}
             value={currentTime}
             onChange={(e) => onSeek(Number(e.target.value))}
-            className="hifi-slider absolute inset-x-0 -top-[14px] -bottom-[14px] w-full opacity-0 cursor-pointer"
+            className="hifi-slider absolute inset-0 w-full opacity-0 cursor-pointer"
           />
         </div>
         <span

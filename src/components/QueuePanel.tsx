@@ -187,7 +187,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onClick={() => onMove(index, index - 1)}
                       disabled={index === 0}
                       aria-label={`${t.lib.queueMoveUp}: ${track.title}`}
-                      className="p-1 rounded-md text-neutral-400 hover:text-[var(--signal)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
+                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-[var(--signal)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
                     >
                       <ChevronUp className="w-3.5 h-3.5" />
                     </button>
@@ -196,7 +196,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onClick={() => onMove(index, index + 1)}
                       disabled={index === queue.length - 1}
                       aria-label={`${t.lib.queueMoveDown}: ${track.title}`}
-                      className="p-1 rounded-md text-neutral-400 hover:text-[var(--signal)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
+                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-[var(--signal)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
                     >
                       <ChevronDown className="w-3.5 h-3.5" />
                     </button>
@@ -205,7 +205,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onClick={() => onRemove(index)}
                       disabled={isCurrent}
                       aria-label={`${t.lib.queueRemove}: ${track.title}`}
-                      className="p-1 rounded-md text-neutral-400 hover:text-[var(--error)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
+                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-[var(--error)] disabled:opacity-25 disabled:hover:text-neutral-400 transition-colors cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
