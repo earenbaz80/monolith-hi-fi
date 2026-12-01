@@ -735,7 +735,7 @@ function MonolithApp() {
     let cancelled = false;
     void (async () => {
       const state = await applyStatusBarVisible(statusBarVisible);
-      if (!cancelled) setStatusBarInset(state?.insetTop ?? 0);
+      if (!cancelled) setStatusBarInset(normalizedInset(state?.insetTop));
     })();
     try {
       localStorage.setItem(STATUS_BAR_STORAGE_KEY, String(statusBarVisible));
@@ -1862,6 +1862,16 @@ function MonolithApp() {
       </MotionConfig>
     </DeepOledProvider>
   );
+}
+
+/**
+ * A non-finite or negative inset would be written as `NaNpx`/`undefinedpx`, and
+ * an invalid custom property makes every `calc()` that subtracts it fall back to
+ * `auto`. The mobile shell then grows to the library list's 1.3M px and the tab
+ * bar leaves the viewport. Anything that is not a real length becomes 0.
+ */
+function normalizedInset(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 export default function App() {

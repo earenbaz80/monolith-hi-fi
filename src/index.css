@@ -42,6 +42,16 @@
  * instead of every component. light and dark keep the studio palette;
  * phosphor and amber add a CRT display treatment below.
  * ------------------------------------------------------------------ */
+/* Registered as a length so a bad write (a NaN from the status bar bridge)
+   computes to 0px instead of invalidating the calc() that sizes the shell. An
+   invalid var there drops the shell to auto height and the document takes the
+   library list's 1.3M px. */
+@property --app-inset-top {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 :root {
   /* Height of the phone's own status bar while it is shown; the app is edge
      to edge, so the chassis subtracts it from the viewport. */
