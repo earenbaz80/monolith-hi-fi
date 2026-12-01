@@ -801,7 +801,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {t.settings.deepOledDesc}
                     </div>
                   </div>
-                  <span className="font-mono text-[10px] font-semibold text-[var(--signal)] uppercase shrink-0 tabular-nums">
+                  <span className="font-mono text-[10px] font-semibold text-[var(--signal-text)] uppercase shrink-0 tabular-nums">
                     {deepOledStatusText}
                   </span>
                 </div>

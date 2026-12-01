@@ -1147,7 +1147,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                                   <span aria-hidden="true" className="text-neutral-400">
                                     ·
                                   </span>
-                                  <span className="inline-flex items-center gap-0.5 text-[var(--signal)] font-semibold">
+                                  <span className="inline-flex items-center gap-0.5 text-[var(--signal-text)] font-semibold">
                                     <RotateCcw className="w-2.5 h-2.5" />
                                     {formatDuration(entry.resumeAt)}
                                   </span>
