@@ -211,13 +211,10 @@ interface SettingsModalProps {
   autoFetchMetadata: boolean;
   onToggleAutoFetchMetadata: () => void;
   onAddLibraryFolder: () => void;
-  onAddLibraryPath: (pathLabel: string) => void;
   onRescanFolder: (folderId: string) => void;
   onScanAllFolders: () => void;
   onRemoveLibraryFolder: (folderId: string, options?: { removeTracks?: boolean }) => void;
   onTriggerImportFiles: () => void;
-  /** Returns false when the link or the item could not be imported. */
-  onImportFromArchive: (url: string) => Promise<boolean>;
   onExportLibraryBackup: () => void;
   onImportLibraryBackup: (file: File) => void;
   libraryBackupStatus: LibraryBackupStatus;
@@ -226,10 +223,6 @@ interface SettingsModalProps {
   pendingLibraryRestore: RestoreSummary | null;
   onConfirmLibraryRestore: () => void;
   onCancelLibraryRestore: () => void;
-  archiveImportBusy: boolean;
-  archiveImportError: 'empty' | 'unsupported' | 'item' | null;
-  importProgress: ImportProgress | null;
-  onCancelImport: () => void;
   autoCheckEnabled: boolean;
   onToggleAutoCheck: () => void;
   updateFeedUrl: string;
@@ -291,12 +284,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   autoFetchMetadata,
   onToggleAutoFetchMetadata,
   onAddLibraryFolder,
-  onAddLibraryPath,
   onRescanFolder,
   onScanAllFolders,
   onRemoveLibraryFolder,
   onTriggerImportFiles,
-  onImportFromArchive,
   onExportLibraryBackup,
   onImportLibraryBackup,
   libraryBackupStatus,
@@ -304,10 +295,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   pendingLibraryRestore,
   onConfirmLibraryRestore,
   onCancelLibraryRestore,
-  archiveImportBusy,
-  archiveImportError,
-  importProgress,
-  onCancelImport,
   autoCheckEnabled,
   onToggleAutoCheck,
   updateFeedUrl,
@@ -337,13 +324,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [lyricsAppInvalid, setLyricsAppInvalid] = useState(false);
   const [showFeedConfig, setShowFeedConfig] = useState(false);
   const [confirmingFolderRemovalId, setConfirmingFolderRemovalId] = useState<string | null>(null);
-  const [pathDraft, setPathDraft] = useState('');
-  const [archiveDraft, setArchiveDraft] = useState('');
   const crossfadeId = useId();
   const outputSelectId = useId();
   const langSelectId = useId();
-  const customPathId = useId();
-  const archiveUrlId = useId();
   const lyricsAppErrorId = useId();
 
   useEffect(() => {
@@ -1291,138 +1274,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span>{t.settings.importFilesBtn}</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Manual Custom Route / Path Input */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const trimmed = pathDraft.trim();
-                  if (!trimmed) return;
-                  onAddLibraryPath(trimmed);
-                  setPathDraft('');
-                }}
-                className="space-y-1.5"
-              >
-                <label
-                  htmlFor={customPathId}
-                  className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300"
-                >
-                  {t.settings.addPathLabel}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id={customPathId}
-                    type="text"
-                    value={pathDraft}
-                    onChange={(e) => setPathDraft(e.target.value)}
-                    placeholder={t.settings.addPathPlaceholder}
-                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[var(--signal)]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!pathDraft.trim()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t.settings.addPathBtn}</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Internet Archive Import */}
-              <div className="pt-3 border-t border-black/10 dark:border-white/10 space-y-2">
-                <div className="text-xs font-semibold">{t.settings.archiveTitle}</div>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                  {t.settings.archiveDesc}
-                </p>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const trimmed = archiveDraft.trim();
-                    if (!trimmed || archiveImportBusy) return;
-                    const imported = await onImportFromArchive(trimmed);
-                    // The link stays on screen when it failed: retrying or
-                    // fixing it is the likely next step.
-                    if (imported) setArchiveDraft('');
-                  }}
-                  className="space-y-1.5"
-                >
-                  <label
-                    htmlFor={archiveUrlId}
-                    className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300"
-                  >
-                    {t.settings.archiveUrlLabel}
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id={archiveUrlId}
-                      type="text"
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={archiveDraft}
-                      onChange={(e) => setArchiveDraft(e.target.value)}
-                      placeholder={t.settings.archiveUrlPlaceholder}
-                      disabled={archiveImportBusy}
-                      className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#111318] border border-black/15 dark:border-white/15 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[var(--signal)] disabled:opacity-60"
-                    />
-                    <button
-                      type="submit"
-                      disabled={archiveImportBusy || !archiveDraft.trim()}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] disabled:opacity-45 text-white text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
-                    >
-                      <Globe
-                        className={`w-3.5 h-3.5 ${archiveImportBusy ? 'animate-pulse' : ''}`}
-                      />
-                      <span>
-                        {archiveImportBusy
-                          ? t.settings.archiveResolving
-                          : t.settings.archiveImportBtn}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-
-                {archiveImportError && (
-                  <p
-                    role="alert"
-                    className="text-[11px] text-red-600 dark:text-red-400 leading-relaxed"
-                  >
-                    {archiveImportError === 'item'
-                      ? t.settings.archiveErrorItem
-                      : t.settings.archiveErrorUrl}
-                  </p>
-                )}
-
-                {archiveImportBusy && importProgress && importProgress.total > 0 && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      <span>
-                        {t.lib.importProgress
-                          .replace('{done}', String(importProgress.completed))
-                          .replace('{total}', String(importProgress.total))}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={onCancelImport}
-                        className="px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-[10px] font-semibold transition-colors cursor-pointer"
-                      >
-                        {t.settings.archiveCancel}
-                      </button>
-                    </div>
-                    <div className="h-1 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full bg-[var(--signal)] transition-[width] duration-200"
-                        style={{
-                          width: `${Math.round(
-                            (importProgress.completed / importProgress.total) * 100
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Library backup: the library is this browser's IndexedDB, so a

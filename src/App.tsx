@@ -567,12 +567,8 @@ function MonolithApp() {
     handleToggleAutoScanFolders,
     handleToggleAutoFetchMetadata,
     handleFilesSelected,
-    archiveImportBusy,
-    archiveImportError,
-    handleImportFromArchive,
     handleAddLibraryFolder,
     handleFolderInputSelected,
-    handleAddLibraryPath,
     handleRescanFolder,
     handleScanAllFolders,
     handleRemoveLibraryFolder,
@@ -1823,14 +1819,12 @@ function MonolithApp() {
             autoFetchMetadata={autoFetchMetadata}
             onToggleAutoFetchMetadata={handleToggleAutoFetchMetadata}
             onAddLibraryFolder={() => void handleAddLibraryFolder()}
-            onAddLibraryPath={(pathLabel) => void handleAddLibraryPath(pathLabel)}
             onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
             onScanAllFolders={() => void handleScanAllFolders()}
             onRemoveLibraryFolder={(folderId, options) =>
               void handleRemoveLibraryFolder(folderId, options)
             }
             onTriggerImportFiles={() => fileInputRef.current?.click()}
-            onImportFromArchive={handleImportFromArchive}
             onExportLibraryBackup={handleExportLibraryBackup}
             onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
             libraryBackupStatus={libraryBackupStatus}
@@ -1838,10 +1832,6 @@ function MonolithApp() {
             pendingLibraryRestore={pendingLibraryRestore?.summary ?? null}
             onConfirmLibraryRestore={() => void handleConfirmLibraryRestore()}
             onCancelLibraryRestore={handleCancelLibraryRestore}
-            archiveImportBusy={archiveImportBusy}
-            archiveImportError={archiveImportError}
-            importProgress={importProgress}
-            onCancelImport={handleCancelImport}
             autoCheckEnabled={autoUpdateCheck}
             onToggleAutoCheck={handleToggleAutoUpdateCheck}
             updateFeedUrl={updateFeedUrl}
