@@ -1,10 +1,22 @@
 package com.monolith.hifi;
 
 import android.os.Bundle;
+import android.webkit.WebView;
+
+import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+
+  /**
+   * Asked of the web layer on every back gesture. It prevents the default when
+   * it had something to close (a sheet, a sub-view) and leaves it alone when the
+   * deck is all that is left; the result says which one happened.
+   */
+  private static final String BACK_JS =
+      "(function(){var e=new CustomEvent('monolith:back',{cancelable:true,bubbles:true});"
+          + "return window.dispatchEvent(e)?'false':'true';})()";
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
@@ -19,6 +31,29 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(AppChromePlugin.class);
     super.onCreate(savedInstanceState);
     AppChromePlugin.applyStatusBar(this, AppChromePlugin.read(this));
+    installBackGesture();
+  }
+
+  /**
+   * With gesture navigation a swipe from either edge is Android's back, and with
+   * no history to pop it took the whole app off screen in the middle of a
+   * scroll. Back is consumed here instead: the web layer closes whatever it has
+   * open, and on the deck nothing happens, so an accidental edge swipe can never
+   * end the session. Leaving the app stays with the home gesture and recents.
+   */
+  private void installBackGesture() {
+    getOnBackPressedDispatcher()
+        .addCallback(
+            this,
+            new OnBackPressedCallback(true) {
+              @Override
+              public void handleOnBackPressed() {
+                WebView web = getBridge() != null ? getBridge().getWebView() : null;
+                if (web != null) {
+                  web.evaluateJavascript(BACK_JS, null);
+                }
+              }
+            });
   }
 
   @Override

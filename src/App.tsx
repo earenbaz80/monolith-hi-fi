@@ -729,6 +729,30 @@ function MonolithApp() {
   }, [statusBarInset]);
 
   useEffect(() => {
+    // Android's back gesture. A swipe from either edge arrives here first: it
+    // closes whatever is on top, then returns to the deck. On the deck it leaves
+    // the event alone and the native side swallows it, so no swipe ends the app.
+    const handleBackGesture = (event: Event) => {
+      if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+        event.preventDefault();
+        return;
+      }
+      if (isQueueOpen) {
+        setIsQueueOpen(false);
+        event.preventDefault();
+        return;
+      }
+      if (activeTab !== 'player') {
+        setActiveTab('player');
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('monolith:back', handleBackGesture);
+    return () => window.removeEventListener('monolith:back', handleBackGesture);
+  }, [isSettingsOpen, isQueueOpen, activeTab]);
+
+  useEffect(() => {
     // The deck is the phone's screen, so it is sized to the window it is really
     // painted in rather than to 100dvh: the WebView's layout viewport runs a
     // fraction past innerHeight, and rounding four nested boxes up left the

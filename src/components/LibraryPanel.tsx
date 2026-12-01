@@ -1215,10 +1215,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         )}
       </div>
 
-      {/* Drag & Drop Zone (shown in main library or when dragging files) */}
+      {/* Drag & Drop Zone (shown in main library or when dragging files).
+          Phones cannot drag files in and already import through the button, so
+          it only costs height there. */}
       {(activePlaylistId === 'all' || isDragging) && (
         <div
-          className={`mb-2.5 rounded-xl border border-dashed px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+          className={`hidden sm:flex mb-2.5 rounded-xl border border-dashed px-4 py-2.5 items-center justify-between gap-3 transition-colors ${
             isDragging
               ? 'border-[var(--signal)] bg-[var(--signal)]/10'
               : 'border-black/15 dark:border-white/15 bg-white/60 dark:bg-[#22252E]/60'
