@@ -389,7 +389,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   return (
     <div
-      className="flex flex-col h-full"
+      // On a phone the whole panel scrolls with the sub-view's content area: the
+      // header card, the health cards and the toolbar alone are taller than the
+      // viewport, so a fixed-height column leaves the list a few pixels high.
+      // Desktop has room for the console layout, where only the list scrolls.
+      className="flex flex-col lg:h-full"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -1272,7 +1276,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         // replaced by the top spacer, and that shift made the window jump to the
         // end of the list. The spacers already keep the height stable.
         style={{ overflowAnchor: 'none' }}
-        className="flex-1 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1"
+        className="lg:flex-1 lg:overflow-y-auto lg:hw-scroll space-y-1.5 px-1 py-1 -mx-1"
       >
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">

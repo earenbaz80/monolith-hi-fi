@@ -1443,7 +1443,7 @@ function MonolithApp() {
                             animate={{ opacity: 1, y: 0 }}
                             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                            className="h-full"
+                            className="h-auto lg:h-full"
                           >
                             {activeTab === 'library' && (
                               <SuspensePanel component={LibraryPanel}
