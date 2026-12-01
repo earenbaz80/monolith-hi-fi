@@ -1308,8 +1308,13 @@ function MonolithApp() {
                 {/* Inner Screen Container */}
                 {/* Inner Screen Container. Mobile gives it a definite height
                     instead of a minimum: with min-height the column could grow
-                    past the window and carry the document with it. */}
-                <div className="w-full h-[calc(var(--app-vh)-2px-var(--app-inset-top))] sm:h-auto sm:min-h-0 sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                    past the window and carry the document with it. The
+                    max-height is the belt for that height: it is plain vh with
+                    no var in it, so a calc that fails to compute (a bad write
+                    to either variable drops the declaration) can only shrink
+                    the screen, never hand the document the library list's
+                    1.31M px. */}
+                <div className="w-full h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:h-auto sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div className={activeTab === 'player' ? '' : 'hidden lg:block'}>
                     <CyberOledScreen
@@ -1395,7 +1400,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="flex flex-col h-[calc(var(--app-vh)-2px-var(--app-inset-top))] lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
@@ -1459,7 +1464,9 @@ function MonolithApp() {
                         </div>
                       </div>
 
-                      <div className="flex-1 p-4 overflow-y-auto">
+                      {/* min-h-0 lets this scroller give height back instead of
+                          holding its content's own 1.31M px minimum. */}
+                      <div className="flex-1 min-h-0 p-4 overflow-y-auto">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.div
                             key={activeTab}
