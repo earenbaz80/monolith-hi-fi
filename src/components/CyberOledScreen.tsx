@@ -227,21 +227,34 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         ? t.oled.deepOledOff
         : t.oled.deepOledAuto;
 
-  // One line for the whole readout: `AutoScrollText` scrolls it when it does not
-  // fit, so the carousel no longer pays a second row for numbers read once.
-  const readoutLine = [
-    `${track.bitDepth} / ${track.sampleRate}`,
+  // The strip is one line of hardware readout, but not one long sentence: the
+  // numbers are fixed width and the output name is the only part that can be
+  // long, so it takes the remaining space and ends in an ellipsis instead of
+  // being cut at both ends by a scroll mask. `AutoScrollText` used to carry the
+  // whole line and, at 338px, "Lossy" came out as "ssy" and the device name
+  // ended against the border.
+  // A resampled file printed its rate twice: "lossy / 44 kHz · RESAMP
+  // 44kHz→48kHz" spends eighteen characters saying 44→48k, and on a 338px
+  // phone every one of them comes out of the output name beside it. The rate
+  // field carries the arrow instead, so the strip says it once.
+  const rateField = rateResampled
+    ? `${track.bitDepth} / ${rateReadout.tag
+        .replace(/^RESAMP\s+/i, '')
+        .replace(/(\d+)\s*kHz\s*→\s*(\d+)\s*kHz/, '$1→$2k')}`
+    : `${track.bitDepth} / ${track.sampleRate}`;
+
+  const readoutCore = [
+    rateField,
     deepOledActive
       ? `${isPlaying ? t.oled.deepOledStatus : t.oled.deepOledStandby}${
           deepOledReasonBadge ? ` · ${deepOledReasonBadge}` : ''
         }`
-      : `${rateReadout.tag} · ${gainMode}${
+      : `${gainMode}${
           autoGain ? ` · AGC ${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB` : ''
         }`,
-    outputLabel ? `OUT ${outputLabel}` : null,
-  ]
-    .filter(Boolean)
-    .join('  ·  ');
+  ].join('  ·  ');
+
+  const readoutOut = outputLabel ? `OUT ${outputLabel}` : null;
 
   // The two mode switches print at the free right end of each view's strip, not
   // in the audio readout row: together they took ~110px of that line and pushed
@@ -466,18 +479,32 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         </svg>
 
         <div className="oled-bay relative z-10 px-5 sm:px-6 pt-3 pb-4 sm:pt-5 sm:pb-6 flex flex-col justify-between min-h-0 sm:min-h-[364px]">
-          {/* Top Row: one line, scrolled by the text itself when it does not
-              fit. The second row it used to carry cost the carousel a whole
-              line for numbers that are read once. */}
-          <div className="flex w-full min-w-0 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight tabular-nums">
-            <AutoScrollText
-              text={readoutLine}
-              className="w-full"
-              titleText={rateReadout.title}
-              textClassName={
+          {/* Top Row: one line, numbers first, the output name taking the
+              leftover width. A second row it used to carry cost the carousel a
+              whole line for numbers that are read once. */}
+          <div
+            className="flex w-full min-w-0 items-baseline gap-1.5 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight tabular-nums"
+            title={readoutOut ? `${readoutCore}  ·  ${readoutOut}` : rateReadout.title}
+          >
+            {/* Each field ends in an ellipsis rather than being cut, and the
+                output name is the one that gives up the width first: a device
+                that cannot be changed from this screen is worth less than the
+                rate and gain that describe what is playing. */}
+            <span
+              className={`min-w-0 flex-1 truncate ${
                 deepOledActive || rateResampled ? 'text-[var(--signal)]' : 'text-white/90'
-              }
-            />
+              }`}
+            >
+              {readoutCore}
+            </span>
+            {readoutOut && (
+              <>
+                <span aria-hidden="true" className="shrink-0 text-white/25">
+                  ·
+                </span>
+                <span className="shrink-0 max-w-[38%] truncate text-white/70">{readoutOut}</span>
+              </>
+            )}
           </div>
 
           {/* Center Chamber: Toggle smoothly between Album Cover Art and OLED Lyrics Reader */}
@@ -733,6 +760,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/85 to-transparent flex items-end px-2.5 pb-1.5">
                           <AutoScrollText
                             text={item.album}
+                            truncate
                             className="w-full"
                             textClassName="font-mono text-[9px] font-semibold tracking-wider text-white/90"
                           />
@@ -1011,6 +1039,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/80 to-transparent flex items-end px-2.5 pb-1.5">
                     <AutoScrollText
                       text={track.album}
+                      truncate
                       className="w-full"
                       textClassName="font-mono text-[9px] font-semibold tracking-wider text-white/90"
                     />

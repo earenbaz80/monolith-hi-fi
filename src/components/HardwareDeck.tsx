@@ -696,11 +696,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               </p>
               <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
               <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 min-w-0">
-                <AutoScrollText text={track.album} className="min-w-0" />
+                {/* Album and genre name the track; neither scrolls. At 338px the
+                    scroll mask cut them at both ends, so the album takes the
+                    free width and ends in an ellipsis. */}
+                <AutoScrollText text={track.album} truncate className="min-w-0 flex-1" />
                 <span aria-hidden="true" className="shrink-0">
                   ·
                 </span>
-                <span className="shrink-0">{track.genre}</span>
+                <span className="shrink-0 max-w-[42%] truncate" title={track.genre}>
+                  {track.genre}
+                </span>
                 {/* The favourite lives on the identity block, next to the album
                     and the genre: it is a note about this song, not part of the
                     transport, so it does not take a key in the deck's own row.
@@ -728,17 +733,20 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
           {/* Biometric DSP + Dark Mode Tactile Keys with Deep Physical Elevation */}
           <div className="flex items-center gap-2">
+            {/* The key keeps a 44px height; on a 338px deck the icon and its
+                padding are what the mode name pays for, so they shrink first:
+                "DIRECTO" no longer comes out as "DIREC…". */}
             <button
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
               <svg
                 viewBox="0 0 48 48"
-                className={`w-6 h-6 shrink-0 transition-colors duration-200 ${
+                className={`w-[18px] h-[18px] shrink-0 transition-colors duration-200 ${
                   pureDirect
                     ? 'text-[var(--signal)]'
                     : analogWarmth

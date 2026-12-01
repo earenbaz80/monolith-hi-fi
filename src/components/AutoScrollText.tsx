@@ -9,6 +9,13 @@ interface AutoScrollTextProps {
   speedPxPerSec?: number;
   /** Tooltip, when the visible text is a summary and the detail has to fit. */
   titleText?: string;
+  /**
+   * Never scrolls: one line, ellipsis at the end, full text in the tooltip.
+   * A readout that moves is unreadable; a label that is cut on both sides by
+   * the scroll mask reads as broken, so the places that only need to name
+   * something use this instead.
+   */
+  truncate?: boolean;
 }
 
 export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
@@ -17,6 +24,7 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
   textClassName = '',
   speedPxPerSec = 32,
   titleText,
+  truncate = false,
 }) => {
   const containerRef = useRef<HTMLSpanElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
@@ -27,7 +35,7 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
   useEffect(() => {
     const container = containerRef.current;
     const content = textRef.current;
-    if (!container || !content) return;
+    if (!container || !content || truncate) return;
 
     const measure = () => {
       const diff = Math.ceil(content.scrollWidth - container.clientWidth);
@@ -46,9 +54,9 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [text]);
+  }, [text, truncate]);
 
-  const isScrolling = overflowPx > 0 && !shouldReduceMotion && !deepOledActive;
+  const isScrolling = !truncate && overflowPx > 0 && !shouldReduceMotion && !deepOledActive;
   const durationSec = Math.max(5.5, (overflowPx * 2) / speedPxPerSec + 3.2);
 
   return (
@@ -61,9 +69,13 @@ export const AutoScrollText: React.FC<AutoScrollTextProps> = ({
     >
       <span
         ref={textRef}
-        className={`inline-block whitespace-nowrap will-change-transform ${
-          isScrolling ? 'animate-hifi-autoscroll' : overflowPx > 0 ? 'truncate max-w-full align-bottom' : ''
-        } ${textClassName}`}
+        className={
+          truncate
+            ? `block truncate ${textClassName}`
+            : `inline-block whitespace-nowrap will-change-transform ${
+                isScrolling ? 'animate-hifi-autoscroll' : overflowPx > 0 ? 'truncate max-w-full align-bottom' : ''
+              } ${textClassName}`
+        }
         style={
           isScrolling
             ? ({

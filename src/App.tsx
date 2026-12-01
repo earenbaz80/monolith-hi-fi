@@ -1382,7 +1382,8 @@ function MonolithApp() {
                           <div className="font-mono text-[10px] text-[var(--signal)] flex items-center gap-1 min-w-0">
                             <AutoScrollText
                               text={`${currentTrack.artist} · ${currentTrack.album}`}
-                              className="min-w-0"
+                              truncate
+                              className="min-w-0 flex-1"
                             />
                             <span aria-hidden="true" className="shrink-0">
                               ·
