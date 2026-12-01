@@ -32,8 +32,9 @@ function contentSecurityPolicy(): Plugin {
     // Metadata lookups: iTunes, MusicBrainz, Cover Art Archive, LRCLIB,
     // Lyrics.ovh. Internet Archive imports hit archive.org, and its downloads
     // redirect to per-cluster hosts (ia######.us.archive.org), so the wildcard
-    // has to cover the subdomains too.
-    "connect-src 'self' https://itunes.apple.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
+    // has to cover the subdomains too. Local audio is decoded from a blob:
+    // URL, so the fetch of a library file is a connect, not a media load.
+    "connect-src 'self' blob: https://itunes.apple.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
   ].join('; ');
 
   return {
