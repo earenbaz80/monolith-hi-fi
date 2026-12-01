@@ -962,8 +962,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         </span>
       </div>
 
-      {/* Bottom Monochrome Android Function Dock */}
-      <div className="relative isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1">
+      {/* Bottom Monochrome Android Function Dock. It stays pinned to the bottom
+          of the viewport: on a landscape phone the deck is taller than the
+          screen, and the queue sheet reserves the dock height from the bottom.
+          In flow the bar ended 40+ px below the fold and the sheet's scrim sat
+          over it. The full-bleed backdrop keeps scrolled content from showing
+          through the bar's side insets. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 lg:static isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] sm:before:inset-x-[-20px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}
@@ -1030,6 +1035,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           </button>
         ))}
       </div>
+      {/* The dock is out of flow below lg: this keeps its height in the deck so
+          the last row does not slide under the bar. */}
+      <div aria-hidden="true" className="h-[69px] shrink-0 lg:hidden" />
     </div>
   );
 };
