@@ -1118,7 +1118,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     />
                   )}
                   <div
-                    className={`relative z-10 group rounded-xl transition-colors ${
+                    className={`@container relative z-10 group rounded-xl transition-colors ${
                       isCurrent
                         ? 'bg-[#090A0C] text-white dark:ring-1 dark:ring-[var(--signal)]/50'
                         : 'bg-white dark:bg-[#23262F] hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B] text-[#111317] dark:text-[#F3F4F6]'
@@ -1177,10 +1177,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             text={`${trk.artist} · ${trk.album}`}
                             className="min-w-0"
                           />
-                          <span aria-hidden="true" className="shrink-0">
+                          {/* Format and duration are readouts, not the row: on a
+                              narrow row they were eating the artist line. */}
+                          <span aria-hidden="true" className="shrink-0 @max-[430px]:hidden">
                             ·
                           </span>
-                          <span className="font-mono text-[10px] shrink-0">
+                          <span className="font-mono text-[10px] shrink-0 @max-[430px]:hidden">
                             {trk.format} {trk.sampleRate}
                           </span>
                           {trk.sourceMissing && (
@@ -1251,7 +1253,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       </button>
 
                       <span
-                        className={`font-mono text-[11px] tabular-nums ml-0.5 ${
+                        className={`font-mono text-[11px] tabular-nums ml-0.5 @max-[430px]:hidden ${
                           isCurrent ? 'text-[var(--signal)]' : 'text-neutral-500 dark:text-neutral-400'
                         }`}
                       >
