@@ -173,7 +173,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
       </div>
 
       {/* Inline Manual Query Form (for renaming/matching uploaded files) */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-2">
         <input
           type="text"
           value={queryArtist}
@@ -254,7 +254,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                         Math.floor(line.time % 60)
                       ).padStart(2, '0')}`}
                     </span>
-                    <span className="relative z-10 text-sm sm:text-base leading-relaxed">
+                    <span className="relative z-10 text-sm leading-relaxed">
                       {line.text}
                     </span>
                   </button>
@@ -262,7 +262,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               })}
             </div>
           ) : plainText ? (
-            <div className="whitespace-pre-line text-sm sm:text-base leading-relaxed text-neutral-200 max-w-2xl">
+            <div className="whitespace-pre-line text-sm leading-relaxed text-neutral-200 max-w-2xl">
               {plainText}
             </div>
           ) : (

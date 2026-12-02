@@ -229,7 +229,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
       </div>
 
       {/* 10 Vertical Fader Sliders */}
-      <div className="grid grid-cols-10 gap-1 sm:gap-2 flex-1 items-end pb-1">
+      <div className="grid grid-cols-10 gap-1 flex-1 items-end pb-1">
         {EQ_BANDS.map((band, idx) => {
           const val = eqGains[idx];
           const pct = ((val + 12) / 24) * 100;
@@ -293,7 +293,7 @@ export const EqPanel: React.FC<EqPanelProps> = ({
                 }`}
               />
               <span>{t.eq.crossfade}</span>
-              <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400 hidden sm:inline">
+              <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400 hidden">
                 {t.eq.crossfadeDesc}
               </span>
             </label>

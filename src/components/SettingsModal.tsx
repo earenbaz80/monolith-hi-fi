@@ -552,7 +552,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div
             role="tablist"
             aria-label={t.settings.title}
-            className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]"
+            className="mt-3.5 grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]"
           >
             {(
               [
@@ -682,7 +682,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="py-3.5">
                 <div className="text-xs font-semibold">{t.settings.waveStyleLabel}</div>
 
-                <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                   {WAVE_STYLES.map((styleId) => {
                     const active = styleId === waveStyle;
                     return (
@@ -1699,7 +1699,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               <RefreshCw
                                 className={`w-3 h-3 ${isScanningLibrary ? 'animate-spin' : ''}`}
                               />
-                              <span className="hidden sm:inline">
+                              <span className="hidden">
                                 {folder.kind === 'handle'
                                   ? t.settings.rescanFolder
                                   : t.settings.linkFolderFiles}

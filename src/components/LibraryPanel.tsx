@@ -857,7 +857,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <Clock3 className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
             {/* The label needs half the row on a phone and would leave the chips
                 no width; from sm up it comes back in full. */}
-            <span className="hidden sm:inline font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
+            <span className="hidden font-display text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-[#F3F4F6] truncate">
               {t.lib.recentlyPlayed}
             </span>
             <span className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums shrink-0">
@@ -1007,7 +1007,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           it only costs height there. */}
       {(activePlaylistId === 'all' || isDragging) && (
         <div
-          className={`hidden sm:flex mb-2.5 rounded-xl border border-dashed px-4 py-2.5 items-center justify-between gap-3 transition-colors ${
+          className={`hidden mb-2.5 rounded-xl border border-dashed px-4 py-2.5 items-center justify-between gap-3 transition-colors ${
             isDragging
               ? 'border-[var(--signal)] bg-[var(--signal)]/10'
               : 'border-black/15 dark:border-white/15 bg-white/60 dark:bg-[#22252E]/60'

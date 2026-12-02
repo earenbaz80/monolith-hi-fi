@@ -783,7 +783,7 @@ export const SpectrumConsole: React.FC<SpectrumConsoleProps> = ({
       </div>
 
       {/* Real Signal Architecture Specs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="bg-white dark:bg-[#23262F] rounded-xl p-3 border border-black/5 dark:border-white/10">
           <div className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400">{t.spec.sourceCodec}</div>
           <div className="font-display text-xl font-bold text-[#111317] dark:text-[#F3F4F6] mt-0.5">

@@ -100,7 +100,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     // A landscape phone is 734px wide and still draws that dock, so the full
     // scrim starts at `lg`, where the desktop layout has no tab bar to reach.
     <div
-      className="fixed inset-x-0 top-0 bottom-[var(--app-dock-h)] z-[60] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-6"
+      className="fixed inset-x-0 top-0 bottom-[var(--app-dock-h)] z-[60] flex items-end justify-center bg-black/50 p-0"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -109,7 +109,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={t.lib.queueTitle}
-        className="w-full sm:max-w-lg max-h-[80dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl bg-[#F2F3F5] dark:bg-[#191B22] border border-black/10 dark:border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+        className="w-full max-h-[80dvh] flex flex-col overflow-hidden rounded-t-2xl bg-[#F2F3F5] dark:bg-[#191B22] border border-black/10 dark:border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
       >
         <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-black/10 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
