@@ -30,6 +30,11 @@ import { WaveStyle } from '../utils/waveStyle';
 /** How long the Lyrics key stays down before the lyrics app opens. */
 const LYRICS_APP_PRESS_MS = 520;
 
+/** Transport keys are glyph-only: no plate, no border and no shadow. The icon
+ *  keeps z-10 so the haptic press tint (.haptic-btn::after) paints under it. */
+const TRANSPORT_KEY =
+  'haptic-btn bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)]';
+
 interface HardwareDeckProps {
   track: Track;
   isPlaying: boolean;
@@ -865,7 +870,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Full-Width Centered Primary Transport Controls Row. */}
-      <div className="relative flex items-center justify-center gap-[6px] px-[10px] mb-1.5 sm:mb-2">
+      <div className="relative flex items-center justify-center gap-[6px] px-[10px] mb-1.5">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
@@ -887,9 +892,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`haptic-btn w-[56px] h-[56px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-            activeHapticBtn === 'prev' ? 'is-haptic-active' : ''
-          }`}
+          className={`${TRANSPORT_KEY} w-[56px] h-[56px] ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
         >
           <SkipBack className="w-[26px] h-[26px] fill-current relative z-10" />
         </button>
@@ -899,9 +902,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('play', onTogglePlay)}
           aria-label={isPlaying ? t.deck.pause : t.deck.play}
           aria-keyshortcuts="Space k"
-          className={`haptic-btn w-[76px] h-[76px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-            activeHapticBtn === 'play' ? 'is-haptic-active' : ''
-          }`}
+          className={`${TRANSPORT_KEY} w-[76px] h-[76px] ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
             <Pause className="w-[36px] h-[36px] stroke-[2.2] relative z-10" />
@@ -915,9 +916,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`haptic-btn w-[56px] h-[56px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-            activeHapticBtn === 'next' ? 'is-haptic-active' : ''
-          }`}
+          className={`${TRANSPORT_KEY} w-[56px] h-[56px] ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
         >
           <SkipForward className="w-[26px] h-[26px] fill-current relative z-10" />
         </button>
