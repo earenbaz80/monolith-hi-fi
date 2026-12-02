@@ -32,8 +32,11 @@ const LYRICS_APP_PRESS_MS = 520;
 
 /** Transport keys are glyph-only: no plate, no border and no shadow. The icon
  *  keeps z-10 so the haptic press tint (.haptic-btn::after) paints under it. */
+// The keys keep the deck's bare look: no plate, no border. The only thing
+// telling them apart from the deck is a drop-shadow, which the .transport-key
+// rule paints around the glyph itself.
 const TRANSPORT_KEY =
-  'haptic-btn bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)]';
+  'haptic-btn transport-key bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]';
 
 interface HardwareDeckProps {
   track: Track;
@@ -865,7 +868,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Full-Width Centered Primary Transport Controls Row. */}
-      <div className="relative flex items-center justify-center gap-[6px] px-[10px] mb-1.5">
+      <div className="relative flex items-center justify-center gap-1 px-2 mb-1.5">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
@@ -887,9 +890,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`${TRANSPORT_KEY} w-[56px] h-[56px] ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
         >
-          <SkipBack className="w-[26px] h-[26px] fill-current relative z-10" />
+          <SkipBack className="w-7 h-7 fill-current relative z-10" />
         </button>
 
         <button
@@ -897,12 +900,18 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('play', onTogglePlay)}
           aria-label={isPlaying ? t.deck.pause : t.deck.play}
           aria-keyshortcuts="Space k"
-          className={`${TRANSPORT_KEY} w-[76px] h-[76px] ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
+          // 92px of surface in a 76px row: the negative margin keeps the deck's
+          // height intact (the covers pay for nothing) and lets the key hang
+          // over its neighbours, which is half of why it reads as floating. The
+          // square comes from aspect-ratio, not a second size utility, so a
+          // narrow phone that shrinks the row leaves the key round instead of
+          // squashing it into an ellipse.
+          className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
-            <Pause className="w-[36px] h-[36px] stroke-[2.2] relative z-10" />
+            <Pause className="w-10 h-10 stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-[36px] h-[36px] ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-10 h-10 ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
@@ -911,9 +920,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`${TRANSPORT_KEY} w-[56px] h-[56px] ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
         >
-          <SkipForward className="w-[26px] h-[26px] fill-current relative z-10" />
+          <SkipForward className="w-7 h-7 fill-current relative z-10" />
         </button>
 
         <button

@@ -833,7 +833,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           zIndex,
                           transformStyle: 'preserve-3d',
                         }}
-                        className="oled-cover absolute w-[172px] h-[172px] select-none"
+                        className="oled-cover absolute select-none"
                       >
                         {cardBody}
                       </motion.div>
@@ -869,7 +869,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="oled-cover absolute w-[172px] h-[172px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
+                      className="oled-cover absolute cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>

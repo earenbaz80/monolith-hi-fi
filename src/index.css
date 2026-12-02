@@ -375,6 +375,41 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   background-color: rgba(255, 77, 0, 0.24);
 }
 
+/*
+ * The transport keys stay bare: no plate, no frame, just the glyph. A box
+ * shadow needs a surface to fall from and these keys deliberately have none,
+ * so the depth comes from drop-shadow, which follows the glyph's own outline:
+ * nothing is painted behind the icon, and the shadow never reads as a disc.
+ * The play key gets the deeper pair because it is the one that floats.
+ */
+.transport-key {
+  filter: drop-shadow(0 2px 2px rgba(17, 19, 23, 0.24)) drop-shadow(0 5px 8px rgba(17, 19, 23, 0.16));
+  transition: filter 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.transport-play {
+  filter: drop-shadow(0 3px 3px rgba(17, 19, 23, 0.3)) drop-shadow(0 8px 12px rgba(17, 19, 23, 0.2));
+}
+
+/* Pressing pulls the glyph back down onto the deck: the ambient half of the
+   shadow collapses and only the contact one stays. */
+.transport-key:active,
+.transport-key.is-haptic-active {
+  filter: drop-shadow(0 1px 1px rgba(17, 19, 23, 0.28));
+}
+
+html.dark .transport-key,
+html[data-theme="phosphor"] .transport-key,
+html[data-theme="amber"] .transport-key {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
+}
+
+html.dark .transport-play,
+html[data-theme="phosphor"] .transport-play,
+html[data-theme="amber"] .transport-play {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)) drop-shadow(0 9px 14px rgba(0, 0, 0, 0.45));
+}
+
 .haptic-wheel {
   background-color: rgba(255, 77, 0, 0);
   transition:
@@ -570,10 +605,14 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   min-height: 0;
 }
 
-/* Square and sized from the track, which is what lets them shrink with it. */
+/* Square and sized from the track, which is what lets them shrink with it.
+   The inset came down from 18px: the size utilities that used to pin the cards
+   at 172px were beating this rule, and they left 41px of dead track under the
+   art. The card now takes the track minus a 10px breathing room, so the panel's
+   design runs down to the info row instead of stopping short of it. */
 .oled-cover {
   width: auto;
-  height: calc(100% - 18px);
+  height: calc(100% - 10px);
   aspect-ratio: 1 / 1;
 }
 
