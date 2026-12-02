@@ -97,6 +97,15 @@
   --signal-text: #b24000;
 
   /*
+   * Accent ink for the deck's charcoal plates (#2A2E36 -> #171920). The brand
+   * orange is 4.1:1 on the lightest stop of the AGC plate at 10.9px, under AA;
+   * --signal-text is worse there (2.7:1) because it is built for light paper.
+   * This is the same hue lightened for dark plates: 5.3:1 at the top stop and
+   * 5.9:1 at the middle.
+   */
+  --signal-on-plate: #ff7a45;
+
+  /*
    * Diagnosis is not the brand. A warning and a failure used to borrow the
    * accent, so a row that could not be read looked like a call to action. These
    * are the inks for light surfaces; the dark and CRT schemes below flip them.
@@ -461,81 +470,8 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 }
 
 
-/*
- * Height-fit layout. The console is the tallest column, so it is capped to the
- * viewport and its panel scrolls inside instead of pushing the page down; the
- * 85px is the header (65) plus the main padding (20).
- */
-@media (min-width: 1024px) {
-  .app-main {
-    padding-block: 10px;
-  }
 
-  .console-card {
-    max-height: min(800px, calc(var(--app-vh) - var(--app-inset-top) - 85px));
-  }
 
-  /* `overflow-y: auto` computes a visible x axis to `auto` too, which would add
-     a horizontal scrollbar; `clip` keeps it strict. Nothing inside is supposed
-     to overflow any more: AmbientGlow uses inset-0 instead of bleeding 4px. */
-  .console-panel {
-    overflow-y: auto;
-    overflow-x: clip;
-  }
-}
-
-/*
- * Compact height: on screens that are not tall enough the deck also shrinks.
- * Only spacing and the OLED stage change; the buttons, the dial and both nav
- * strips keep their current sizes.
- */
-@media (min-width: 1024px) and (max-height: 980px) {
-  .deck-shell {
-    padding-block: 4px 8px;
-  }
-
-  .oled-bay {
-    min-height: 0;
-    padding-block: 10px 12px;
-  }
-
-  /* No reserved height: the stage is the 96px carousel track plus the 27px
-     queue row under it, and every extra pixel here only padded the OLED. */
-  .oled-stage {
-    min-height: 0;
-    margin-block: 4px;
-  }
-
-  /* The audio readout is a single line now: the OLED/3D switches left its row
-     and the output device joined it, so the covers and the track take the
-     height the second line used to cost (covers 134 -> 148, track 146 -> 160). */
-  .oled-track {
-    height: 160px;
-  }
-
-  .oled-cover {
-    width: 152px;
-    height: 152px;
-  }
-
-  .oled-cover-hero {
-    width: 136px;
-    height: 136px;
-  }
-
-  /* Even at 112px the cover leaves ~92px for the album strip while "MONOLITH
-     SESSIONS" needs ~99px, so it still printed as "MONOLITH SESSIO…". The
-     album is already written under the title in the deck. */
-  .oled-cover-label {
-    display: none;
-  }
-
-  /* The knob row keeps its 206px: the dial is 204px tall and may not shrink, so
-     a shorter row only makes the wheel bleed over the transport buttons. */
-  .knob-row {
-    margin-bottom: 6px;
-  }
-}
 
 /*
  * Short windows (landscape on a phone: 734x338 here). The width no longer says
@@ -567,109 +503,114 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 }
 
 /*
- * Phones: the frame is exactly the viewport, so the main screen has to end at
- * the bottom without a scroll. The stage takes whatever the board leaves over
- * (221px of track at 844 of height) and gives it back on shorter screens
- * instead of pushing the dock out of the frame.
+ * The frame is exactly the viewport at any width, so the main screen has to end
+ * at the bottom without a scroll. This bounding used to sit behind a 639px
+ * width query from the desktop days; the deck is still 430px wide in a 1280px
+ * window, and the wide window was exactly where the deck got clipped. The stage
+ * takes whatever the board leaves over (221px of track at 844 of height) and
+ * gives it back on shorter screens instead of pushing the dock out of the frame.
  */
-@media (max-width: 639px) {
-  /* One number to tune per screen: the covers ride the stage. The insets are
-     only the breathing room the card keeps inside the track, and they came
-     down from 36/28 so the art, not the margin, takes the height. */
-  .oled-bay {
-    --oled-track: clamp(140px, calc(var(--app-vh) - var(--app-inset-top) - 623px), 221px);
-    /* The lyrics chamber keeps its own floor: it replaces the stage. */
-    --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - 622px), 222px);
-  }
+/* One number to tune per screen: the covers ride the stage. The insets are
+   only the breathing room the card keeps inside the track, and they came
+   down from 36/28 so the art, not the margin, takes the height. */
+.oled-bay {
+  --oled-track: clamp(140px, calc(var(--app-vh) - var(--app-inset-top) - 623px), 221px);
+  /* The lyrics chamber keeps its own floor: it replaces the stage. */
+  --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - 622px), 222px);
+}
 
-  /*
-   * The deck is a bounded column: the shell sets a floor and a ceiling, and the
-   * stage is the only row that gives. Every box between them can shrink, the
-   * track takes what is left, and the covers ride the track, so a text row that
-   * grows (a larger system font, a longer title) is paid by the artwork instead
-   * of being clipped or pushing the document past the window.
-   */
-  /* The dial, the transport and both nav strips keep their size: the OLED is
-     the only row that gives. */
-  .deck-shell {
-    flex-shrink: 0;
-    min-height: 0;
-  }
+/*
+ * The deck is a bounded column: the shell sets a floor and a ceiling, and the
+ * stage is the only row that gives. Every box between them can shrink, the
+ * track takes what is left, and the covers ride the track, so a text row that
+ * grows (a larger system font, a longer title) is paid by the artwork instead
+ * of being clipped or pushing the document past the window.
+ */
+/* The dial, the transport and both nav strips keep their size: the OLED is
+   the only row that gives. */
+.deck-shell {
+  flex-shrink: 0;
+  min-height: 0;
+}
 
-  /* The screen's own box has to be a flex item too, or an auto-height block in
-     between would eat the shrink before it reaches the stage. */
-  .oled-screen {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
+/* The screen's own box has to be a flex item too, or an auto-height block in
+   between would eat the shrink before it reaches the stage. */
+.oled-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 
-  .oled-panel {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
+.oled-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 
-  .oled-bay {
-    flex: 1 1 auto;
-  }
+.oled-bay {
+  flex: 1 1 auto;
+}
 
-  .oled-stage {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
+.oled-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 
-  /* The covers are positioned, so the track has no intrinsic height to fall
-     back on: its flex basis is the design's clamp, and it shrinks from there
-     when the rows around it need the space. */
-  .oled-track {
-    flex: 1 1 var(--oled-track);
-    height: auto;
-    max-height: var(--oled-track);
-    min-height: 0;
-  }
+/* The covers are positioned, so the track has no intrinsic height to fall
+   back on: its flex basis is the design's clamp, and it shrinks from there
+   when the rows around it need the space. */
+.oled-track {
+  flex: 1 1 var(--oled-track);
+  height: auto;
+  max-height: var(--oled-track);
+  min-height: 0;
+}
 
-  /* Square and sized from the track, which is what lets them shrink with it. */
-  .oled-cover {
-    width: auto;
-    height: calc(100% - 18px);
-    aspect-ratio: 1 / 1;
-  }
+/* Square and sized from the track, which is what lets them shrink with it. */
+.oled-cover {
+  width: auto;
+  height: calc(100% - 18px);
+  aspect-ratio: 1 / 1;
+}
 
-  /*
-   * Classic mode has no track to ride: the cover shares an auto-height row with
-   * the liner notes, so a percentage height resolved against nothing and the
-   * art fell back to the image's natural 593px -- 386px of it clipped by the
-   * panel. The row is the one that gives here (the bay's leftover) and its own
-   * rem margins grow with the system font -- 44px of air at 22px of type -- so
-   * it takes a fixed one instead. The cover is the row's height, square.
-   */
-  .oled-classic {
-    flex: 1 1 auto;
-    min-height: 0;
-    margin-block: 6px;
-    align-items: stretch;
-  }
+/*
+ * Classic mode has no track to ride: the cover shares an auto-height row with
+ * the liner notes, so a percentage height resolved against nothing and the
+ * art fell back to the image's natural 593px -- 386px of it clipped by the
+ * panel. The row is the one that gives here (the bay's leftover) and its own
+ * rem margins grow with the system font -- 44px of air at 22px of type -- so
+ * it takes a fixed one instead. The cover is the row's height, square.
+ */
+.oled-classic {
+  /* A definite height: a stretched flex row is not one for percentage
+     resolution, so the cover's height:100% fell back to the image's natural
+     302px and the art ran out of the panel. With a zero base the grow makes
+     the row definite at any width. */
+  height: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-block: 6px;
+  align-items: stretch;
+}
 
-  .oled-cover-hero {
-    width: auto;
-    height: 100%;
-    max-height: 100%;
-    aspect-ratio: 1 / 1;
-  }
+.oled-cover-hero {
+  width: auto;
+  height: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+}
 
-  /* A definite height so the list can scroll; the board's 208-222px window is
-     the desktop box and would clamp it here. */
-  .oled-lyrics {
-    flex: 0 0 auto;
-    height: var(--oled-lyrics);
-    min-height: 0;
-    max-height: none;
-  }
+/* A definite height so the list can scroll; the board's 208-222px window is
+   the desktop box and would clamp it here. */
+.oled-lyrics {
+  flex: 0 0 auto;
+  height: var(--oled-lyrics);
+  min-height: 0;
+  max-height: none;
 }
 
 /*
@@ -707,28 +648,3 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 }
 
-/*
- * Tall viewports: above 980px there is no compact squeeze left to undo, but the
- * player column keeps growing with the window while the board does not, so the
- * carousel takes that air instead of leaving it empty under the deck. 192/180
- * is the floor the base layout already sets; the stage follows the viewport
- * from there and stops at 276/264, where one more step would leave the side
- * cards no room beside the centre one.
- */
-@media (min-width: 1024px) and (min-height: 981px) {
-  .oled-track {
-    height: clamp(192px, calc(var(--app-vh) - var(--app-inset-top) - 800px), 276px);
-  }
-
-  .oled-cover {
-    width: clamp(180px, calc(var(--app-vh) - var(--app-inset-top) - 812px), 264px);
-    height: clamp(180px, calc(var(--app-vh) - var(--app-inset-top) - 812px), 264px);
-  }
-
-  /* The classic cover shares its row with the notes, so it stops earlier: past
-     200px the liner notes lose the width they need to read. */
-  .oled-cover-hero {
-    width: clamp(176px, calc(var(--app-vh) - var(--app-inset-top) - 816px), 200px);
-    height: clamp(176px, calc(var(--app-vh) - var(--app-inset-top) - 816px), 200px);
-  }
-}

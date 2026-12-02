@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Activity,
   Cpu,
@@ -147,6 +147,27 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   const flickerTimerRef = useRef<number | null>(null);
   const wheelHapticTimerRef = useRef<number | null>(null);
   const btnHapticTimerRef = useRef<number | null>(null);
+
+  // The phone dock is out of flow, so the deck reserves its height in flow. That
+  // was a fixed 69px: 9px short at the default font size and 32px short with a
+  // 22px system font, where the seek row ends up under the bar. Measure it.
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockHeight, setDockHeight] = useState(69);
+  useLayoutEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next <= 0) return;
+      setDockHeight(next);
+      // The queue sheet stops above the same bar: it reads the same number.
+      document.documentElement.style.setProperty('--app-dock-h', `${next}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const bioPulseTimerRef = useRef<number | null>(null);
   const [bioPulse, setBioPulse] = useState(false);
   const [flickerPhase, setFlickerPhase] = useState<'a' | 'b'>('a');
@@ -460,7 +481,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             <span>AGC</span>
             <span
               data-crt-tint
-              className={autoGain ? 'text-[var(--signal)] tabular-nums' : 'text-neutral-500'}
+              className={
+                autoGain ? 'text-[var(--signal-on-plate)] tabular-nums' : 'text-neutral-400'
+              }
             >
               {autoGain
                 ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
@@ -706,7 +729,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <AutoScrollText text={track.artist} className="w-full" />
               </p>
               <div className="mt-2.5 h-[1.5px] w-full bg-[#D0D4DC] dark:bg-white/12 shadow-[0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none" />
-              <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 min-w-0">
+              <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] text-neutral-600 dark:text-neutral-400 min-w-0">
                 {/* Album and genre name the track; neither scrolls. At 338px the
                     scroll mask cut them at both ends, so the album takes the
                     free width and ends in an ellipsis. */}
@@ -730,10 +753,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     aria-label={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
                     aria-pressed={isFavorite}
                     title={isFavorite ? t.deck.favoriteRemove : t.deck.favoriteAdd}
-                    className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
+                    className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border-0 bg-transparent transition-colors active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
                       isFavorite
-                        ? 'bg-[var(--signal)]/15 border-[var(--signal)]/70 text-[var(--signal)]'
-                        : 'bg-black/20 dark:bg-white/[0.06] border-black/10 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)] hover:border-[var(--signal)]/50'
+                        ? 'text-[var(--signal)]'
+                        : 'text-neutral-500 dark:text-neutral-400 hover:text-[var(--signal)]'
                     }`}
                   >
                     <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
@@ -751,7 +774,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-none bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
@@ -803,7 +826,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
               title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
-              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-xl border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-none border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
                   ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
                   : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
@@ -819,12 +842,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={onToggleDark}
               aria-label={isDark ? t.app.toLight : t.app.toDark}
-              className="flex items-center justify-center rounded-xl bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] hover:from-[#2E323C] hover:to-[#1B1E24] text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+              className="flex items-center justify-center rounded-none border-0 bg-transparent text-[var(--signal)] hover:opacity-80 transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
             >
               {isDark ? (
                 <Sun className="w-4 h-4 text-[var(--signal)]" />
               ) : (
-                <Moon className="w-4 h-4 text-neutral-300" />
+                <Moon className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
               )}
             </button>
           </div>
@@ -917,7 +940,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       <div className="px-4 sm:px-5 mb-2 sm:mb-3 flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-500 dark:text-neutral-400"
+          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-600 dark:text-neutral-400"
         >
           {formatTime(currentTime)}
         </span>
@@ -959,7 +982,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         </div>
         <span
           aria-hidden="true"
-          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-500 dark:text-neutral-400"
+          className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-600 dark:text-neutral-400"
         >
           -{formatTime(Math.max(0, duration - currentTime))}
         </span>
@@ -971,7 +994,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           In flow the bar ended 40+ px below the fold and the sheet's scrim sat
           over it. The full-bleed backdrop keeps scrolled content from showing
           through the bar's side insets. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 lg:static isolate mx-4 sm:mx-5 pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] sm:before:inset-x-[-20px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
+      <div
+        ref={dockRef}
+        // The bar is `fixed`, so it is the containing block of the analyzer
+        // strip below: with `static` the strip climbed to `.deck-shell` and
+        // 402x448 of spectrum painted over the dial, the title and the transport.
+        className="fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] sm:before:inset-x-[-20px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}
@@ -1005,12 +1033,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             type="button"
             onClick={item.onClick}
             {...dockPress(item.id)}
-            className={`dock-item relative z-10 flex flex-col items-center justify-center px-1 sm:px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
+            className={`dock-item relative z-10 flex flex-1 min-w-0 flex-col items-center justify-center px-1 sm:px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
               pressedDock === item.id ? 'scale-90 translate-y-[1px]' : ''
             }`}
           >
             <span
-              className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-150 ${
+              className={`relative w-[44px] h-[44px] shrink-0 [&>svg]:w-[28px] [&>svg]:h-[28px] rounded-2xl flex items-center justify-center transition-all duration-150 ${
                 dockFloatingBevels
                   ? item.active
                     ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
@@ -1029,7 +1057,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               )}
             </span>
             <span
-              className={`mt-1 text-[10px] font-semibold tracking-tight whitespace-nowrap ${
+              className={`mt-1 block max-w-full truncate text-[10px] font-semibold tracking-tight ${
                 item.active ? 'text-[var(--signal)]' : 'text-neutral-600 dark:text-neutral-400'
               }`}
             >
@@ -1038,9 +1066,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           </button>
         ))}
       </div>
-      {/* The dock is out of flow below lg: this keeps its height in the deck so
+      {/* The dock is out of flow: this keeps its measured height in the deck so
           the last row does not slide under the bar. */}
-      <div aria-hidden="true" className="h-[69px] shrink-0 lg:hidden" />
+      <div aria-hidden="true" className="shrink-0" style={{ height: dockHeight }} />
     </div>
   );
 };

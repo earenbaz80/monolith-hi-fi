@@ -1,16 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
-import {
-  FolderPlus,
-  Loader2,
-  Moon,
-  Pause,
-  Play,
-  Settings,
-  SkipBack,
-  SkipForward,
-  Sun,
-} from 'lucide-react';
+import { Loader2, Moon, Pause, Play, SkipBack, SkipForward, Sun } from 'lucide-react';
 import { HiFiAudioEngine } from './audio/hifiEngine';
 import { AmbientGlow } from './components/AmbientGlow';
 import { AutoScrollText } from './components/AutoScrollText';
@@ -240,9 +230,6 @@ function MonolithApp() {
   // settings panel that shows the battery is mounted.
   const buds = useBuds();
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
-  const [desktopConsoleTab, setDesktopConsoleTab] = useState<
-    'library' | 'eq' | 'spectrum' | 'lyrics'
-  >('library');
   const [showLyrics, setShowLyrics] = useState<boolean>(false);
 
   // Stable identity so the EQ hook keeps its callbacks between renders.
@@ -611,7 +598,6 @@ function MonolithApp() {
       }
       setShowLyrics(true);
       setActiveTab('player');
-      setDesktopConsoleTab('lyrics');
       const target = tracks.find((t) => t.id === trackId);
       if (target && !target.lyrics && !target.syncedLyrics) {
         autoSearchedLyricsIdsRef.current.add(target.id);
@@ -985,15 +971,14 @@ function MonolithApp() {
     // to announce that nothing was found for a song that does not exist.
     if (!currentTrack.id) return;
     if (!autoFetchMetadata) return;
-    const lyricsVisible = showLyrics || desktopConsoleTab === 'lyrics';
-    if (!lyricsVisible) return;
+    if (!showLyrics) return;
     if (currentTrack.lyrics || currentTrack.syncedLyrics) return;
     if (lyricsLoadingIds.has(currentTrack.id)) return;
     if (autoSearchedLyricsIdsRef.current.has(currentTrack.id)) return;
 
     autoSearchedLyricsIdsRef.current.add(currentTrack.id);
     void fetchLyricsForTrack(currentTrack);
-  }, [autoFetchMetadata, currentTrack, desktopConsoleTab, fetchLyricsForTrack, lyricsLoadingIds, showLyrics]);
+  }, [autoFetchMetadata, currentTrack, fetchLyricsForTrack, lyricsLoadingIds, showLyrics]);
   const handleClearRecentHistory = useCallback(() => {
     setRecentHistory([]);
   }, []);
@@ -1152,9 +1137,6 @@ function MonolithApp() {
   const handleDockSelectTab = (tab: ActiveTab) => {
     setIsQueueOpen(false);
     setActiveTab(tab);
-    if (tab !== 'player') {
-      setDesktopConsoleTab(tab);
-    }
   };
 
   // A long press on a cover asks for the record, not the song: both consoles
@@ -1236,110 +1218,15 @@ function MonolithApp() {
             }}
           />
 
-          {/* Desktop Studio Header (Clean 3-Zone Contract) */}
-          <header className="hidden lg:flex items-center justify-between gap-8 px-8 py-4 border-b border-black/10 dark:border-white/10 bg-[#ECEFF4]/90 dark:bg-[#13151A]/90 backdrop-blur-md transition-colors duration-200">
-            <a
-              href="#top"
-              className="font-display text-2xl font-bold tracking-wider uppercase text-[#111317] dark:text-[#F3F4F6] whitespace-nowrap shrink-0"
-            >
-              Monolith Hi-Fi
-            </a>
-
-            <nav className="flex items-center gap-6 text-sm font-semibold text-neutral-600 dark:text-neutral-300">
-              <button
-                type="button"
-                onClick={() => handleDockSelectTab('library')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  desktopConsoleTab === 'library'
-                    ? 'text-[var(--signal)]'
-                    : 'hover:text-[#111317] dark:hover:text-white'
-                }`}
-              >
-                {t.app.navLibrary}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDockSelectTab('eq')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  desktopConsoleTab === 'eq'
-                    ? 'text-[var(--signal)]'
-                    : 'hover:text-[#111317] dark:hover:text-white'
-                }`}
-              >
-                {t.app.navEq}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDockSelectTab('spectrum')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  desktopConsoleTab === 'spectrum'
-                    ? 'text-[var(--signal)]'
-                    : 'hover:text-[#111317] dark:hover:text-white'
-                }`}
-              >
-                {t.app.navSpectrum}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDesktopConsoleTab('lyrics')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  desktopConsoleTab === 'lyrics'
-                    ? 'text-[var(--signal)]'
-                    : 'hover:text-[#111317] dark:hover:text-white'
-                }`}
-              >
-                {t.app.navLyrics}
-              </button>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsSettingsOpen(true)}
-                aria-label={t.settings.buttonLabel}
-                title={t.settings.buttonLabel}
-                className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] text-[#111317] dark:text-[#F3F4F6] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Settings className="w-4 h-4 text-[var(--signal)] shrink-0" />
-                <span>{t.settings.buttonLabel}</span>
-                {updateStatus === 'available' && (
-                  <span
-                    aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[var(--signal)] shrink-0"
-                  />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090A0C] dark:bg-[var(--signal)] hover:bg-[#1E2128] dark:hover:bg-[#E04300] text-white dark:text-[var(--signal-ink)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FolderPlus className="w-4 h-4 text-[var(--signal)] dark:text-white" />
-                <span>{t.app.loadAudio}</span>
-              </button>
-            </div>
-          </header>
-
           {/* Main Responsive Workspace */}
-          <main className="app-main flex-1 w-full max-w-7xl 2xl:max-w-[1760px] mx-auto lg:px-8 lg:py-6 flex flex-col lg:flex-row items-stretch justify-center gap-6 2xl:gap-8">
+          <main className="app-main flex-1 w-full mx-auto flex flex-col items-stretch justify-center">
             {/* LEFT COLUMN: Sculpted Android Hi-Fi Hardware Chassis */}
             <section
               aria-label={t.app.playerAria}
-              className="w-full lg:w-[404px] xl:w-[424px] shrink-0 flex flex-col items-center justify-center"
+              className="w-full flex flex-col items-center justify-center"
             >
               {/* Aluminum / Titanium Android Device Outer Frame */}
-              <div className="app-chassis w-full max-w-[430px] lg:rounded-[38px] bg-gradient-to-b from-[#FFFFFF] via-[#E4E7ED] to-[#C8CED8] dark:from-[#2F3440] dark:via-[#1E2128] dark:to-[#111318] p-0 sm:p-2 lg:p-[10px] shadow-[0_36px_75px_rgba(17,19,23,0.32),0_12px_26px_rgba(17,19,23,0.18),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_36px_80px_rgba(0,0,0,0.78),0_12px_28px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.14)] border border-white/80 dark:border-white/10 relative transition-colors duration-200">
-                {/* Physical Left-Side Knurled Volume Wheel Guard aligned with narrower half-wheel */}
-                <div
-                  aria-hidden="true"
-                  className="hidden lg:flex flex-col justify-between py-2 px-0.5 absolute -left-[7px] bottom-[154px] w-[7px] h-[160px] rounded-l-lg bg-[#23262F] dark:bg-[#0D0E12] border-y border-l border-black/25 dark:border-white/15 shadow-[-4px_4px_12px_rgba(0,0,0,0.35)]"
-                >
-                  {Array.from({ length: 14 }).map((_, i) => (
-                    <span key={i} className="w-full h-[2px] bg-[var(--signal)]/75 rounded-full" />
-                  ))}
-                </div>
-
+              <div className="app-chassis w-full max-w-[430px] bg-gradient-to-b from-[#FFFFFF] via-[#E4E7ED] to-[#C8CED8] dark:from-[#2F3440] dark:via-[#1E2128] dark:to-[#111318] p-0 shadow-[0_36px_75px_rgba(17,19,23,0.32),0_12px_26px_rgba(17,19,23,0.18),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_36px_80px_rgba(0,0,0,0.78),0_12px_28px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.14)] border border-white/80 dark:border-white/10 relative transition-colors duration-200">
                 {/* Inner Screen Container */}
                 {/* Inner Screen Container. Mobile keeps a minimum (the screen
                     is at least the window, never smaller) and a plain-vh
@@ -1347,14 +1234,10 @@ function MonolithApp() {
                     document the library list's 1.31M px. Between the floor and
                     the ceiling the deck gets whatever it needs: the OLED stage
                     is the row that gives it back, so nothing is clipped. */}
-                <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] sm:min-h-0 sm:max-h-none sm:rounded-[30px] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div
-                    className={
-                      activeTab === 'player'
-                        ? 'app-player max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:min-h-0'
-                        : 'hidden lg:block'
-                    }
+                    className={activeTab === 'player' ? 'app-player flex flex-1 flex-col min-h-0' : 'hidden'}
                   >
                     <CyberOledScreen
                       track={currentTrack}
@@ -1439,7 +1322,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden lg:hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
@@ -1517,7 +1400,7 @@ function MonolithApp() {
                             // stay put), so it needs the sub-view's whole height;
                             // the other panels still grow and scroll with it.
                             className={
-                              activeTab === 'library' ? 'h-full min-h-0' : 'h-auto lg:h-full'
+                              'h-full min-h-0'
                             }
                           >
                             {activeTab === 'library' && (
@@ -1652,170 +1535,6 @@ function MonolithApp() {
               </div>
             </section>
 
-            {/* RIGHT COLUMN (Desktop Studio Console): Full-Height Library, 10-Band EQ, Oscilloscope & Lyrics */}
-            <section
-              aria-label={t.app.consoleAria}
-              dir={dir}
-              className="console-card hidden lg:flex flex-1 2xl:max-w-[800px] flex-col bg-[#F2F3F5] dark:bg-[#181A20] rounded-[32px] p-6 shadow-[0_28px_64px_rgba(17,19,23,0.16),0_8px_20px_rgba(17,19,23,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_rgba(0,0,0,0.62),0_8px_20px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)] border border-white/80 dark:border-white/10 min-h-[690px] transition-colors duration-200"
-            >
-              {/* Console Top Strip */}
-              <div className="flex items-center justify-between gap-4 mb-5">
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]">
-                  {(
-                    [
-                      { id: 'library', label: t.app.navLibrary },
-                      { id: 'eq', label: t.app.navEq },
-                      { id: 'spectrum', label: t.app.navSpectrum },
-                      { id: 'lyrics', label: t.app.navLyrics },
-                    ] as const
-                  ).map((tab) => {
-                    const isTabActive = desktopConsoleTab === tab.id;
-                    return (
-                      <div key={tab.id} className="relative">
-                        <AmbientGlow
-                          active={isTabActive}
-                          pulse={isTabActive && isPlaying}
-                          intensity="subtle"
-                          className="rounded-xl"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setDesktopConsoleTab(tab.id)}
-                          className={`relative z-10 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            isTabActive
-                              ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
-                              : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <div className="font-mono text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-                    {currentTrack.format} · {currentTrack.bitDepth} · {currentTrack.sampleRate}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleStudioTheme()}
-                    aria-label={isDark ? t.app.toLight : t.app.toDark}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] text-[#111317] dark:text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
-                  >
-                    {isDark ? (
-                      <Sun className="w-4 h-4 text-[var(--signal)]" />
-                    ) : (
-                      <Moon className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="console-panel flex-1 min-h-0 flex flex-col">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={desktopConsoleTab}
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex-1 min-h-0 flex flex-col"
-                  >
-                    {desktopConsoleTab === 'library' && (
-                      <SuspensePanel component={LibraryPanel}
-                        tracks={tracks}
-                        playlists={playlists}
-                        activePlaylistId={activePlaylistId}
-                        savedPlaylistId={savedPlaylistId}
-                        favoriteIds={favoriteIds}
-                        recentHistory={recentHistory}
-                        currentTrackId={currentTrack.id}
-                        isPlaying={isPlaying}
-                        downloadingCoverIds={downloadingCoverIds}
-                        onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
-                        onSelectRecentTrack={(id, resumeAt) =>
-                          playTrackById(id, resumeAt, isPlaying)
-                        }
-                        onClearRecentHistory={handleClearRecentHistory}
-                        onSelectPlaylist={setActivePlaylistId}
-                        onCreatePlaylist={handleCreatePlaylist}
-                        onRenamePlaylist={handleRenamePlaylist}
-                        onSavePlaylist={handleSavePlaylist}
-                        onDeletePlaylist={handleDeletePlaylist}
-                        onToggleTrackInPlaylist={handleToggleTrackInPlaylist}
-                        onFilesSelected={handleFilesSelected}
-                        onRemoveTrack={handleRemoveTrack}
-                        onDownloadTrackCover={handleDownloadTrackCover}
-                        onOpenTrackLyrics={handleOpenTrackLyrics}
-                        onRevealCovers={revealLocalCovers}
-                        onPlayNext={handlePlayNext}
-                        onAddToQueue={handleAddToQueue}
-                        importProgress={importProgress}
-                        onCancelImport={handleCancelImport}
-                        albumFocus={albumFocus}
-                        onClearAlbumFocus={() => setAlbumFocus(null)}
-                      />
-                    )}
-
-                    {desktopConsoleTab === 'eq' && (
-                      <SuspensePanel component={EqPanel}
-                        eqGains={eqGains}
-                        activePresetId={activePresetId}
-                        pureDirect={pureDirect}
-                        analogWarmth={analogWarmth}
-                        autoGain={autoGain}
-                        autoGainTrimDb={autoGainTrimDb}
-                        perceivedLufs={perceivedLufs}
-                        crossfadeDuration={crossfadeDuration}
-                        onChangeBand={handleChangeEqBand}
-                        onSelectPreset={handleSelectEqPreset}
-                        onTogglePureDirect={handleTogglePureDirect}
-                        onToggleAnalogWarmth={handleToggleAnalogWarmth}
-                        onToggleAutoGain={handleToggleAutoGain}
-                        onChangeCrossfadeDuration={handleChangeCrossfadeDuration}
-                        onReset={handleResetEq}
-                      />
-                    )}
-
-                    {desktopConsoleTab === 'spectrum' && (
-                      <SuspensePanel component={SpectrumConsole}
-                        track={currentTrack}
-                        isPlaying={isPlaying}
-                        gainMode={gainMode}
-                        pureDirect={pureDirect}
-                        analogWarmth={analogWarmth}
-                        autoGain={autoGain}
-                        autoGainTrimDb={autoGainTrimDb}
-                        perceivedLufs={perceivedLufs}
-                        actualSampleRate={sampleRate}
-                        getSpectrumData={getSpectrum}
-                        getWaveformData={getWaveform}
-                        onToggleAutoGain={handleToggleAutoGain}
-                      />
-                    )}
-
-                    {desktopConsoleTab === 'lyrics' && (
-                      <SuspensePanel component={LyricsPanel}
-                        track={currentTrack}
-                        currentTime={currentTime}
-                        isPlaying={isPlaying}
-                        lyricsLoading={lyricsLoadingIds.has(currentTrack.id)}
-                        lyricsError={lyricsErrors[currentTrack.id] ?? null}
-                        coverLoading={downloadingCoverIds.has(currentTrack.id)}
-                        onSeek={handleSeek}
-                        onSearchLyrics={(artist, title) =>
-                          void fetchLyricsForTrack(currentTrack, artist, title)
-                        }
-                        onDownloadCover={() => handleDownloadTrackCover(currentTrack.id)}
-                      />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </section>
           </main>
 
           <SuspensePanel component={SettingsModal}

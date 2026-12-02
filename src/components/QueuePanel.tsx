@@ -100,7 +100,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     // A landscape phone is 734px wide and still draws that dock, so the full
     // scrim starts at `lg`, where the desktop layout has no tab bar to reach.
     <div
-      className="fixed inset-x-0 top-0 bottom-[var(--app-dock-h)] lg:bottom-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-6"
+      className="fixed inset-x-0 top-0 bottom-[var(--app-dock-h)] z-[60] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
