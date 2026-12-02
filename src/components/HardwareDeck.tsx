@@ -909,9 +909,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
-            <Pause className="w-10 h-10 stroke-[2.2] relative z-10" />
+            <Pause className="w-[46px] h-[46px] stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-10 h-10 ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-[46px] h-[46px] ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
