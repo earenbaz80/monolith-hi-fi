@@ -452,7 +452,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   return (
     <div
       dir="ltr"
-      className="oled-screen relative bg-[#F2F3F5] dark:bg-[#191B22] px-2 pt-1.5 pb-1 select-none transition-colors duration-200"
+      className="oled-screen relative bg-[#F2F3F5] dark:bg-[#191B22] px-[8px] pt-1.5 pb-1 select-none transition-colors duration-200"
     >
       {/* Stepped Chamfered OLED Chamber with deep recessed glass inset shadow (Pitch-black in Deep OLED) */}
       <div
@@ -486,7 +486,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         {/* No sm: floor or padding: they were the desktop box, and with the
             bounding applied at every width a 364px floor is the thing that
             clipped the bay inside a 242px panel. */}
-        <div className="oled-bay relative z-10 px-5 pt-3 pb-4 flex flex-col justify-between min-h-0">
+        <div className="oled-bay relative z-10 px-[23px] pt-3 pb-4 flex flex-col justify-between min-h-0">
           {/* Top Row: one line, numbers first, the output name taking the
               leftover width. A second row it used to carry cost the carousel a
               whole line for numbers that are read once. */}
@@ -764,13 +764,14 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           </div>
                         )}
 
-                        {/* Subtle bottom scrim + album label on center & adjacent cards */}
-                        <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/85 to-transparent flex items-end px-2.5 pb-1.5">
+                        {/* Album label: no scrim band over the art, the text
+                            carries its own shadow to stay readable. */}
+                        <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-2.5 pb-1.5">
                           <AutoScrollText
                             text={item.album}
                             truncate
                             className="w-full"
-                            textClassName="font-mono text-[9px] font-semibold tracking-wider text-white/90"
+                            textClassName="font-mono text-[10px] font-semibold tracking-wider text-white [text-shadow:0_0_1px_rgba(0,0,0,1),0_1px_0_rgba(0,0,0,0.95),0_-1px_0_rgba(0,0,0,0.95),1px_0_0_rgba(0,0,0,0.95),-1px_0_0_rgba(0,0,0,0.95),1px_1px_0_rgba(0,0,0,0.85),-1px_-1px_0_rgba(0,0,0,0.85),1px_-1px_0_rgba(0,0,0,0.85),-1px_1px_0_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.9)]"
                           />
                         </div>
                       </div>
@@ -1055,13 +1056,13 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     )}
                   </AnimatePresence>
 
-                  {/* Subtle bottom scrim + album label */}
-                  <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/80 to-transparent flex items-end px-2.5 pb-1.5">
+                  {/* Album label without the scrim band: shadow instead. */}
+                  <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-2.5 pb-1.5">
                     <AutoScrollText
                       text={track.album}
                       truncate
                       className="w-full"
-                      textClassName="font-mono text-[9px] font-semibold tracking-wider text-white/90"
+                      textClassName="font-mono text-[10px] font-semibold tracking-wider text-white [text-shadow:0_0_1px_rgba(0,0,0,1),0_1px_0_rgba(0,0,0,0.95),0_-1px_0_rgba(0,0,0,0.95),1px_0_0_rgba(0,0,0,0.95),-1px_0_0_rgba(0,0,0,0.95),1px_1px_0_rgba(0,0,0,0.85),-1px_-1px_0_rgba(0,0,0,0.85),1px_-1px_0_rgba(0,0,0,0.85),-1px_1px_0_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.9)]"
                     />
                   </div>
                 </div>
