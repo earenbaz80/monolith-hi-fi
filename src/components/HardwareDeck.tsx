@@ -497,49 +497,44 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           </span>
         </button>
 
-        {/* Sculpted Charcoal Mecha Grip / Hardware Gain Latch */}
+        {/* Compact gain latch: the plate is a child of a 44px button, so the
+            tap target stays big while the seam row only carries the plate. */}
         <button
           type="button"
           onClick={onCycleGainMode}
           aria-label={`${t.deck.gainStageAria}: ${gainMode}`}
-          className="group relative bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] active:scale-[0.97] text-white px-2.5 sm:px-3.5 py-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shadow-[0_10px_22px_rgba(0,0,0,0.36),0_3px_6px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.15)]"
-          style={{
-            clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 18px 100%, 0 65%)',
-          }}
+          className="group h-11 -my-[9.5px] shrink-0 flex items-center bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
         >
-          <div className="flex items-center gap-2 pl-1 sm:gap-2.5 sm:pl-2">
-            <div className="flex items-center gap-1">
+          <span
+            className="flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] text-white transition-all duration-150 active:scale-[0.97] shadow-[0_8px_16px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.14)]"
+            style={{
+              clipPath: 'polygon(10px 0, 100% 0, 100% 100%, 14px 100%, 0 65%)',
+            }}
+          >
+            <span className="flex items-center gap-[3px]">
               <span
-                className={`w-2 h-2 rounded-full transition-colors ${
+                className={`w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'LOW' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
-                className={`w-2 h-2 rounded-full transition-colors ${
+                className={`w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'HIGH' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
-                className={`w-2 h-2 rounded-full transition-colors ${
+                className={`w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'TURBO' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
-            </div>
-
-            <div className="text-left">
-              <div className="font-mono text-[9px] uppercase tracking-wider text-neutral-400 leading-none">
-                {t.deck.gain}
-              </div>
-              <div className="font-display text-xs font-bold tracking-wider text-white leading-tight mt-0.5">
-                {gainMode}
-              </div>
-            </div>
-
-            <div className="hidden sm:flex flex-col gap-1 ml-0.5">
-              <span className="w-3 h-[2px] bg-white/85 rounded-full" />
-              <span className="w-2 h-[2px] bg-[var(--signal)] rounded-full" />
-            </div>
-          </div>
+            </span>
+            <span className="font-mono text-[8.5px] uppercase tracking-wider text-neutral-400 leading-none">
+              {t.deck.gain}
+            </span>
+            <span className="font-display text-[11px] font-bold tracking-wide text-white leading-none">
+              {gainMode}
+            </span>
+          </span>
         </button>
       </div>
 
