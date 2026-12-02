@@ -22,7 +22,36 @@ import type { AlbumFocus } from '../services/librarySearch';
 import { formatTime } from '../utils/formatTime';
 import { describePlaybackRate } from '../utils/rateStatus';
 import { useLyricsFollow } from '../hooks/useLyricsFollow';
+import { useCoverTone } from '../hooks/useCoverTone';
 import { AutoScrollText } from './AutoScrollText';
+
+/** Album label over a cover: no scrim plate. The text carries a 1px outline in
+ *  eight directions plus a soft drop for depth — the four axis offsets are what
+ *  the diagonals miss, without them its lightest edge falls from 13.8:1 to
+ *  4.2:1 on a white cover, and a separate 1px blurred ring adds nothing.
+ *  The outline only saves the stroke, though: white ink on white art is 1:1, so
+ *  a bright bottom band flips the label to near-black with a white outline. */
+const COVER_LABEL_BASE = 'font-mono text-[10px] font-semibold tracking-wider';
+const COVER_LABEL_ON_DARK =
+  COVER_LABEL_BASE +
+  ' text-white [text-shadow:0_1px_0_rgba(0,0,0,0.95),0_-1px_0_rgba(0,0,0,0.95),1px_0_0_rgba(0,0,0,0.95),-1px_0_0_rgba(0,0,0,0.95),1px_1px_0_rgba(0,0,0,0.85),-1px_-1px_0_rgba(0,0,0,0.85),1px_-1px_0_rgba(0,0,0,0.85),-1px_1px_0_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.9)]';
+const COVER_LABEL_ON_LIGHT =
+  COVER_LABEL_BASE +
+  ' text-[#0B0C10] [text-shadow:0_1px_0_rgba(255,255,255,0.9),0_-1px_0_rgba(255,255,255,0.9),1px_0_0_rgba(255,255,255,0.9),-1px_0_0_rgba(255,255,255,0.9),1px_1px_0_rgba(255,255,255,0.8),-1px_-1px_0_rgba(255,255,255,0.8),1px_-1px_0_rgba(255,255,255,0.8),-1px_1px_0_rgba(255,255,255,0.8),0_2px_6px_rgba(0,0,0,0.45)]';
+
+const CoverAlbumLabel: React.FC<{ text: string; src?: string | null }> = ({ text, src }) => {
+  const tone = useCoverTone(src);
+  return (
+    <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-2.5 pb-1.5">
+      <AutoScrollText
+        text={text}
+        truncate
+        className="w-full"
+        textClassName={tone === 'light' ? COVER_LABEL_ON_LIGHT : COVER_LABEL_ON_DARK}
+      />
+    </div>
+  );
+};
 
 interface CyberOledScreenProps {
   track: Track;
@@ -764,16 +793,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           </div>
                         )}
 
-                        {/* Album label: no scrim band over the art, the text
-                            carries its own shadow to stay readable. */}
-                        <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-2.5 pb-1.5">
-                          <AutoScrollText
-                            text={item.album}
-                            truncate
-                            className="w-full"
-                            textClassName="font-mono text-[10px] font-semibold tracking-wider text-white [text-shadow:0_0_1px_rgba(0,0,0,1),0_1px_0_rgba(0,0,0,0.95),0_-1px_0_rgba(0,0,0,0.95),1px_0_0_rgba(0,0,0,0.95),-1px_0_0_rgba(0,0,0,0.95),1px_1px_0_rgba(0,0,0,0.85),-1px_-1px_0_rgba(0,0,0,0.85),1px_-1px_0_rgba(0,0,0,0.85),-1px_1px_0_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.9)]"
-                          />
-                        </div>
+                        <CoverAlbumLabel text={item.album} src={item.coverUrl} />
                       </div>
 
                       {isCenter && (
@@ -1056,15 +1076,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     )}
                   </AnimatePresence>
 
-                  {/* Album label without the scrim band: shadow instead. */}
-                  <div className="oled-cover-label pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-2.5 pb-1.5">
-                    <AutoScrollText
-                      text={track.album}
-                      truncate
-                      className="w-full"
-                      textClassName="font-mono text-[10px] font-semibold tracking-wider text-white [text-shadow:0_0_1px_rgba(0,0,0,1),0_1px_0_rgba(0,0,0,0.95),0_-1px_0_rgba(0,0,0,0.95),1px_0_0_rgba(0,0,0,0.95),-1px_0_0_rgba(0,0,0,0.95),1px_1px_0_rgba(0,0,0,0.85),-1px_-1px_0_rgba(0,0,0,0.85),1px_-1px_0_rgba(0,0,0,0.85),-1px_1px_0_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.9)]"
-                    />
-                  </div>
+                  <CoverAlbumLabel text={track.album} src={track.coverUrl} />
                 </div>
 
                 {/* Chamfered orange corner index bracket */}
