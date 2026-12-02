@@ -865,13 +865,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Full-Width Centered Primary Transport Controls Row. */}
-      <div className="relative flex items-center justify-center gap-3.5 px-4 sm:px-5 mb-1.5 sm:mb-2">
+      <div className="relative flex items-center justify-center gap-[6px] px-[10px] mb-1.5 sm:mb-2">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
           aria-label={t.deck.shuffle}
           aria-pressed={shuffle}
-          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
           } ${
             shuffle
@@ -887,11 +887,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[var(--signal)] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[56px] h-[56px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'prev' ? 'is-haptic-active' : ''
           }`}
         >
-          <SkipBack className="w-5 h-5 fill-current relative z-10" />
+          <SkipBack className="w-[26px] h-[26px] fill-current relative z-10" />
         </button>
 
         <button
@@ -899,14 +899,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('play', onTogglePlay)}
           aria-label={isPlaying ? t.deck.pause : t.deck.play}
           aria-keyshortcuts="Space k"
-          className={`haptic-btn w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#1A1D24] to-[#060709] dark:from-[#161920] dark:to-[#040507] hover:from-[#222630] hover:to-[#0B0C10] text-[var(--signal)] border border-black/40 dark:border-white/15 flex items-center justify-center shadow-[0_16px_32px_rgba(9,10,12,0.52),0_6px_14px_rgba(0,0,0,0.36),inset_0_1px_1px_rgba(255,255,255,0.2)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[76px] h-[76px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'play' ? 'is-haptic-active' : ''
           }`}
         >
           {isPlaying ? (
-            <Pause className="w-7 h-7 stroke-[2.2] relative z-10" />
+            <Pause className="w-[36px] h-[36px] stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-7 h-7 ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-[36px] h-[36px] ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
@@ -915,18 +915,18 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`haptic-btn w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#262932] to-[#14161B] dark:from-[#1B1E26] dark:to-[#0B0C10] hover:from-[#2F333E] hover:to-[#1A1D24] text-[var(--signal)] flex items-center justify-center shadow-[0_10px_22px_rgba(0,0,0,0.38),0_3px_6px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[56px] h-[56px] rounded-none bg-transparent text-[var(--signal-text)] flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'next' ? 'is-haptic-active' : ''
           }`}
         >
-          <SkipForward className="w-5 h-5 fill-current relative z-10" />
+          <SkipForward className="w-[26px] h-[26px] fill-current relative z-10" />
         </button>
 
         <button
           type="button"
           onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
           aria-label={`${t.deck.repeatAria}: ${repeat}`}
-          className={`haptic-btn w-12 h-12 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
           } ${
             repeat !== 'off'
