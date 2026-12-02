@@ -268,7 +268,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           title={deepOledTitle}
           aria-label={deepOledTitle}
           aria-pressed={deepOledActive}
-          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:-top-[14px] after:h-11 after:w-11 after:-translate-x-1/2 ${
+          className={`inline-flex items-center gap-1 px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:-top-[14px] after:h-11 after:w-11 after:-translate-x-1/2 ${
             deepOledActive
               ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
               : deepOledPreference === 'off'
@@ -277,7 +277,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           }`}
         >
           <MoonStar className="w-3 h-3 shrink-0" />
-          <span>OLED</span>
+          {/* Icon only when the telemetry row is narrow: the label and the
+              counter have to fit beside it. */}
+          <span className="@max-[420px]:hidden">OLED</span>
         </button>
       )}
 
@@ -287,7 +289,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           onClick={() => setCarousel3D((prev) => !prev)}
           aria-pressed={carousel3D}
           aria-label={carousel3D ? t.oled.carouselDisable : t.oled.carouselEnable}
-          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
+          className={`inline-flex items-center gap-1 px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
             carousel3D
               ? deepOledActive
                 ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
@@ -296,7 +298,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           }`}
         >
           <Box className="w-3 h-3 shrink-0" />
-          <span>3D</span>
+          <span className="@max-[420px]:hidden">3D</span>
         </button>
       )}
     </>
@@ -481,7 +483,10 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           />
         </svg>
 
-        <div className="oled-bay relative z-10 px-5 sm:px-6 pt-3 pb-4 sm:pt-5 sm:pb-6 flex flex-col justify-between min-h-0 sm:min-h-[364px]">
+        {/* No sm: floor or padding: they were the desktop box, and with the
+            bounding applied at every width a 364px floor is the thing that
+            clipped the bay inside a 242px panel. */}
+        <div className="oled-bay relative z-10 px-5 pt-3 pb-4 flex flex-col justify-between min-h-0">
           {/* Top Row: one line, numbers first, the output name taking the
               leftover width. A second row it used to carry cost the carousel a
               whole line for numbers that are read once. */}
@@ -857,7 +862,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       type="button"
                       onClick={() => triggerStep(-1)}
                       aria-label={t.oled.carouselPrev}
-                      className="absolute left-0 z-40 w-7 h-9 rounded-lg bg-black/55 hover:bg-black/80 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="absolute left-0 z-40 w-7 h-9 border-0 bg-transparent text-white/85 hover:text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -865,7 +870,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                       type="button"
                       onClick={() => triggerStep(1)}
                       aria-label={t.oled.carouselNext}
-                      className="absolute right-0 z-40 w-7 h-9 rounded-lg bg-black/55 hover:bg-black/80 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="absolute right-0 z-40 w-7 h-9 border-0 bg-transparent text-white/85 hover:text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -874,12 +879,19 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               </div>
 
               {/* Compact 3D Carousel Track Index & DSP Telemetry Strip */}
-              <div className="shrink-0 flex items-center justify-between gap-2 px-1 pt-1.5 border-t border-white/10">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-display text-sm font-bold text-white tabular-nums">
+              <div className="@container shrink-0 flex items-center justify-between gap-2 px-1 pt-1.5 border-t border-white/10 overflow-hidden">
+                <div className="flex flex-1 items-center gap-2 min-w-0">
+                  {/* The index is the row's first sacrifice: the counter already
+                      names the position, and at a larger system font the row is
+                      under 16rem (the label's own size is px, so the fit is a
+                      question of root, not of container width alone). */}
+                  <span className="font-display text-sm font-bold text-white tabular-nums shrink-0 @max-[16rem]:hidden">
                     {track.indexLabel}
                   </span>
-                  <span className="font-mono text-[9px] text-[var(--signal)] whitespace-nowrap">
+                  {/* The label is the row's only give: without min-w-0 + truncate
+                      it kept its intrinsic width, overflowed and printed its
+                      glyphs on top of the queue counter ("DIRECT BYPAS016"). */}
+                  <span className="min-w-0 truncate font-mono text-[9px] text-[var(--signal)]">
                     {pureDirect
                       ? t.oled.directBypass
                       : analogWarmth
@@ -890,7 +902,12 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {carouselQueue.length > 1 && (
-                    <div className="flex items-center gap-1" aria-hidden="true">
+                    <div
+                      /* Decorative queue dots: the first thing to go when the
+                         row cannot pay for the label and the counter. */
+                      className="flex items-center gap-1 @max-[420px]:hidden"
+                      aria-hidden="true"
+                    >
                       {carouselQueue.slice(0, 7).map((qTrack) => {
                         const active = qTrack.id === track.id;
                         return (
