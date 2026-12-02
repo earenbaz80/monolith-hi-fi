@@ -774,13 +774,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-none bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[44px] flex-1 min-w-0 ${
+              className={`flex items-center gap-1 px-1.5 py-1 rounded-none bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[36px] flex-1 min-w-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
               <svg
                 viewBox="0 0 48 48"
-                className={`w-[18px] h-[18px] shrink-0 transition-colors duration-200 ${
+                className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
                   pureDirect
                     ? 'text-[var(--signal)]'
                     : analogWarmth
@@ -802,10 +802,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <path d="M24 21c-1.7 0-3 1.3-3 3 0 3.4 1.2 6.6 3.5 9" />
               </svg>
               <div className="text-left min-w-0">
-                <div className="font-mono text-[8px] text-neutral-500 dark:text-neutral-400 leading-none">
+                <div className="font-mono text-[7px] text-neutral-500 dark:text-neutral-400 leading-none">
                   {t.deck.dsp}
                 </div>
-                <div className="font-mono text-[10px] font-semibold text-[#111317] dark:text-white truncate mt-0.5">
+                <div className="font-mono text-[9px] font-semibold text-[#111317] dark:text-white truncate leading-none">
                   {pureDirect
                     ? t.deck.dspDirect
                     : analogWarmth
@@ -826,14 +826,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
               title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
-              className={`flex items-center justify-center gap-1.5 px-2.5 h-11 rounded-none border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+              className={`flex items-center justify-center gap-1 px-2 h-9 rounded-none border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
                   ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
                   : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
               }`}
             >
-              <FileText className={`w-4 h-4 shrink-0 ${showLyrics ? 'text-white' : 'text-[var(--signal)]'}`} />
-              <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
+              <FileText className={`w-3.5 h-3.5 shrink-0 ${showLyrics ? 'text-white' : 'text-[var(--signal)]'}`} />
+              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
                 {t.deck.lyricsBtn}
               </span>
             </button>
@@ -842,12 +842,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={onToggleDark}
               aria-label={isDark ? t.app.toLight : t.app.toDark}
-              className="flex items-center justify-center rounded-none border-0 bg-transparent text-[var(--signal)] hover:opacity-80 transition-all active:scale-95 cursor-pointer w-11 h-11 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+              className="flex items-center justify-center border-0 bg-gradient-to-b from-[#2A2E36] to-[#171920] dark:from-[#2D323E] dark:to-[#1C1F28] hover:from-[#333844] hover:to-[#1E2129] text-[var(--signal)] transition-all active:scale-95 cursor-pointer w-9 h-9 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+              style={{
+                clipPath:
+                  'polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px)',
+              }}
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-[var(--signal)]" />
+                <Sun className="w-3.5 h-3.5 text-[var(--signal)]" />
               ) : (
-                <Moon className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
+                <Moon className="w-3.5 h-3.5 text-[var(--signal)]" />
               )}
             </button>
           </div>
