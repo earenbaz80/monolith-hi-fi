@@ -683,7 +683,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           ) : carousel3D ? (
             /* Center Hero: Interactive 3D CoverFlow Carousel (Swipe or Tap Side Covers) */
-            <div className="oled-stage my-1 sm:my-2 flex flex-col justify-between min-h-[204px]">
+            <div className="oled-stage my-1 flex flex-col justify-between min-h-[204px]">
               <div
                 onPointerDown={handleCoverPointerDown}
                 onPointerMove={handleCoverPointerMove}
@@ -833,7 +833,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                           zIndex,
                           transformStyle: 'preserve-3d',
                         }}
-                        className="oled-cover absolute w-[172px] h-[172px] sm:w-[194px] sm:h-[194px] select-none"
+                        className="oled-cover absolute w-[172px] h-[172px] select-none"
                       >
                         {cardBody}
                       </motion.div>
@@ -869,7 +869,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         zIndex,
                         transformStyle: 'preserve-3d',
                       }}
-                      className="oled-cover absolute w-[172px] h-[172px] sm:w-[194px] sm:h-[194px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
+                      className="oled-cover absolute w-[172px] h-[172px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] select-none p-0 border-0 bg-transparent text-left"
                     >
                       {cardBody}
                     </motion.button>

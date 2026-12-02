@@ -439,13 +439,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   return (
     <div
       dir="ltr"
-      className="deck-shell relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-3 sm:pb-4 select-none transition-colors duration-200"
+      className="deck-shell relative bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6] pt-2 pb-3 select-none transition-colors duration-200"
       style={{ overflowX: 'clip' }}
     >
       {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
-      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 mb-1.5 sm:mb-2.5 -mt-3 relative z-20">
+      <div className="flex items-center justify-between gap-2 px-4 mb-1.5 -mt-3 relative z-20">
         <div
-          className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-2.5 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
+          className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-2.5 py-1 flex items-center gap-1.5 shadow-[0_8px_16px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.16)] border-b border-white/10 whitespace-nowrap shrink-0"
           style={{
             clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 8px 100%)',
           }}
@@ -454,7 +454,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             DAC-32
           </span>
           {/* The three latches share one row on a phone: the grade goes, the plate stays. */}
-          <span className="hidden sm:inline font-mono text-[9px] text-neutral-400">HI-RES</span>
+          <span className="hidden font-mono text-[9px] text-neutral-400">HI-RES</span>
         </div>
 
         {/* The latch is a 25px plate, so the hit area is a transparent 44px
@@ -469,7 +469,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           className="h-11 -my-[9.5px] shrink-0 flex items-center bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
         >
           <span
-            className={`px-2 sm:px-2.5 py-1 flex items-center gap-1 sm:gap-1.5 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap ${
+            className={`px-2 py-1 flex items-center gap-1 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 border-b shadow-[0_8px_16px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] whitespace-nowrap ${
               autoGain
                 ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
                 : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
@@ -539,7 +539,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP */}
-      <div className="knob-row relative flex items-center min-h-[206px] mb-2 sm:mb-3 pr-4 sm:pr-5">
+      <div className="knob-row relative flex items-center min-h-[206px] mb-2 pr-4">
         {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
         <div className="relative w-[82px] h-[204px] shrink-0">
           {/* Deep recessed pocket shadow cast onto the deck surface */}
@@ -722,7 +722,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
         <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
           <div>
-            <h1 className="font-display text-[26px] sm:text-[28px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+            <h1 className="font-display text-[26px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                 <AutoScrollText text={track.title} className="w-full" />
               </h1>
               <p className="font-display text-[17px] font-semibold uppercase tracking-wide text-[var(--signal-text)] leading-tight mt-0.5">
@@ -941,7 +941,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           playhead on top. The clock rides the ends of this 28px row: pinned over
           the transport it used to print on top of shuffle and repeat as soon as
           the card narrowed, and a row of its own would cost the carousel air. */}
-      <div className="px-4 sm:px-5 mb-2 sm:mb-3 flex items-center gap-2">
+      <div className="px-4 mb-2 flex items-center gap-2">
         <span
           aria-hidden="true"
           className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-600 dark:text-neutral-400"
@@ -1003,7 +1003,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         // The bar is `fixed`, so it is the containing block of the analyzer
         // strip below: with `static` the strip climbed to `.deck-shell` and
         // 402x448 of spectrum painted over the dial, the title and the transport.
-        className="fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 sm:pt-2.5 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between sm:justify-around gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] sm:before:inset-x-[-20px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
+        className="fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}
@@ -1014,7 +1014,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           // below the rule, so its full height is inside the dock, and that air
           // follows the dock's own inset (8px, 10px from sm) instead of a fixed
           // 8px that sat two pixels above the button row on desktop.
-          className="pointer-events-none absolute inset-x-0 bottom-0 top-2 sm:top-2.5 z-0 opacity-60"
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-2 z-0 opacity-60"
           style={{
             maskImage:
               'linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)',
@@ -1037,7 +1037,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             type="button"
             onClick={item.onClick}
             {...dockPress(item.id)}
-            className={`dock-item relative z-10 flex flex-1 min-w-0 flex-col items-center justify-center px-1 sm:px-2 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
+            className={`dock-item relative z-10 flex flex-1 min-w-0 flex-col items-center justify-center px-1 py-0.5 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] rounded-xl transition-transform duration-100 ${
               pressedDock === item.id ? 'scale-90 translate-y-[1px]' : ''
             }`}
           >
