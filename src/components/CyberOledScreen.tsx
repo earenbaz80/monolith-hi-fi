@@ -1332,11 +1332,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           </div>
         </div>
 
-        {/* Classic view: the two switches float in the chamber's bottom-right
-            corner, icon only, over their own dark plate so they read on the
-            artwork. */}
+        {/* Classic view: the view switches stand in a rail on the chamber's
+            left edge, in the band the classic row leaves beside the cover, so
+            no switch ever rides over the artwork. */}
         {!showLyrics && !carousel3D && !albumOpen && (
-          <div className="oled-mode-plate absolute bottom-1.5 right-2 z-30 flex items-center gap-1 rounded-lg bg-black/50 px-1 py-0.5 backdrop-blur-[2px]">
+          <div className="oled-mode-plate absolute z-30 flex flex-col items-center gap-1 rounded-lg bg-black/50 px-1 py-1 backdrop-blur-[2px]">
             {renderOledToggles(true)}
           </div>
         )}

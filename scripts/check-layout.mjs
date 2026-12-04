@@ -485,9 +485,9 @@ async function run() {
         check('deck dentro del vidrio', data.deck.bottom <= data.vh && data.deck.right <= data.vw, `hasta ${data.deck.bottom}/${data.deck.right}`);
       }
 
-      // The album label and the view switches share the art's bottom edge in the
-      // classic cover: the label has to stay readable, so the switches move to
-      // the top and the label wraps instead of ending in an ellipsis.
+      // The classic cover's switches live in a rail on the glass's left edge,
+      // and the label takes the whole width of the art and wraps instead of
+      // ending in an ellipsis: neither may sit on the picture.
       await setCarouselView(cdp, false);
       await boot();
       const classic = await measureUntil(cdp, (state) => !!state.label && !!state.plate, `${testCase.name}: vista clásica`);
@@ -507,10 +507,11 @@ async function run() {
         expectNoOverlap(`${testCase.name}: la placa no tapa la etiqueta`, classic.label, classic.plate);
         expectInsideBox(`${testCase.name}: la etiqueta vive dentro del arte`, classic.label, classic.art);
         expectInsideBox(`${testCase.name}: la placa vive dentro del panel`, classic.plate, classic.bay);
+        expectNoOverlap(`${testCase.name}: la placa no tapa el arte`, classic.plate, classic.art);
         check(
-          `${testCase.name}: la placa va al tercio superior del arte`,
-          classic.plate.bottom <= classic.art.top + classic.art.height * 0.4,
-          `placa hasta ${classic.plate.bottom}, arte ${classic.art.top}-${classic.art.bottom}`
+          `${testCase.name}: la placa va a la izquierda del arte`,
+          classic.plate.right <= classic.art.left,
+          `placa hasta ${classic.plate.right}, arte desde ${classic.art.left}`
         );
       }
 

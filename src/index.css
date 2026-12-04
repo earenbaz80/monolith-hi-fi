@@ -752,6 +752,9 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
      bay's 16px bottom padding were air under art that can take them. */
   margin-block: 0;
   align-items: stretch;
+  /* The switches' rail owns the glass's left edge: the row gives it this much
+     width so the buttons stand in the band instead of on the picture. */
+  padding-left: 24px;
 }
 
 /*
@@ -766,19 +769,42 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 }
 
 /*
- * The three view switches used to sit on the art's bottom-right corner, where
- * they ate the tail of the album label; and the label itself ran out of width
- * (314px of name in 253) and ended in an ellipsis. The switches move to the
- * top-right of the art, over artwork with no print on it, and the classic
- * cover's label takes the whole width and wraps in as many lines as the name
- * needs. Same rule in both orientations: the portrait art is wider but not
- * wider than the name. The carousel cards keep their one truncated line: they
- * are 115-257px wide, so wrapping would take the art they exist to show.
+ * The three view switches used to ride the art's top-right corner, where a
+ * sleeve that prints its title there lost it under the buttons. They become a
+ * vertical rail on the glass's left edge, in the empty band the classic row
+ * leaves beside the cover, and they sit low: the panel's clip steps its bottom
+ * edge up 14px on this side, so the rail ends just above that notch and reads
+ * as part of the corner instead of floating in the middle of the band. 10px in
+ * clears the chamfer the panel's clip cuts out of that edge between 24% and 56%
+ * of its height, so the rail stays on the glass the whole way down.
+ *
+ * The album label no longer needs the switches off its tail, but it keeps the
+ * full width of the cover and wraps in as many lines as the name needs. Same
+ * rule in both orientations: the portrait art is wider but not wider than the
+ * name. The carousel cards keep their one truncated line: they are 115-257px
+ * wide, so wrapping would take the art they exist to show.
  */
 .oled-mode-plate {
-  top: 34px;
-  right: 10px;
-  bottom: auto;
+  left: 10px;
+  right: auto;
+  top: auto;
+  bottom: 20px;
+  transform: none;
+}
+
+/* Icon only and one column wide: the band is 24px and the switches keep their
+   12px glyph, so the padding goes and the icon centres itself. */
+.oled-mode-plate button {
+  width: 24px;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+/* 44px targets stacked 26px apart would overlap and hand the press to the
+   sibling below the finger; 32px still covers the glyph and the gap. */
+.oled-mode-plate button::after {
+  width: 32px;
+  height: 32px;
 }
 
 .oled-classic .oled-cover-label .truncate {
