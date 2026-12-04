@@ -323,6 +323,17 @@ function base64ToBuffer(base64: string): ArrayBuffer {
  */
 export const SAF_HEAD_BYTES = 1024 * 1024;
 
+/**
+ * Head a tag pass reads first.
+ *
+ * `TRCK` and the other text frames sit at the front of the tag, in the first
+ * kilobytes: reading a megabyte per file is 16 GB through the bridge on a 16k
+ * library, and the small read is 23-29 ms per file against 63 (measured on the
+ * SM-S921B, six at once). A tag that does not fit here is reread with
+ * SAF_HEAD_BYTES, so art stored before the frame is not lost.
+ */
+export const SAF_TAG_HEAD_BYTES = 256 * 1024;
+
 /** What one tag read costs the page: a bounded head plus the platform's tags. */
 export interface SafFileHead {
   /**

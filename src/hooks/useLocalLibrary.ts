@@ -45,6 +45,7 @@ import {
   readSafFileHead,
   releaseSafFolder,
   SAF_HEAD_BYTES,
+  SAF_TAG_HEAD_BYTES,
   safEntrySignature,
   safFolderAvailable,
   shouldPruneMissingTracks,
@@ -102,6 +103,7 @@ import {
 } from '../utils/audioFormat';
 import {
   extractAudioMetadata,
+  id3TagSpan,
   parseFilenameArtistTitle,
   parseId3Metadata,
   stripLrcTimestamps,
@@ -1612,11 +1614,23 @@ export function useLocalLibrary({
           };
           // One text frame, not a Blob per file: the browser keeps every blob it
           // is handed, and this pass runs over the whole library.
-          const head = await readSafFileHead(uri, ref, SAF_HEAD_BYTES);
+          const head = await readSafFileHead(uri, ref, SAF_TAG_HEAD_BYTES);
           const trackNo = parseId3Metadata(head.bytes, { maxCoverBytes: 0 }).trackNo;
-          return trackNo === undefined
+          if (trackNo !== undefined) return { kind: 'number', value: trackNo };
+
+          // No number in the small head. Two cases look the same and are not: a
+          // tag that ends inside it has none at all, while a tag cut by it (art
+          // stored before TRCK) is reread whole before that is said.
+          const span = id3TagSpan(head.bytes);
+          const wholeTag = span !== null && span <= head.bytes.length;
+          const wholeFile = head.size <= head.bytes.length;
+          if (span === null || wholeTag || wholeFile) return { kind: 'none' };
+
+          const full = await readSafFileHead(uri, ref, SAF_HEAD_BYTES);
+          const fullTrackNo = parseId3Metadata(full.bytes, { maxCoverBytes: 0 }).trackNo;
+          return fullTrackNo === undefined
             ? { kind: 'none' }
-            : { kind: 'number', value: trackNo };
+            : { kind: 'number', value: fullTrackNo };
         },
         writeBatch: async (updates) => {
           if (!(await updateLocalTrackMetadataBatch(updates))) return false;

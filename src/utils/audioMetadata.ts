@@ -43,6 +43,27 @@ function decodeId3Text(bytes: Uint8Array, encoding: number): string {
 }
 
 /**
+ * Bytes the ID3v2 tag occupies, header included, or null when the bytes do not
+ * start with one.
+ *
+ * A tag pass uses it to tell two silences apart: a tag that ends inside the head
+ * it read carries no number, while a tag cut by that head may still have the
+ * frame further in, behind the art.
+ */
+export function id3TagSpan(bytes: Uint8Array): number | null {
+  if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) {
+    return null;
+  }
+  return (
+    10 +
+    (((bytes[6] & 0x7f) << 21) |
+      ((bytes[7] & 0x7f) << 14) |
+      ((bytes[8] & 0x7f) << 7) |
+      (bytes[9] & 0x7f))
+  );
+}
+
+/**
  * `TRCK` carries either the number alone ("7") or the number and the disc total
  * ("7/16"): the disc number is the part before the slash. Anything that is not a
  * positive count is dropped rather than stored as 0.
@@ -155,11 +176,7 @@ export function parseId3Metadata(
     }
 
     const version = bytes[3];
-    const tagSize =
-      ((bytes[6] & 0x7f) << 21) |
-      ((bytes[7] & 0x7f) << 14) |
-      ((bytes[8] & 0x7f) << 7) |
-      (bytes[9] & 0x7f);
+    const tagSize = (id3TagSpan(bytes) ?? 0) - 10;
     const limit = Math.min(bytes.length, 10 + tagSize);
     let offset = 10;
 

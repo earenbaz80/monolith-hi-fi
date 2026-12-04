@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  id3TagSpan,
   parseFilenameArtistTitle,
   parseId3Metadata,
   parseLrcLyrics,
@@ -124,5 +125,31 @@ describe('parseId3Metadata TRCK', () => {
     expect(parseId3Metadata(id3v23([{ id: 'TIT2', text: 'Higher' }])).trackNo).toBeUndefined();
     expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: '0' }])).trackNo).toBeUndefined();
     expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: 'A/B' }])).trackNo).toBeUndefined();
+  });
+});
+
+describe('id3TagSpan', () => {
+  it('measures the whole tag, header included', () => {
+    const bytes = id3v23([{ id: 'TRCK', text: '7/16' }]);
+    expect(id3TagSpan(bytes)).toBe(bytes.length);
+  });
+
+  it('is null when the bytes do not start with a tag', () => {
+    expect(id3TagSpan(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0, 0]))).toBeNull();
+  });
+
+  it('tells a cut tag from one that simply has no TRCK', () => {
+    // Art before the number is what makes a tag longer than the head a pass
+    // reads first; the pass only rereads the file when the span is cut.
+    const full = id3v23([
+      { id: 'TIT2', text: 'Higher' },
+      { id: 'TRCK', text: '13/16' },
+    ]);
+    const truncated = full.slice(0, 20);
+    expect(parseId3Metadata(truncated).trackNo).toBeUndefined();
+    expect(id3TagSpan(truncated)).toBeGreaterThan(truncated.length);
+
+    const whole = id3v23([{ id: 'TIT2', text: 'Higher' }]);
+    expect(id3TagSpan(whole)).toBeLessThanOrEqual(whole.length);
   });
 });
