@@ -11,9 +11,13 @@
  * 180px with the transport crushed to 44).
  *
  * So the numbers are checked the way they were found: in a real browser, at the
- * two viewports of the phone. Chromium is the one Playwright already caches;
- * when there is none the check says SKIP and exits 0, because a machine without
- * a browser cannot measure and should not pretend it did.
+ * viewports of the phone, plus the one branch the phone never shows — the
+ * three-button navigation bar, whose 48px strip is simulated the same way the
+ * app publishes it (`data-nav-bar` + `--app-inset-bottom`).
+ *
+ * Chromium is the one Playwright already caches. When there is none the check
+ * fails instead of skipping: a guard that skips in CI is a guard that never
+ * runs, and the last two defects here were selector leaks it could have caught.
  *
  * Run with: npm run check:layout (bin/ uses dist/, so build first).
  */
@@ -102,7 +106,7 @@ function serveDist() {
   });
 }
 
-async function waitForTarget(port, url) {
+async function waitForTarget(port) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     try {
       const answer = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -143,22 +147,71 @@ function connect(wsUrl) {
   return { send, close: () => ws.close() };
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function evaluate(cdp, expression) {
+  const answer = await cdp.send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (answer?.exceptionDetails) {
+    throw new Error(answer.exceptionDetails.exception?.description ?? 'evaluate failed');
+  }
+  return answer?.result?.value ?? null;
+}
+
+/**
+ * The view is switched through the stored preference and a reload, not by
+ * clicking its button: the button's accessible name is translated, and the
+ * headless browser here runs in whatever locale the machine has (it came up in
+ * German), so `aria-label` lookups would only work on the author's phone.
+ */
+const CAROUSEL_PREF_KEY = 'monolith-carousel-3d-v1';
+
+async function setCarouselView(cdp, carousel) {
+  await evaluate(
+    cdp,
+    `(() => { localStorage.setItem('${CAROUSEL_PREF_KEY}', '${carousel}'); location.reload(); return true; })()`
+  );
+  await sleep(300);
+}
+
 const MEASURE = `(async () => {
   await document.fonts.ready;
-  const rect = (selector) => {
-    const el = document.querySelector(selector);
+  const box = (el) => {
     if (!el) return null;
-    const box = el.getBoundingClientRect();
-    return { top: Math.round(box.top), bottom: Math.round(box.bottom), height: Math.round(box.height), left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) };
+    const rect = el.getBoundingClientRect();
+    return {
+      top: Math.round(rect.top),
+      bottom: Math.round(rect.bottom),
+      height: Math.round(rect.height),
+      left: Math.round(rect.left),
+      right: Math.round(rect.right),
+      width: Math.round(rect.width),
+    };
   };
+  const rect = (selector) => box(document.querySelector(selector));
   const screen = document.querySelector('.app-screen');
   const wheel = document.querySelector('.deck-dial');
   const roller = document.querySelector('.deck-dial-mini');
+  const label = document.querySelector('.oled-classic .oled-cover-label');
+  const labelText = label ? label.querySelector('.truncate') : null;
+  const labelStyle = labelText ? getComputedStyle(labelText) : null;
+  const cards = [...document.querySelectorAll('.oled-track .oled-cover')];
   return {
     vw: innerWidth,
     vh: innerHeight,
     appVh: getComputedStyle(document.documentElement).getPropertyValue('--app-vh').trim(),
-    screen: { client: screen.clientHeight, scroll: screen.scrollHeight, overflow: getComputedStyle(screen).overflowY },
+    inset: getComputedStyle(document.documentElement).getPropertyValue('--app-inset-bottom').trim(),
+    navBar: document.documentElement.hasAttribute('data-nav-bar'),
+    doc: { client: document.scrollingElement.clientHeight, scroll: document.scrollingElement.scrollHeight },
+    screen: {
+      top: Math.round(screen.getBoundingClientRect().top),
+      client: screen.clientHeight,
+      scroll: screen.scrollHeight,
+      overflow: getComputedStyle(screen).overflowY,
+    },
     deck: rect('.deck-shell'),
     // The split cannot rest on the panel's content: its classic layout is 552px
     // wide (cover + notes), which is more than the 46% column.
@@ -168,8 +221,37 @@ const MEASURE = `(async () => {
     transport: rect('.deck-transport'),
     seek: rect('.deck-seek'),
     dock: rect('.deck-dock'),
+    bay: rect('.oled-bay'),
+    art: rect('.oled-cover-hero'),
+    plate: rect('.oled-mode-plate'),
+    label: labelText ? {
+      ...box(labelText),
+      whiteSpace: labelStyle.whiteSpace,
+      clientWidth: labelText.clientWidth,
+      scrollWidth: labelText.scrollWidth,
+      fits: labelText.scrollWidth <= labelText.clientWidth + 1,
+      lines: Math.round(labelText.getBoundingClientRect().height / parseFloat(labelStyle.lineHeight)),
+    } : null,
+    cards: cards.map((card) => {
+      const text = card.querySelector('.oled-cover-label .truncate');
+      if (!text) return null;
+      return { whiteSpace: getComputedStyle(text).whiteSpace, text: (text.textContent || '').trim().slice(0, 18) };
+    }),
   };
 })()`;
+
+async function measure(cdp) {
+  return evaluate(cdp, MEASURE);
+}
+
+async function measureUntil(cdp, predicate, what) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const data = await measure(cdp);
+    if (data && predicate(data)) return data;
+    await sleep(150);
+  }
+  throw new Error(`${what}: the layout never reached the expected state`);
+}
 
 const failures = [];
 const notes = [];
@@ -187,10 +269,45 @@ function expectInside(label, bottom, vh) {
   check(label, bottom <= vh, `bottom ${bottom} is past the ${vh}px window`);
 }
 
+/** Two boxes share no pixel (touching edges count as clear). */
+function expectNoOverlap(label, first, second) {
+  const clear =
+    !!first &&
+    !!second &&
+    (first.right <= second.left ||
+      first.left >= second.right ||
+      first.bottom <= second.top ||
+      first.top >= second.bottom);
+  check(
+    label,
+    clear,
+    first && second
+      ? `${first.left}-${first.right} x ${first.top}-${first.bottom} vs ${second.left}-${second.right} x ${second.top}-${second.bottom}`
+      : 'a box is missing'
+  );
+}
+
+function expectInsideBox(label, inner, outer) {
+  const inside =
+    !!inner &&
+    !!outer &&
+    inner.left >= outer.left - 1 &&
+    inner.right <= outer.right + 1 &&
+    inner.top >= outer.top - 1 &&
+    inner.bottom <= outer.bottom + 1;
+  check(
+    label,
+    inside,
+    inner && outer ? `${inner.left}-${inner.right} x ${inner.top}-${inner.bottom} in ${outer.left}-${outer.right} x ${outer.top}-${outer.bottom}` : 'a box is missing'
+  );
+}
+
 async function run() {
   const chrome = findChrome();
   if (!chrome) {
-    console.log('check-layout: SKIP — no Chromium found (set CHROME_PATH to run it).');
+    console.error('check-layout: no Chromium found. Set CHROME_PATH, or install one with');
+    console.error('  bunx playwright install --with-deps chromium');
+    process.exitCode = 1;
     return;
   }
 
@@ -216,7 +333,7 @@ async function run() {
       '--force-device-scale-factor=2',
       url,
     ],
-    { stdio: 'ignore' },
+    { stdio: 'ignore' }
   );
 
   const cleanup = () => {
@@ -233,9 +350,9 @@ async function run() {
       if (existsSync(file)) {
         const [line] = readFileSync(file, 'utf8').split('\n');
         const debugPort = Number(line);
-        if (debugPort > 0) wsUrl = await waitForTarget(debugPort, url);
+        if (debugPort > 0) wsUrl = await waitForTarget(debugPort);
       }
-      if (!wsUrl) await new Promise((resolve) => setTimeout(resolve, 250));
+      if (!wsUrl) await sleep(250);
     }
     if (!wsUrl) throw new Error('Chromium did not start');
 
@@ -246,6 +363,9 @@ async function run() {
     const cases = [
       { name: 'horizontal 734x338', width: 734, height: 338 },
       { name: 'retrato 338x734', width: 338, height: 734 },
+      // The branch the phone never shows: a three-button bar takes 48px, which
+      // is what the native inset plugin exists for and what nobody had measured.
+      { name: 'horizontal 734x338 + barra 48px', width: 734, height: 338, navBar: true },
     ];
 
     for (const testCase of cases) {
@@ -269,12 +389,59 @@ async function run() {
         });
         data = answer?.result?.value ?? null;
         if (data && data.appVh === `${testCase.height}px` && data.deck && data.deck.height > 100) break;
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await sleep(250);
       }
       if (!data) throw new Error(`${testCase.name}: the deck never rendered`);
 
       console.log(`\n${testCase.name}  (vw ${data.vw}, vh ${data.vh}, --app-vh ${data.appVh})`);
       check(`${testCase.name}: viewport`, data.vw === testCase.width && data.vh === testCase.height, `got ${data.vw}x${data.vh}`);
+
+      /**
+       * Waits for the app after a load and re-applies the bar: the two writes
+       * MainActivity's numbers produce (the strip is reserved and the CSS branch
+       * that gives up no-scroll is switched on), which a reload wipes.
+       */
+      const boot = async () => {
+        await measureUntil(
+          cdp,
+          (state) => state.appVh === `${testCase.height}px` && !!state.deck && state.deck.height > 100,
+          `${testCase.name}: app`
+        );
+        if (!testCase.navBar) return;
+        await evaluate(
+          cdp,
+          `(() => {
+            document.documentElement.setAttribute('data-nav-bar', '');
+            document.documentElement.style.setProperty('--app-inset-bottom', '48px');
+            return true;
+          })()`
+        );
+        await sleep(200);
+      };
+
+      await boot();
+      data = (await measure(cdp)) ?? data;
+
+      if (testCase.navBar) {
+        check(`${testCase.name}: la franja se declara`, data.inset === '48px', `--app-inset-bottom ${data.inset}`);
+        check(`${testCase.name}: la rama de la barra esta activa`, data.navBar);
+        expectWithin(`${testCase.name}: el shell resta la franja`, data.screen.client, data.vh - 2 - 48, 2);
+        check(
+          `${testCase.name}: la pagina no scrollea`,
+          data.doc.scroll <= data.doc.client + 1,
+          `documento ${data.doc.scroll} en ${data.doc.client}`
+        );
+        check(
+          `${testCase.name}: el contenido se alcanza scrolleando`,
+          data.screen.scroll > data.screen.client + 1,
+          `${data.screen.scroll} en ${data.screen.client}`
+        );
+        check(
+          `${testCase.name}: el dock queda alcanzable`,
+          data.dock.bottom - data.screen.top <= data.screen.scroll,
+          `dock hasta ${data.dock.bottom}, contenido ${data.screen.scroll}`
+        );
+      }
 
       if (testCase.width > testCase.height) {
         const split = data.oled.width / data.vw;
@@ -288,7 +455,9 @@ async function run() {
         check('rodillo visible', data.roller.display !== 'none' && data.roller.display !== 'missing');
         check('rueda oculta', data.wheel.display === 'none', `display ${data.wheel.display}`);
         expectWithin('rodillo 44x96', data.roller.height, 96, 1);
-        check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
+        if (!testCase.navBar) {
+          check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
+        }
       } else {
         check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
         check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
@@ -303,7 +472,62 @@ async function run() {
       expectInside('transporte dentro del vidrio', data.transport.bottom, data.vh);
       expectInside('seek dentro del vidrio', data.seek.bottom, data.vh);
       expectInside('dock dentro del vidrio', data.dock.bottom, data.vh);
-      check('deck dentro del vidrio', data.deck.bottom <= data.vh && data.deck.right <= data.vw, `hasta ${data.deck.bottom}/${data.deck.right}`);
+      if (testCase.navBar) {
+        check(
+          `${testCase.name}: el deck queda dentro del area scrolleable`,
+          data.deck.bottom - data.screen.top <= data.screen.scroll && data.deck.right <= data.vw,
+          `hasta ${data.deck.bottom}/${data.deck.right}, contenido ${data.screen.scroll}`
+        );
+      } else {
+        check('deck dentro del vidrio', data.deck.bottom <= data.vh && data.deck.right <= data.vw, `hasta ${data.deck.bottom}/${data.deck.right}`);
+      }
+
+      // The album label and the view switches share the art's bottom edge in the
+      // classic cover: the label has to stay readable, so the switches move to
+      // the top and the label wraps instead of ending in an ellipsis.
+      await setCarouselView(cdp, false);
+      await boot();
+      const classic = await measureUntil(cdp, (state) => !!state.label && !!state.plate, `${testCase.name}: vista clásica`);
+      check(`${testCase.name}: etiqueta del album en el clasico`, !!classic.label);
+      check(`${testCase.name}: placa de vistas en el clasico`, !!classic.plate);
+      if (classic.label && classic.plate && classic.art) {
+        check(
+          `${testCase.name}: la etiqueta del album corta en renglones`,
+          classic.label.whiteSpace === 'normal',
+          `white-space ${classic.label.whiteSpace}`
+        );
+        check(
+          `${testCase.name}: la etiqueta entra sin puntos suspensivos`,
+          classic.label.fits,
+          `${classic.label.scrollWidth}px de texto en ${classic.label.clientWidth}px`
+        );
+        expectNoOverlap(`${testCase.name}: la placa no tapa la etiqueta`, classic.label, classic.plate);
+        expectInsideBox(`${testCase.name}: la etiqueta vive dentro del arte`, classic.label, classic.art);
+        expectInsideBox(`${testCase.name}: la placa vive dentro del panel`, classic.plate, classic.bay);
+        check(
+          `${testCase.name}: la placa va al tercio superior del arte`,
+          classic.plate.bottom <= classic.art.top + classic.art.height * 0.4,
+          `placa hasta ${classic.plate.bottom}, arte ${classic.art.top}-${classic.art.bottom}`
+        );
+      }
+
+      // The cards keep one truncated line: wrapping there would take the art
+      // they exist to show, and a selector without the classic scope brings it
+      // back (it already happened once).
+      await setCarouselView(cdp, true);
+      await boot();
+      const carousel = await measureUntil(
+        cdp,
+        (state) => state.cards.length > 0 && state.cards.every(Boolean),
+        `${testCase.name}: carrusel`
+      );
+      check(`${testCase.name}: tarjetas del carrusel`, carousel.cards.length >= 1, `got ${carousel.cards.length}`);
+      const wrapping = carousel.cards.filter((card) => card && card.whiteSpace !== 'nowrap');
+      check(
+        `${testCase.name}: las tarjetas no parten la etiqueta`,
+        wrapping.length === 0,
+        wrapping.map((card) => `${card.text}: ${card.whiteSpace}`).join(', ')
+      );
     }
 
     cdp.close();
@@ -318,7 +542,7 @@ async function run() {
     process.exitCode = 1;
     return;
   }
-  console.log('\ncheck-layout: las dos ventanas miden lo que deben.');
+  console.log('\ncheck-layout: las tres ventanas miden lo que deben.');
 }
 
 await run();
