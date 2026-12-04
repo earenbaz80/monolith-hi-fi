@@ -769,9 +769,11 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * The three view switches used to sit on the art's bottom-right corner, where
  * they ate the tail of the album label; and the label itself ran out of width
  * (314px of name in 253) and ended in an ellipsis. The switches move to the
- * top-right of the art, over artwork with no print on it, and the label takes
- * the whole width and wraps in as many lines as the name needs. Same rule in
- * both orientations: the portrait art is wider but not wider than the name.
+ * top-right of the art, over artwork with no print on it, and the classic
+ * cover's label takes the whole width and wraps in as many lines as the name
+ * needs. Same rule in both orientations: the portrait art is wider but not
+ * wider than the name. The carousel cards keep their one truncated line: they
+ * are 115-257px wide, so wrapping would take the art they exist to show.
  */
 .oled-mode-plate {
   top: 34px;
@@ -779,7 +781,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   bottom: auto;
 }
 
-.oled-cover-label .truncate {
+.oled-classic .oled-cover-label .truncate {
   white-space: normal;
   text-overflow: clip;
   line-height: 1.12;
