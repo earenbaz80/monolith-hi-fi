@@ -31,6 +31,7 @@ import type { SleepTimerChoice } from './utils/sleepTimer';
 import {
   appChromeAvailable,
   getStatusBarVisible as readStatusBarVisible,
+  getSystemInsets,
   setStatusBarVisible as applyStatusBarVisible,
 } from './services/appChrome';
 import type { AlbumFocus } from './services/librarySearch';
@@ -770,6 +771,36 @@ function MonolithApp() {
   }, []);
 
   useEffect(() => {
+    // The strip the navigation bar takes, published for the chassis. The WebView
+    // is edge to edge and `env(safe-area-inset-bottom)` lies here: with the
+    // three-button bar drawn over the deck it still reported the 16px gesture
+    // handle, so the dock's labels sat under the buttons. The window's own
+    // insets are the honest source, and only a strip that takes taps counts:
+    // the gesture handle is one the deck's own air already clears.
+    let cancelled = false;
+    const publishNavBar = async () => {
+      const insets = await getSystemInsets();
+      if (cancelled) return;
+      // A navigation bar reports both numbers; a stale Android state reports
+      // only the gesture handle (16px), which is not a bar and is not reserved.
+      const strip = insets ? Math.max(insets.tappableBottom, insets.bottom) : 0;
+      const bottom = strip >= 24 ? Math.round(strip) : 0;
+      const root = document.documentElement;
+      root.style.setProperty('--app-inset-bottom', `${bottom}px`);
+      if (bottom > 0) root.setAttribute('data-nav-bar', '');
+      else root.removeAttribute('data-nav-bar');
+    };
+    void publishNavBar();
+    window.addEventListener('resize', publishNavBar);
+    window.addEventListener('orientationchange', publishNavBar);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', publishNavBar);
+      window.removeEventListener('orientationchange', publishNavBar);
+    };
+  }, []);
+
+  useEffect(() => {
     // Native keeps its own copy: MainActivity applies it before the first frame,
     // so the bar is never painted and then taken away. The WebView is edge to
     // edge, so the space it takes is reserved here.
@@ -1184,7 +1215,7 @@ function MonolithApp() {
     <DeepOledProvider value={deepOledContextValue}>
       <MotionConfig reducedMotion={deepOled.active ? 'always' : 'user'}>
         <div
-          className={`min-h-[var(--app-vh)] bg-[#DDE1E8] dark:bg-[#0B0C0F] text-[#111317] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200 ${
+          className={`app-root min-h-[var(--app-vh)] bg-[#DDE1E8] dark:bg-[#0B0C0F] text-[#111317] dark:text-[#F3F4F6] flex flex-col transition-colors duration-200 ${
             deepOled.active ? 'deep-oled-active' : ''
           }`}
           style={statusBarInset > 0 ? { paddingTop: statusBarInset } : undefined}
@@ -1234,7 +1265,7 @@ function MonolithApp() {
                     document the library list's 1.31M px. Between the floor and
                     the ceiling the deck gets whatever it needs: the OLED stage
                     is the row that gives it back, so nothing is clipped. */}
-                <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
+                <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div
                     className={activeTab === 'player' ? 'app-player flex flex-1 flex-col min-h-0' : 'hidden'}
@@ -1322,7 +1353,7 @@ function MonolithApp() {
                   {activeTab !== 'player' && (
                     <div
                       dir={dir}
-                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px))] max-h-[calc(100vh-2px)] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
                       <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">

@@ -52,6 +52,15 @@
   initial-value: 0px;
 }
 
+/* The strip the navigation bar takes, published from the window's own insets
+   (see AppChromePlugin). Registered like --app-inset-top: a missing write
+   computes to 0px instead of invalidating the shell's calc(). */
+@property --app-inset-bottom {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* The height the app is actually painted in, published from window.innerHeight
    (see App.tsx). 100dvh resolves to the layout viewport, which on the SM-S921B
    runs a fraction of a pixel past the window and, once a few layers round up,
@@ -68,6 +77,9 @@
   /* Height of the phone's own status bar while it is shown; the app is edge
      to edge, so the chassis subtracts it from the viewport. */
   --app-inset-top: 0px;
+  /* The navigation bar's tappable strip (48px with three buttons, 0 with
+     gestures): the chassis and the dock both stay out of it. */
+  --app-inset-bottom: 0px;
   /* Fallback until App publishes the real window height in px. */
   --app-vh: 100vh;
   /* Height the phone's function dock covers from the bottom of the viewport:
@@ -545,8 +557,8 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  */
 @media (max-width: 1023px) and (max-height: 639px) {
   .app-screen {
-    min-height: calc(var(--app-vh, 100vh) - 2px - var(--app-inset-top, 0px));
-    max-height: calc(var(--app-vh, 100vh) - 2px);
+    min-height: calc(var(--app-vh, 100vh) - 2px - var(--app-inset-top, 0px) - var(--app-inset-bottom, 0px));
+    max-height: calc(var(--app-vh, 100vh) - 2px - var(--app-inset-bottom, 0px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -574,9 +586,11 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
    only the breathing room the card keeps inside the track, and they came
    down from 36/28 so the art, not the margin, takes the height. */
 .oled-bay {
-  --oled-track: clamp(140px, calc(var(--app-vh) - var(--app-inset-top) - 623px), 221px);
+  /* The window minus both system strips: these clamps model the height the
+     glass actually gets, and a navigation bar takes 48px of it. */
+  --oled-track: clamp(140px, calc(var(--app-vh) - var(--app-inset-top) - var(--app-inset-bottom) - 623px), 221px);
   /* The lyrics chamber keeps its own floor: it replaces the stage. */
-  --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - 622px), 222px);
+  --oled-lyrics: clamp(150px, calc(var(--app-vh) - var(--app-inset-top) - var(--app-inset-bottom) - 622px), 222px);
 }
 
 /*
@@ -591,6 +605,62 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 .deck-shell {
   flex-shrink: 0;
   min-height: 0;
+}
+
+/*
+ * The window itself, minus the strips the system draws over it. The status bar's
+ * strip comes as an inline padding (it is a saved preference); the navigation
+ * bar's stays here, so the centred chassis ends above it instead of leaving the
+ * dock floating over the seek row.
+ */
+.app-root {
+  padding-bottom: var(--app-inset-bottom, 0px);
+}
+
+/* The dock is fixed to the window, so the navigation bar's strip pushes it up
+   too: its own `bottom-0` put the labels under the system buttons. Landscape
+   resets this together with the rest of the pinning. */
+.deck-dock {
+  bottom: var(--app-inset-bottom, 0px);
+}
+
+/*
+ * The landscape dial: the 204px wheel seen edge on. The same instrument --
+ * machined skirt, signal arc on the rim, LED and a digital window -- as a 44px
+ * roller, so the deck keeps one control in two views. A disc only uses its
+ * edge here, and a 204px one would eat the column the title needs.
+ */
+.deck-dial-mini {
+  display: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 96px;
+  margin-right: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+  filter: drop-shadow(3px 3px 7px rgba(0, 0, 0, 0.42));
+}
+
+/* The digital window under the roller, as in the wheel's dark core. It sits
+   5px in so its corners stay off the plate's 9px radius. */
+.deck-dial-mini-readout {
+  position: absolute;
+  inset-inline: 4px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 13px;
+  border-radius: 4px;
+  background: rgba(8, 9, 12, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  text-align: center;
 }
 
 /* The screen's own box has to be a flex item too, or an auto-height block in

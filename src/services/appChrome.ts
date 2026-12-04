@@ -18,6 +18,22 @@ export interface StatusBarState {
 interface AppChromePlugin {
   setStatusBarVisible(options: { visible: boolean }): Promise<StatusBarState>;
   getStatusBarVisible(): Promise<StatusBarState>;
+  getSystemInsets(): Promise<SystemInsets>;
+}
+
+/** The strips the system draws over the page, in CSS pixels. */
+export interface SystemInsets {
+  top: number;
+  bottom: number;
+  /**
+   * The strip at the bottom whose taps belong to the system: the navigation
+   * bar with three buttons, 0 with gestures. `env(safe-area-inset-bottom)`
+   * reports the gesture handle (16px) even when the buttons are drawn, so this
+   * is the number the chassis reserves space for.
+   */
+  tappableBottom: number;
+  left: number;
+  right: number;
 }
 
 const AppChrome = registerPlugin<AppChromePlugin>('AppChrome');
@@ -39,6 +55,27 @@ export async function setStatusBarVisible(visible: boolean): Promise<StatusBarSt
     return { visible: Boolean(answer?.visible), insetTop: Number(answer?.insetTop) || 0 };
   } catch {
     // The activity is gone: the preference is already stored natively.
+    return null;
+  }
+}
+
+/** The window's insets, or null off Android (the browser, the desktop shell). */
+export async function getSystemInsets(): Promise<SystemInsets | null> {
+  if (!appChromeAvailable()) return null;
+  try {
+    const answer = await AppChrome.getSystemInsets();
+    const read = (value: unknown) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    return {
+      top: read(answer?.top),
+      bottom: read(answer?.bottom),
+      tappableBottom: read(answer?.tappableBottom),
+      left: read(answer?.left),
+      right: read(answer?.right),
+    };
+  } catch {
     return null;
   }
 }

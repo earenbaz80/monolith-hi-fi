@@ -342,6 +342,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   const indicatorX = 102 + Math.cos(indicatorAngleRad) * 68;
   const indicatorY = 102 + Math.sin(indicatorAngleRad) * 68;
 
+  // The landscape dial is the wheel seen edge on: a 44x96 roller whose skirt
+  // carries the same knurl and signal arc. The bands roll with the value the
+  // way the 204px wheel's teeth turn, so both sizes read as one instrument.
+  const miniTeeth = Array.from({ length: 30 }, (_, idx) => ({ idx, y: idx * 4.5 }));
+  const miniRollPx = -volume * 36;
+  const miniLedY = 76 - volume * 70;
+
   const handleDialPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStartY.current = e.clientY;
@@ -369,6 +376,23 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       onVolumeChange(next);
     }
     dragStartY.current = null;
+  };
+
+  /** Arrow/Home/End volume keys: the wheel and the landscape fader share them. */
+  const handleDialKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      triggerWheelHaptic();
+      onVolumeChange(Math.min(1, volume + 0.05));
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      triggerWheelHaptic();
+      onVolumeChange(Math.max(0, volume - 0.05));
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      triggerWheelHaptic();
+      onVolumeChange(e.key === 'Home' ? 0 : 1);
+    }
   };
 
   const handleBioTap = () => {
@@ -541,17 +565,155 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         </button>
       </div>
 
-      {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP */}
-      <div className="knob-row relative flex items-center min-h-[206px] mb-2 pr-4">
+      {/* Middle Architectural Split: Narrower Edge-Mounted Half-Wheel + Synchronized Right Info/DSP.
+          The row's floor is the wheel: 168 of skirt, and every pixel it gives
+          goes to the glass above, which had ended at the photo's own bottom. */}
+      <div className="knob-row relative flex items-center min-h-[170px] mb-2 pr-4">
+        {/* The wheel seen side on: the same gunmetal bezel, knurled skirt,
+            right-hand signal arc and LED, at 88/204 scale so the dial fits the
+            deck's 102px row. Hidden in portrait, where the wheel itself shows. */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label={t.deck.volumeWheel}
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={volPercent}
+          aria-valuetext={`${volPercent}% (${dbReadout})`}
+          title={t.deck.volumeHint}
+          onPointerDown={handleDialPointerDown}
+          onPointerMove={handleDialPointerMove}
+          onPointerUp={handleDialPointerUp}
+          onKeyDown={handleDialKeyDown}
+          className="deck-dial-mini"
+        >
+          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 44 96">
+            <defs>
+              <linearGradient id="miniRollerBody" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#07080B" />
+                <stop offset="16%" stopColor="#1A1E26" />
+                <stop offset="40%" stopColor="#3C424F" />
+                <stop offset="58%" stopColor="#20242C" />
+                <stop offset="100%" stopColor="#07080B" />
+              </linearGradient>
+              {/* The ends darken: a cylinder turning away from the light. */}
+              <linearGradient id="miniRollerEnds" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#000000" stopOpacity="0.9" />
+                <stop offset="14%" stopColor="#000000" stopOpacity="0" />
+                <stop offset="86%" stopColor="#000000" stopOpacity="0" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.92" />
+              </linearGradient>
+              <clipPath id="miniRollerClip">
+                <rect x="6" y="4" width="25" height="74" rx="4" />
+              </clipPath>
+            </defs>
+
+            {/* The plate the roller sits in: recessed, matte gunmetal. */}
+            <rect
+              x="1"
+              y="1"
+              width="42"
+              height="94"
+              rx="9"
+              fill="#0A0B0E"
+              stroke="rgba(255,255,255,0.14)"
+              strokeWidth="1"
+            />
+
+            <g clipPath="url(#miniRollerClip)">
+              <rect x="6" y="4" width="25" height="74" fill="url(#miniRollerBody)" />
+
+              {/* Knurled bands: the 204px skirt's teeth, edge on. */}
+              <g transform={`translate(0 ${miniRollPx})`}>
+                {miniTeeth.map((tooth) => (
+                  <line
+                    key={tooth.idx}
+                    x1="6"
+                    x2="31"
+                    y1={tooth.y}
+                    y2={tooth.y}
+                    stroke={
+                      tooth.idx % 4 === 0
+                        ? 'rgba(var(--signal-rgb), 0.55)'
+                        : 'rgba(255,255,255,0.14)'
+                    }
+                    strokeWidth={tooth.idx % 4 === 0 ? '1.1' : '0.9'}
+                  />
+                ))}
+              </g>
+
+              <rect x="6" y="4" width="25" height="74" fill="url(#miniRollerEnds)" />
+            </g>
+
+            {/* Signal arc on the roller's rim, filling upward like the wheel's. */}
+            <line
+              x1="33"
+              y1="76"
+              x2="33"
+              y2="6"
+              stroke="#0B0C10"
+              strokeWidth="3.4"
+              strokeLinecap="round"
+            />
+            <line
+              x1="33"
+              y1="76"
+              x2="33"
+              y2="6"
+              style={{ stroke: isFlickering ? 'var(--signal-flash)' : 'var(--signal)' }}
+              strokeWidth={isFlickering ? '3' : '2.6'}
+              strokeLinecap="round"
+              strokeDasharray={70}
+              strokeDashoffset={70 * (1 - volume)}
+              className={flickerClass}
+            />
+
+            {isFlickering && (
+              <circle
+                cx="33"
+                cy={miniLedY}
+                r="4.4"
+                style={{ fill: 'rgba(var(--signal-rgb), 0.28)' }}
+                className={flickerClass}
+              />
+            )}
+
+            <circle
+              cx="33"
+              cy={miniLedY}
+              r={isFlickering ? '2.6' : '2.2'}
+              style={{ fill: isFlickering ? 'var(--signal-flash)' : 'var(--signal)' }}
+              className={flickerClass}
+            />
+          </svg>
+
+          {/* The digital window under the roller, as in the 204px wheel's core. */}
+          <div className="deck-dial-mini-readout">
+            <span
+              className={`font-mono font-semibold tabular-nums leading-none ${
+                isFlickering ? `text-[#FFD7C2] ${flickerClass}` : 'text-white'
+              }`}
+            >
+              {volPercent}
+            </span>
+            {volPercent < 100 && (
+              <span className="font-mono text-[6px] text-[var(--signal-text)] tabular-nums leading-none whitespace-nowrap">
+                {dbReadout.replace(' dB', '')}
+              </span>
+            )}
+          </div>
+        </div>
+
         {/* LEFT EDGE: Narrower exposed slice (80px col, wheel tucked -128px) with deep 3D recessed shadow */}
-        <div className="relative w-[82px] h-[204px] shrink-0">
+        <div className="deck-dial relative w-[82px] h-[168px] shrink-0">
           {/* Deep recessed pocket shadow cast onto the deck surface */}
-          {/* 212, not 220: the pocket is 204 tall, so a 220 shadow hanging from
-              -8 ended 7px below the knob row and stretched the frame past the
-              viewport once its clip was gone. */}
+          {/* The pocket's size, not a round one: a 220 shadow hanging from -8
+              ended 7px below the knob row and stretched the frame past the
+              viewport once its clip was gone. It tracks the wheel's radius. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -left-[136px] -top-[8px] w-[220px] h-[212px] rounded-full bg-gradient-to-r from-black/35 via-black/20 to-transparent dark:from-black/75 dark:via-black/45 blur-[6px]"
+            className="pointer-events-none absolute -left-[99px] -top-[7px] w-[182px] h-[182px] rounded-full bg-gradient-to-r from-black/35 via-black/20 to-transparent dark:from-black/75 dark:via-black/45 blur-[6px]"
           />
 
           <div
@@ -567,24 +729,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             onPointerDown={handleDialPointerDown}
             onPointerMove={handleDialPointerMove}
             onPointerUp={handleDialPointerUp}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-                e.preventDefault();
-                triggerWheelHaptic();
-                onVolumeChange(Math.min(1, volume + 0.05));
-              } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-                e.preventDefault();
-                triggerWheelHaptic();
-                onVolumeChange(Math.max(0, volume - 0.05));
-              } else if (e.key === 'Home' || e.key === 'End') {
-                // ARIA slider semantics: Home = minimum, End = maximum.
-                e.preventDefault();
-                triggerWheelHaptic();
-                onVolumeChange(e.key === 'Home' ? 0 : 1);
-              }
-            }}
+            // ARIA slider semantics: Home = minimum, End = maximum.
+            onKeyDown={handleDialKeyDown}
             title={t.deck.volumeHint}
-            className={`haptic-wheel absolute -left-[128px] top-0 w-[204px] h-[204px] rounded-full cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-[var(--signal)] shadow-[16px_12px_34px_rgba(0,0,0,0.46),6px_4px_12px_rgba(0,0,0,0.32)] ${
+            className={`haptic-wheel absolute -left-[92px] top-0 w-[168px] h-[168px] rounded-full cursor-ns-resize touch-none focus-visible:outline-2 focus-visible:outline-[var(--signal)] shadow-[16px_12px_34px_rgba(0,0,0,0.46),6px_4px_12px_rgba(0,0,0,0.32)] ${
               wheelHaptic ? 'is-haptic-active' : ''
             }`}
           >
@@ -701,7 +849,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             {/* Digital Readout tucked flush against the left screen edge inside the dark wheel core */}
             <div
               data-crt-tint
-              className="pointer-events-none absolute inset-y-0 left-[132px] flex flex-col items-start justify-center text-left drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+              className="pointer-events-none absolute inset-y-0 left-[96px] flex flex-col items-start justify-center text-left drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
             >
               <span className="font-mono text-[8px] uppercase tracking-widest text-neutral-400">
                 {t.deck.vol}
@@ -723,7 +871,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         </div>
 
         {/* RIGHT ZONE: Cleanly Ordered Track Identity + Tactile DSP & Theme Controls */}
-        <div className="flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
+        <div className="deck-info flex-1 min-w-0 pl-2 flex flex-col justify-between gap-3">
           <div>
             <h1 className="font-display text-[26px] font-bold uppercase tracking-tight leading-[1.02] text-[#111317] dark:text-[#F3F4F6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                 <AutoScrollText text={track.title} className="w-full" />
@@ -868,7 +1016,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Full-Width Centered Primary Transport Controls Row. */}
-      <div className="relative flex items-center justify-center gap-1 px-2 mb-1.5">
+      <div className="deck-transport relative flex items-center justify-center gap-1 px-2 mb-1.5">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
@@ -950,7 +1098,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           playhead on top. The clock rides the ends of this 28px row: pinned over
           the transport it used to print on top of shuffle and repeat as soon as
           the card narrowed, and a row of its own would cost the carousel air. */}
-      <div className="px-4 mb-2 flex items-center gap-2">
+      <div className="deck-seek px-4 mb-2 flex items-center gap-2">
         <span
           aria-hidden="true"
           className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-600 dark:text-neutral-400"
@@ -1012,7 +1160,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         // The bar is `fixed`, so it is the containing block of the analyzer
         // strip below: with `static` the strip climbed to `.deck-shell` and
         // 402x448 of spectrum painted over the dial, the title and the transport.
-        className="fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
+        className="deck-dock fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}
@@ -1081,7 +1229,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
       {/* The dock is out of flow: this keeps its measured height in the deck so
           the last row does not slide under the bar. */}
-      <div aria-hidden="true" className="shrink-0" style={{ height: dockHeight }} />
+      <div aria-hidden="true" className="deck-dock-spacer shrink-0" style={{ height: dockHeight }} />
     </div>
   );
 };
