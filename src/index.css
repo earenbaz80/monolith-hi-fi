@@ -765,6 +765,26 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   padding-bottom: 20px;
 }
 
+/*
+ * The three view switches used to sit on the art's bottom-right corner, where
+ * they ate the tail of the album label; and the label itself ran out of width
+ * (314px of name in 253) and ended in an ellipsis. The switches move to the
+ * top-right of the art, over artwork with no print on it, and the label takes
+ * the whole width and wraps in as many lines as the name needs. Same rule in
+ * both orientations: the portrait art is wider but not wider than the name.
+ */
+.oled-mode-plate {
+  top: 34px;
+  right: 10px;
+  bottom: auto;
+}
+
+.oled-cover-label .truncate {
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.12;
+}
+
 .oled-cover-hero {
   /* Width-led square: the classic row is a little taller than the column is
      wide, and a height-led square grew 3px past each side of the readout line
