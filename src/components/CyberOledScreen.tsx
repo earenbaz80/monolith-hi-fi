@@ -146,6 +146,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   // The record sheet: the album of the track on screen, listed inside the
   // panel instead of sending the reader down to the library tab.
   const [albumOpen, setAlbumOpen] = useState(false);
+  const albumPanelRef = useRef<HTMLDivElement | null>(null);
   const albumListRef = useRef<HTMLDivElement | null>(null);
   const albumActiveRowRef = useRef<HTMLButtonElement | null>(null);
 
@@ -172,6 +173,13 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     const rowBox = row.getBoundingClientRect();
     list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2;
   }, [albumOpen, track.id, albumTracks.length]);
+
+  // The switch that opened the sheet unmounts with it, so the focus fell to the
+  // body and a keyboard had to start over from the top of the document. The
+  // sheet takes it on open and Tab walks straight into its rows.
+  useEffect(() => {
+    if (albumOpen) albumPanelRef.current?.focus();
+  }, [albumOpen]);
 
   // The lyrics reader takes the chamber back when the deck asks for it.
   useEffect(() => {
@@ -677,7 +685,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               panel so the library tab below never has to open. */}
           {albumOpen ? (
             <div
-              className={`oled-album relative my-2.5 flex-1 flex flex-col min-h-0 rounded-xl border border-white/12 p-2.5 ${
+              ref={albumPanelRef}
+              tabIndex={-1}
+              className={`oled-album relative my-2.5 flex-1 flex flex-col min-h-0 rounded-xl border border-white/12 p-2.5 outline-none ${
                 deepOledActive ? 'bg-black' : 'bg-[#0D0F14]/90'
               }`}
             >
