@@ -1,7 +1,21 @@
 const AUDIO_EXT_REGEX = /\.(mp3|wav|flac|ogg|opus|m4a|aac|alac|aiff|wma)$/i;
 const LRC_EXT_REGEX = /\.lrc$/i;
 
+/**
+ * Playlists are not audio, whatever the platform calls them.
+ *
+ * Android reports `.m3u` as `audio/x-mpegurl` and `.pls` as `audio/x-scpls`, so
+ * a scan that trusted `audio/*` imported every playlist next to the music as a
+ * track with a placeholder duration of three minutes.
+ */
+const PLAYLIST_EXT_REGEX = /\.(m3u8?|pls)$/i;
+
+export function isPlaylistFile(name: string): boolean {
+  return PLAYLIST_EXT_REGEX.test(name);
+}
+
 export function isAudioFile(file: File): boolean {
+  if (isPlaylistFile(file.name)) return false;
   return file.type.startsWith('audio/') || AUDIO_EXT_REGEX.test(file.name);
 }
 

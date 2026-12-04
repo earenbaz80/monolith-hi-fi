@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   collectFilesFromDirectoryHandle,
   indexAudioFilesByPath,
+  isAudioFile,
+  isPlaylistFile,
   supportsDirectoryPicker,
 } from '../src/services/libraryFolderScanner';
 
@@ -99,6 +101,27 @@ describe('collectFilesFromDirectoryHandle', () => {
       files: [],
       relativePaths: new Map(),
     });
+  });
+});
+
+describe('isAudioFile', () => {
+  it('drops playlists even when the platform calls them audio', () => {
+    // Android reports these three as audio/x-mpegurl and audio/x-scpls, which is
+    // how they used to enter the library as three-minute tracks.
+    expect(isAudioFile(new File(['#EXTM3U'], 'lista.m3u', { type: 'audio/x-mpegurl' }))).toBe(false);
+    expect(isAudioFile(new File(['#EXTM3U'], 'lista.m3u8', { type: 'audio/x-mpegurl' }))).toBe(
+      false
+    );
+    expect(isAudioFile(new File(['[playlist]'], 'lista.pls', { type: 'audio/x-scpls' }))).toBe(
+      false
+    );
+    expect(isPlaylistFile('Lista.M3U')).toBe(true);
+  });
+
+  it('keeps audio by mime type or extension', () => {
+    expect(isAudioFile(new File(['x'], 'tema.mp3', { type: 'audio/mpeg' }))).toBe(true);
+    expect(isAudioFile(new File(['x'], 'tema.flac', { type: '' }))).toBe(true);
+    expect(isAudioFile(new File(['x'], 'notas.txt', { type: 'text/plain' }))).toBe(false);
   });
 });
 

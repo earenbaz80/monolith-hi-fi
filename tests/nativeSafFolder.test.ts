@@ -43,6 +43,12 @@ describe('isSafLibraryEntry', () => {
     expect(isSafLibraryEntry({ name: 'notes.txt', mimeType: 'text/plain' })).toBe(false);
     expect(isSafLibraryEntry({ name: 'README', mimeType: '' })).toBe(false);
   });
+
+  it('drops playlists that the platform reports as audio', () => {
+    expect(isSafLibraryEntry({ name: 'lista.m3u', mimeType: 'audio/x-mpegurl' })).toBe(false);
+    expect(isSafLibraryEntry({ name: 'lista.m3u8', mimeType: 'audio/x-mpegurl' })).toBe(false);
+    expect(isSafLibraryEntry({ name: 'lista.pls', mimeType: 'audio/x-scpls' })).toBe(false);
+  });
 });
 
 describe('safEntrySignature', () => {

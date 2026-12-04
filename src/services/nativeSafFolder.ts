@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { isPlaylistFile } from './libraryFolderScanner';
 
 /**
  * Folder access on Android through the Storage Access Framework.
@@ -262,6 +263,9 @@ export function safEntrySignature(entry: Pick<SafFolderEntry, 'name' | 'size' | 
 export function isSafLibraryEntry(entry: Pick<SafFolderEntry, 'name' | 'mimeType'>): boolean {
   const name = entry.name.toLowerCase();
   if (name.endsWith('.lrc')) return true;
+  // A playlist answers `audio/*` on Android, so the mime check below would
+  // import it as a track; the name decides first.
+  if (isPlaylistFile(entry.name)) return false;
   if (entry.mimeType.startsWith('audio/')) return true;
   const dot = name.lastIndexOf('.');
   if (dot < 0) return false;

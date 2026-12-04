@@ -58,6 +58,9 @@ public class SafFolderPlugin extends Plugin {
     "mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "wma", "mp4", "m4b", "ape"
   };
 
+  /** Playlists answer audio/* and would otherwise be walked as tracks. */
+  private static final String[] PLAYLIST_EXTENSIONS = { "m3u", "m3u8", "pls" };
+
   private static final int MAX_DEPTH = 12;
 
   /** Where the copies handed to the page live, inside the app cache. */
@@ -719,6 +722,9 @@ public class SafFolderPlugin extends Plugin {
   private boolean isLibraryFile(String name, String mime) {
     String lower = name.toLowerCase(Locale.ROOT);
     if (lower.endsWith(".lrc")) return true;
+    for (String candidate : PLAYLIST_EXTENSIONS) {
+      if (lower.endsWith("." + candidate)) return false;
+    }
     if (mime != null && mime.startsWith("audio/")) return true;
     int dot = lower.lastIndexOf('.');
     if (dot < 0) return false;
