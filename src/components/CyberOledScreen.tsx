@@ -9,6 +9,7 @@ import {
   Disc3,
   ExternalLink,
   FileText,
+  ListMusic,
   Loader2,
   MoonStar,
   Search,
@@ -56,6 +57,9 @@ const CoverAlbumLabel: React.FC<{ text: string; src?: string | null }> = ({ text
 interface CyberOledScreenProps {
   track: Track;
   queueTracks: Track[];
+  /** The whole local library: the album sheet lists the record installed here,
+   *  not only the tracks the current queue happens to hold. */
+  libraryTracks: Track[];
   isPlaying: boolean;
   currentTime: number;
   duration: number;
@@ -96,6 +100,7 @@ const ALBUM_PRESS_MS = 520;
 export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   track,
   queueTracks,
+  libraryTracks,
   isPlaying,
   currentTime,
   duration,
@@ -137,6 +142,41 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     }
     return true;
   });
+
+  // The record sheet: the album of the track on screen, listed inside the
+  // panel instead of sending the reader down to the library tab.
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const albumListRef = useRef<HTMLDivElement | null>(null);
+  const albumActiveRowRef = useRef<HTMLButtonElement | null>(null);
+
+  const albumTracks = useMemo(() => {
+    const normalize = (value: string) => value.trim().toLowerCase();
+    const matches = (item: Track) =>
+      normalize(item.album) === normalize(track.album) &&
+      normalize(item.artist) === normalize(track.artist);
+    // Library first: the queue may be a playlist holding three songs of the
+    // record, and the sheet is meant to show the record.
+    const fromLibrary = libraryTracks.filter(matches);
+    if (fromLibrary.length > 0) return fromLibrary;
+    const fromQueue = queueTracks.filter(matches);
+    return fromQueue.length > 0 ? fromQueue : [track];
+  }, [libraryTracks, queueTracks, track]);
+
+  // Opening the sheet mid-album lands on the track playing, not on side A.
+  useEffect(() => {
+    if (!albumOpen) return;
+    const list = albumListRef.current;
+    const row = albumActiveRowRef.current;
+    if (!list || !row) return;
+    const listBox = list.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2;
+  }, [albumOpen, track.id, albumTracks.length]);
+
+  // The lyrics reader takes the chamber back when the deck asks for it.
+  useEffect(() => {
+    if (showLyrics) setAlbumOpen(false);
+  }, [showLyrics]);
 
   // Live horizontal swipe/drag state for cover carousel & standard cover swipe
   const [dragOffsetX, setDragOffsetX] = useState<number>(0);
@@ -285,10 +325,74 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
 
   const readoutOut = outputLabel ? `OUT ${outputLabel}` : null;
 
+  /*
+   * The strip is bare print on the glass now -- no card, no frame -- so a line
+   * wider than the bay can no longer end in an ellipsis. It travels instead:
+   * the track holds the line twice and moves exactly one copy, so the second
+   * lands where the first began and the loop has no seam. Measured rather than
+   * guessed, because the length depends on the device name, the rate and the
+   * gain all at once, and a marquee on a line that fits would be noise.
+   */
+  const readoutBoxRef = useRef<HTMLDivElement | null>(null);
+  const readoutCopyRef = useRef<HTMLDivElement | null>(null);
+  const [readoutLoop, setReadoutLoop] = useState<{ distance: number; duration: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const box = readoutBoxRef.current;
+    const copy = readoutCopyRef.current;
+    if (!box || !copy) return;
+
+    const measure = () => {
+      if (shouldReduceMotion) {
+        setReadoutLoop(null);
+        return;
+      }
+      const distance = copy.offsetWidth;
+      // 32px/s: the same walking pace AutoScrollText gives the titles, so the
+      // strip and the deck's marquees read as one machine.
+      setReadoutLoop(
+        distance > box.clientWidth + 2
+          ? { distance, duration: Math.max(9, distance / 32) }
+          : null
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(box);
+    ro.observe(copy);
+    return () => ro.disconnect();
+  }, [readoutCore, readoutOut, shouldReduceMotion]);
+
+  const readoutText = (
+    <>
+      <span
+        className={`shrink-0 whitespace-nowrap ${
+          deepOledActive || rateResampled ? 'text-[var(--signal)]' : 'text-white/90'
+        }`}
+      >
+        {readoutCore}
+      </span>
+      {readoutOut && (
+        <>
+          <span aria-hidden="true" className="shrink-0 text-white/25">
+            ·
+          </span>
+          <span className="shrink-0 whitespace-nowrap text-white/70">{readoutOut}</span>
+        </>
+      )}
+    </>
+  );
+
   // The two mode switches print at the free right end of each view's strip, not
   // in the audio readout row: together they took ~110px of that line and pushed
-  // the readout into a third row, which the carousel then had to pay for.
-  const oledToggles = (
+  // the readout into a third row, which the carousel then had to pay for. The
+  // classic view has no strip to print them in, so it takes the compact pair
+  // for the chamber's bottom-right corner: icon only, no labels.
+  const renderOledToggles = (compact = false) => (
     <>
       {cycleDeepOled && (
         <button
@@ -308,7 +412,24 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           <MoonStar className="w-[12px] h-[12px] shrink-0" />
           {/* Icon only when the telemetry row is narrow: the label and the
               counter have to fit beside it. */}
-          <span className="@max-[420px]:hidden">OLED</span>
+          {!compact && <span className="@max-[420px]:hidden">OLED</span>}
+        </button>
+      )}
+
+      {!showLyrics && (
+        <button
+          type="button"
+          onClick={() => setAlbumOpen((prev) => !prev)}
+          aria-pressed={albumOpen}
+          aria-label={albumOpen ? t.oled.backToCover : t.oled.albumTracks}
+          title={albumOpen ? t.oled.backToCover : t.oled.albumTracks}
+          className={`inline-flex items-center gap-[4px] px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
+            albumOpen
+              ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
+              : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
+          }`}
+        >
+          <ListMusic className="w-[12px] h-[12px] shrink-0" />
         </button>
       )}
 
@@ -327,7 +448,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           }`}
         >
           <Box className="w-[12px] h-[12px] shrink-0" />
-          <span className="@max-[420px]:hidden">3D</span>
+          {!compact && <span className="@max-[420px]:hidden">3D</span>}
         </button>
       )}
     </>
@@ -515,37 +636,122 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         {/* No sm: floor or padding: they were the desktop box, and with the
             bounding applied at every width a 364px floor is the thing that
             clipped the bay inside a 242px panel. */}
-        <div className="oled-bay relative z-10 px-[23px] pt-3 pb-4 flex flex-col justify-between min-h-0">
-          {/* Top Row: one line, numbers first, the output name taking the
-              leftover width. A second row it used to carry cost the carousel a
-              whole line for numbers that are read once. */}
+        <div
+          className={`oled-bay relative z-10 px-[23px] pt-3 pb-4 flex flex-col justify-between min-h-0 ${
+            !showLyrics && !carousel3D ? 'oled-bay--classic' : ''
+          }`}
+        >
+          {/* Top Row: one line of print, numbers first, the output name after.
+              No card and no frame: it is painted on the glass, so when the line
+              does not fit it loops instead of being cut. */}
           <div
-            className="flex w-full min-w-0 items-baseline gap-1.5 rounded-xl px-3 py-1.5 bg-gradient-to-b from-[#181C26] via-[#0D0F15] to-[#060709] border border-white/20 shadow-[0_12px_28px_rgba(0,0,0,0.7),0_3px_8px_rgba(var(--signal-rgb),0.22),inset_0_1px_1px_rgba(255,255,255,0.28)] font-mono text-[10px] leading-tight tabular-nums"
+            ref={readoutBoxRef}
+            className={`relative w-full min-w-0 overflow-hidden font-mono text-[10px] leading-tight tabular-nums ${
+              readoutLoop ? 'hifi-autoscroll-mask' : ''
+            }`}
             title={readoutOut ? `${readoutCore}  ·  ${readoutOut}` : rateReadout.title}
           >
-            {/* Each field ends in an ellipsis rather than being cut, and the
-                output name is the one that gives up the width first: a device
-                that cannot be changed from this screen is worth less than the
-                rate and gain that describe what is playing. */}
-            <span
-              className={`shrink-0 max-w-[62%] truncate ${
-                deepOledActive || rateResampled ? 'text-[var(--signal)]' : 'text-white/90'
-              }`}
+            <div
+              className={`flex w-max items-baseline py-0.5 ${readoutLoop ? 'oled-readout-loop' : ''}`}
+              style={
+                readoutLoop
+                  ? ({
+                      '--readout-distance': `-${readoutLoop.distance}px`,
+                      '--readout-duration': `${readoutLoop.duration.toFixed(2)}s`,
+                    } as React.CSSProperties)
+                  : undefined
+              }
             >
-              {readoutCore}
-            </span>
-            {readoutOut && (
-              <>
-                <span aria-hidden="true" className="shrink-0 text-white/25">
-                  ·
-                </span>
-                <span className="min-w-0 flex-1 truncate text-white/70">{readoutOut}</span>
-              </>
-            )}
+              <div ref={readoutCopyRef} className="flex shrink-0 items-baseline gap-1.5 pr-2">
+                {readoutText}
+              </div>
+              {readoutLoop && (
+                <div aria-hidden="true" className="flex shrink-0 items-baseline gap-1.5 pr-2">
+                  {readoutText}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Center Chamber: Toggle smoothly between Album Cover Art and OLED Lyrics Reader */}
-          {showLyrics ? (
+          {/* Record sheet: the album of the cover on screen, printed inside the
+              panel so the library tab below never has to open. */}
+          {albumOpen ? (
+            <div
+              className={`oled-album relative my-2.5 flex-1 flex flex-col min-h-0 rounded-xl border border-white/12 p-2.5 ${
+                deepOledActive ? 'bg-black' : 'bg-[#0D0F14]/90'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 pb-2 mb-1.5 border-b border-white/10 shrink-0">
+                <div className="flex items-start gap-2 min-w-0">
+                  <ListMusic className="w-3.5 h-3.5 text-[var(--signal)] shrink-0 mt-px" />
+                  <div className="min-w-0">
+                    <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--signal)] truncate">
+                      {t.oled.albumTracks}
+                    </p>
+                    <p className="font-display text-[13px] font-bold uppercase leading-tight text-white truncate">
+                      {track.album}
+                    </p>
+                    <p className="font-mono text-[9px] text-neutral-400 truncate">
+                      {track.artist} · {albumTracks.length}{' '}
+                      {albumTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAlbumOpen(false)}
+                  aria-label={t.oled.backToCover}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[10px] font-medium text-neutral-200 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                  <span className="max-[340px]:hidden">{t.oled.coverShort}</span>
+                </button>
+              </div>
+
+              <div
+                ref={albumListRef}
+                className="flex-1 min-h-0 overflow-y-auto hw-scroll pr-1 -mr-1"
+              >
+                <div className="space-y-0.5">
+                  {albumTracks.map((item, idx) => {
+                    const isCurrent = item.id === track.id;
+                    return (
+                      <button
+                        key={item.id}
+                        ref={isCurrent ? albumActiveRowRef : undefined}
+                        type="button"
+                        onClick={() => onSelectTrack(item.id)}
+                        aria-current={isCurrent ? 'true' : undefined}
+                        className={`w-full flex items-center gap-2 rounded-md px-1.5 py-[5px] text-left transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-[var(--signal)]/20 text-white'
+                            : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                        }`}
+                      >
+                        <span
+                          className={`w-4 shrink-0 text-right font-mono text-[9px] tabular-nums ${
+                            isCurrent ? 'text-[var(--signal)]' : 'text-neutral-600'
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span
+                          className={`min-w-0 flex-1 truncate text-[11px] leading-tight ${
+                            isCurrent ? 'font-semibold' : 'font-medium'
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[9px] tabular-nums text-neutral-500">
+                          {formatTime(item.duration)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : showLyrics ? (
             <div
               className={`oled-lyrics relative my-2.5 flex-1 flex flex-col min-h-[208px] max-h-[222px] rounded-xl border border-white/12 p-3 ${
                 deepOledActive ? 'bg-black' : 'bg-[#0D0F14]/90'
@@ -564,7 +770,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {oledToggles}
+                  {renderOledToggles()}
                   <button
                     type="button"
                     onClick={onToggleLyrics}
@@ -952,13 +1158,13 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                     {currentQueueIdx + 1}/{carouselQueue.length}
                   </span>
 
-                  <div className="flex items-center gap-[6px]">{oledToggles}</div>
+                  <div className="flex items-center gap-[6px]">{renderOledToggles()}</div>
                 </div>
               </div>
             </div>
           ) : (
             /* Center Hero (Classic Mode): Prominent Swipeable Album Cover Art + Geometric Track Stencil */
-            <div className="oled-classic my-3.5 flex items-center gap-4">
+            <div className="oled-classic my-3.5 flex items-center justify-center">
               {/* Album / Track Artwork Frame (also swipeable with 3D tilt) */}
               <motion.div
                 title={t.oled.albumHoldHint}
@@ -1084,25 +1290,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 <div className="pointer-events-none absolute -bottom-1 -right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-[var(--signal)]" />
               </motion.div>
 
-              {/* Right Column: the DSP path and the two view switches.
-
-                  The format stencil, the 48px track number and the liner notes
-                  ("Archivo local importado …") filled this column with text the
-                  cover leaves no room for: the notes were clipped mid-sentence
-                  and the track number told a listener nothing about the music.
-                  The switches stay, wrapping onto a second line on a narrow
-                  screen instead of being cut off by the chamber. */}
-              <div className="flex-1 min-w-0 flex flex-col justify-center gap-2.5 self-stretch py-0.5">
-                <div className="font-mono text-[9px] leading-tight text-[var(--signal)] tabular-nums">
-                  {pureDirect
-                    ? t.oled.directBypass
-                    : analogWarmth
-                      ? t.oled.analogWarmth
-                      : t.oled.tenBandDsp}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">{oledToggles}</div>
-              </div>
+              {/* The right column that carried the DSP path and the two view
+                  switches is gone: with a 243px cover in a 275px row it was
+                  17px wide, so "DIRECT BYPASS" and both switches printed past
+                  the glass. The path label is dropped and the switches live in
+                  the chamber's bottom-right corner (see the panel below). */}
             </div>
           )}
 
@@ -1129,6 +1321,15 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Classic view: the two switches float in the chamber's bottom-right
+            corner, icon only, over their own dark plate so they read on the
+            artwork. */}
+        {!showLyrics && !carousel3D && !albumOpen && (
+          <div className="absolute bottom-1.5 right-2 z-30 flex items-center gap-1 rounded-lg bg-black/50 px-1 py-0.5 backdrop-blur-[2px]">
+            {renderOledToggles(true)}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1273,6 +1273,7 @@ function MonolithApp() {
                     <CyberOledScreen
                       track={currentTrack}
                       queueTracks={playbackQueue}
+                      libraryTracks={tracks}
                       isPlaying={isPlaying}
                       currentTime={currentTime}
                       duration={duration}

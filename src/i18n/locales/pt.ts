@@ -79,6 +79,7 @@ const pt: Translations = {
       carouselNext: 'Próxima faixa no carrossel',
       switchToTrack: 'Mudar para',
       albumHoldHint: 'Mantenha pressionado para ver o álbum',
+      albumTracks: 'Faixas do álbum',
       openInLyricsApp: 'Abrir no app de letras',
       followLive: 'Seguir',
       directBypass: 'DIRECT BYPASS',

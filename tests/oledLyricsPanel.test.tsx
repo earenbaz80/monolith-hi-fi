@@ -29,6 +29,7 @@ function renderPanel(onOpenLyricsApp?: () => void) {
     <CyberOledScreen
       track={track}
       queueTracks={[track]}
+      libraryTracks={[track]}
       isPlaying={false}
       currentTime={0}
       duration={track.duration}

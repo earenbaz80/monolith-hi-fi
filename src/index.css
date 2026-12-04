@@ -496,6 +496,28 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   animation: hifi-autoscroll-pingpong var(--autoscroll-duration, 7s) ease-in-out infinite;
 }
 
+/*
+ * The readout marquee. The strip is print on the glass, so it cannot end in an
+ * ellipsis: the track carries the line twice and travels exactly one copy, so
+ * the second lands where the first started and the loop has no seam. The
+ * distance is measured (the line's length depends on the device name, the rate
+ * and the gain), so the animation is only attached when the line overflows.
+ * Reduced motion drops it in the component.
+ */
+.oled-readout-loop {
+  animation: oled-readout-loop var(--readout-duration, 12s) linear infinite;
+  will-change: transform;
+}
+
+@keyframes oled-readout-loop {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--readout-distance, 0px));
+  }
+}
+
 .hifi-autoscroll-mask {
   -webkit-mask-image: linear-gradient(
     to right,
@@ -726,15 +748,51 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   height: 0;
   flex: 1 1 auto;
   min-height: 0;
-  margin-block: 6px;
+  /* The cover is the last thing in the glass here: the 6px margins and the
+     bay's 16px bottom padding were air under art that can take them. */
+  margin-block: 0;
   align-items: stretch;
 }
 
+/*
+ * Classic mode owns the chamber's bottom edge, but it cannot run all the way to
+ * it: the panel's clip steps up 14px along that edge (24 at the corner), so a
+ * cover painted to 100% showed its foot sliced off on the left. 20px of bay
+ * padding clears the step with air to spare, and the art keeps its full square
+ * -- it is the frame that gives, not the picture.
+ */
+.oled-bay.oled-bay--classic {
+  padding-bottom: 20px;
+}
+
 .oled-cover-hero {
-  width: auto;
-  height: 100%;
+  /* Width-led square: the classic row is a little taller than the column is
+     wide, and a height-led square grew 3px past each side of the readout line
+     it sits under. The height cap only bites in a window shorter than it is
+     wide, where the row would otherwise push the art out of the panel. */
+  width: 100%;
+  height: auto;
   max-height: 100%;
+  align-self: center;
   aspect-ratio: 1 / 1;
+}
+
+/*
+ * Portrait: the bay is a screen, not a sleeve. With the glass now running down
+ * to the wheel, a square would be capped by the bay's width and leave bands
+ * above and below the art. Here the cover takes the panel's whole height and
+ * crops the sides instead (the image is already object-fit: cover); landscape
+ * keeps the square, because there the glass is square too.
+ */
+@media (orientation: portrait) {
+  .oled-cover-hero {
+    width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+  }
 }
 
 /* A definite height so the list can scroll; the board's 208-222px window is
@@ -754,14 +812,27 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * which then follows the viewport exactly to zero scroll instead of bottoming
  * out at a 140px floor. The spectrum bars are not part of this trade: they are
  * painted behind the dock, which may not shrink, so they cost no height either.
+ *
+ * The trigger is the height, not the width. A phone on its side is 734px wide
+ * -- past the 639 the rule used to ask for -- and still 338 tall, which is
+ * exactly the window this trade is for: keeping the width gate left the deck
+ * with its portrait air on the one screen that had the least height to spare.
+ * 1023 is the same phone ceiling the glass rule above uses, so a desktop card
+ * wider than that keeps its roomy deck.
  */
-@media (max-width: 639px) and (max-height: 762px) {
+@media (max-width: 1023px) and (max-height: 762px) {
   .oled-clock {
     display: none;
   }
 
   .oled-bay {
-    --oled-track: clamp(112px, calc(var(--app-vh) - var(--app-inset-top) - 521px), 221px);
+    /* 454, not 485: the glass reaches the wheel now, so the track's share is
+       every pixel between the readout strip and the carousel's telemetry row.
+       Left at 485 the cover stopped at 239 and the stage's justify-between
+       opened a 32px band of black over the strip. The 285 ceiling is the bay's
+       own width plus the card's 10px inset: past it the cover would be wider
+       than the panel and clip on both sides. */
+    --oled-track: clamp(112px, calc(var(--app-vh) - var(--app-inset-top) - var(--app-inset-bottom) - 454px), 285px);
     --oled-lyrics: var(--oled-track);
     padding-block: 8px;
   }
@@ -778,6 +849,121 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 
   .deck-shell > *:not(:last-child) {
     margin-bottom: 2px;
+  }
+}
+
+/*
+ * Landscape. The deck is a portrait column: dial, transport, seek and dock add
+ * up to 451px, and a phone lying on its side gives 338. Trimming air cannot
+ * recover that -- the dial alone floors the row at 206 -- so the window turns
+ * side by side instead: the stage keeps the left column and the deck the right
+ * one, with the transport and the seek row above the dock instead of under the
+ * fold. The 204px wheel is the one thing that does not fit: it becomes the
+ * 96px fader in the same row (see .deck-dial-mini), and the transport, the seek
+ * and the dock keep their size.
+ */
+@media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) {
+  /* A 430px device column in a 734px window is air: the frame is the window. */
+  .app-chassis {
+    max-width: none;
+  }
+
+  /* No scroll only when the deck fits the window. A three-button bar takes 48px
+     of a 338px window and the four rows need 336, so with a bar the short-screen
+     rule's scroll stays and the dock is reached by scrolling. */
+  html:not([data-nav-bar]) .app-screen {
+    overflow: hidden;
+  }
+
+  /* With a navigation bar the window is 48px short of the four rows, so the
+     player keeps its own height and the screen scrolls instead: growing it to
+     the shell would leave the glass 46px shorter than the deck beside it. */
+  html:not([data-nav-bar]) .app-player {
+    flex: 1 1 auto;
+  }
+
+  .app-player {
+    flex-direction: row;
+    min-height: 0;
+  }
+
+  /* The stage fills its column: a square here, not the portrait track's floor.
+     min-width: 0 is the split: the panel's content is 552px wide and the auto
+     minimum would otherwise grow the column past its 46%. */
+  .oled-screen {
+    flex: 0 0 46%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /*
+   * The glass is the window here -- 336 of 338 -- so the 140 was a leftover
+   * from the portrait deck: it held the carousel card at 188 inside a 275 bay,
+   * with 58px of black between the art and the telemetry strip. The track now
+   * takes everything between the readout and that strip (the clamp is the
+   * ceiling; the flex does the exact split), so the card grows with the glass.
+   */
+  .oled-bay {
+    --oled-track: calc(var(--app-vh) - 66px);
+  }
+
+  /* And the chamber stops pointing at the track: in this view the lyrics are
+     the view, so they take what the glass has left instead of a 198px slice
+     with 110px of black over them. */
+  .oled-lyrics {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* The deck is the right column: the control rows keep their size and the
+     track identity takes whatever is left over. */
+  .deck-shell {
+    flex: 1 1 54%;
+    min-width: 0;
+  }
+
+  /* The wheel cannot fit a 336px column: it comes back as the same instrument
+     at 88px, inside the 102px row the title block needs. */
+  .deck-dial {
+    display: none;
+  }
+
+  .deck-dial-mini {
+    display: block;
+  }
+
+
+  /* The row is the deck's give: the title block may grow, the rows below are
+     fixed. The 2px gaps come from the short-phone rule. Hidden overflow clips
+     the info block, which stacks 110px of title, album and latches into the
+     row's 102 and would otherwise paint over the seam and the transport. */
+  .knob-row {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-right: 12px;
+    overflow: hidden;
+  }
+
+  /* Stacked, the title and the DSP latches do not fit: they share one row. */
+  .deck-info {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* The bar belongs to the deck column here: pinned to the window it would
+     cover the stage's lower half, and the deck keeps its measured height for
+     a dock that is now in flow. Relative, not static: the analyzer strip is
+     positioned against this bar, and without it the bars climbed over the
+     transport and the seek row. */
+  .deck-dock {
+    position: relative;
+    inset: auto;
+  }
+
+  .deck-dock-spacer {
+    display: none;
   }
 }
 

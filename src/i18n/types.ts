@@ -117,6 +117,8 @@ export interface Translations {
     switchToTrack: string;
     /** Tooltip and accessible hint for holding a cover to open its album. */
     albumHoldHint: string;
+    /** Label of the record sheet that lists the album of the cover on screen. */
+    albumTracks: string;
     openInLyricsApp: string;
     followLive: string;
     directBypass: string;

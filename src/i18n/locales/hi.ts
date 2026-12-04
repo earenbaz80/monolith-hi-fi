@@ -79,6 +79,7 @@ const hi: Translations = {
       carouselNext: 'कैरोसेल अगला ट्रैक',
       switchToTrack: 'बदलें:',
       albumHoldHint: 'एल्बम देखने के लिए दबाए रखें',
+      albumTracks: 'एल्बम ट्रैक',
       openInLyricsApp: 'गीत ऐप में खोलें',
       followLive: 'अनुसरण',
       directBypass: 'DIRECT BYPASS',

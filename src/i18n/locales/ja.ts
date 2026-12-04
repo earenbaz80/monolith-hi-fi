@@ -79,6 +79,7 @@ const ja: Translations = {
       carouselNext: '次のジャケットへ',
       switchToTrack: '切替：',
       albumHoldHint: '長押しでアルバムを表示',
+      albumTracks: 'アルバムの曲',
       openInLyricsApp: '歌詞アプリで開く',
       followLive: '追従',
       directBypass: 'DIRECT BYPASS',
