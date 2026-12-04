@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   id3TagSpan,
   parseFilenameArtistTitle,
+  parseFlacTrackNo,
   parseId3Metadata,
   parseLrcLyrics,
   stripLrcTimestamps,
@@ -125,6 +126,100 @@ describe('parseId3Metadata TRCK', () => {
     expect(parseId3Metadata(id3v23([{ id: 'TIT2', text: 'Higher' }])).trackNo).toBeUndefined();
     expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: '0' }])).trackNo).toBeUndefined();
     expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: 'A/B' }])).trackNo).toBeUndefined();
+  });
+});
+
+/** One FLAC metadata block: type in the low 7 bits, last-block flag on top. */
+function flacBlock(type: number, body: number[], last = false): number[] {
+  const length = body.length;
+  return [
+    (last ? 0x80 : 0) | type,
+    (length >>> 16) & 0xff,
+    (length >>> 8) & 0xff,
+    length & 0xff,
+    ...body,
+  ];
+}
+
+/** Vorbis comments store their lengths little endian, not like the block header. */
+function le32(value: number): number[] {
+  return [value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff];
+}
+
+function vorbisComment(fields: string[], vendor = 'reference libFLAC 1.4.3'): number[] {
+  const encoder = new TextEncoder();
+  const vendorBytes = [...encoder.encode(vendor)];
+  const body = [...le32(vendorBytes.length), ...vendorBytes, ...le32(fields.length)];
+  for (const field of fields) {
+    const bytes = [...encoder.encode(field)];
+    body.push(...le32(bytes.length), ...bytes);
+  }
+  return body;
+}
+
+/** A FLAC file as far as the block list goes: magic, then the given blocks. */
+function flac(blocks: number[][]): Uint8Array {
+  return new Uint8Array([0x66, 0x4c, 0x61, 0x43, ...blocks.flat()]);
+}
+
+const STREAMINFO = new Array(34).fill(0);
+
+describe('parseFlacTrackNo', () => {
+  it('reads TRACKNUMBER out of the VORBIS_COMMENT block', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['TRACKNUMBER=7']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes)).toEqual({ trackNo: 7, cut: false });
+  });
+
+  it('takes the disc number out of "number/total" and ignores the key case', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['tracknumber=07/16']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes).trackNo).toBe(7);
+  });
+
+  it('walks past the other blocks to reach the comments', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(6, [1, 2, 3, 4]),
+      flacBlock(4, vorbisComment(['ALBUM=Human Clay', 'TRACKNUMBER=13']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes).trackNo).toBe(13);
+  });
+
+  it('leaves the number out when the comments carry none', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['ALBUM=Human Clay', 'TRACKTOTAL=16']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes)).toEqual({ cut: false });
+  });
+
+  it('marks a head that ends before the comment block, so the pass rereads', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(6, new Array(200).fill(1)),
+      flacBlock(4, vorbisComment(['TRACKNUMBER=2']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes.slice(0, 120))).toEqual({ cut: true });
+  });
+
+  it('marks a comment block cut in the middle instead of guessing', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['TRACKNUMBER=2']), true),
+    ]);
+    expect(parseFlacTrackNo(bytes.slice(0, bytes.length - 4))).toEqual({ cut: true });
+  });
+
+  it('ignores a file that is not FLAC', () => {
+    expect(parseFlacTrackNo(id3v23([{ id: 'TRCK', text: '7' }]))).toEqual({ cut: false });
+    expect(parseFlacTrackNo(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0]))).toEqual({
+      cut: false,
+    });
   });
 });
 

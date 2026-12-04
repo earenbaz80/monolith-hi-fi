@@ -105,6 +105,7 @@ import {
   extractAudioMetadata,
   id3TagSpan,
   parseFilenameArtistTitle,
+  parseFlacTrackNo,
   parseId3Metadata,
   stripLrcTimestamps,
 } from '../utils/audioMetadata';
@@ -1618,16 +1619,24 @@ export function useLocalLibrary({
           const trackNo = parseId3Metadata(head.bytes, { maxCoverBytes: 0 }).trackNo;
           if (trackNo !== undefined) return { kind: 'number', value: trackNo };
 
+          // FLAC has no ID3: its number lives in the VORBIS_COMMENT block that
+          // follows the "fLaC" magic, inside the same head.
+          const flac = parseFlacTrackNo(head.bytes);
+          if (flac.trackNo !== undefined) return { kind: 'number', value: flac.trackNo };
+
           // No number in the small head. Two cases look the same and are not: a
-          // tag that ends inside it has none at all, while a tag cut by it (art
-          // stored before TRCK) is reread whole before that is said.
+          // tag that ends inside it has none at all, while one cut by it (art
+          // stored before TRCK, or a metadata block past the head) is reread
+          // whole before that is said.
           const span = id3TagSpan(head.bytes);
-          const wholeTag = span !== null && span <= head.bytes.length;
+          const cutTag = span !== null && span > head.bytes.length;
           const wholeFile = head.size <= head.bytes.length;
-          if (span === null || wholeTag || wholeFile) return { kind: 'none' };
+          if (wholeFile || (!cutTag && !flac.cut)) return { kind: 'none' };
 
           const full = await readSafFileHead(uri, ref, SAF_HEAD_BYTES);
-          const fullTrackNo = parseId3Metadata(full.bytes, { maxCoverBytes: 0 }).trackNo;
+          const fullTrackNo =
+            parseId3Metadata(full.bytes, { maxCoverBytes: 0 }).trackNo ??
+            parseFlacTrackNo(full.bytes).trackNo;
           return fullTrackNo === undefined
             ? { kind: 'none' }
             : { kind: 'number', value: fullTrackNo };

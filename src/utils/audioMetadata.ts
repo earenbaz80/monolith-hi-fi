@@ -42,6 +42,88 @@ function decodeId3Text(bytes: Uint8Array, encoding: number): string {
   }
 }
 
+/** Little-endian 32-bit field of a Vorbis comment, or null when the head ends in it. */
+function readLe32(bytes: Uint8Array, at: number, end: number): number | null {
+  if (at + 4 > end) return null;
+  return (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
+}
+
+/** One VORBIS_COMMENT body: vendor string, field count, then the `NAME=value` fields. */
+function trackNoInVorbisComment(
+  bytes: Uint8Array,
+  start: number,
+  end: number
+): number | undefined {
+  const vendorLength = readLe32(bytes, start, end);
+  if (vendorLength === null) return undefined;
+  let offset = start + 4 + vendorLength;
+  const count = readLe32(bytes, offset, end);
+  if (count === null) return undefined;
+  offset += 4;
+
+  const decoder = new TextDecoder('utf-8');
+  for (let index = 0; index < count; index += 1) {
+    const length = readLe32(bytes, offset, end);
+    if (length === null) return undefined;
+    offset += 4;
+    if (offset + length > end) return undefined;
+    const field = decoder.decode(bytes.subarray(offset, offset + length));
+    offset += length;
+    const separator = field.indexOf('=');
+    if (separator <= 0) continue;
+    // FLAC keys are case-insensitive by spec.
+    if (field.slice(0, separator).toUpperCase() !== 'TRACKNUMBER') continue;
+    return parseTrackNo(field.slice(separator + 1));
+  }
+  return undefined;
+}
+
+/**
+ * `TRACKNUMBER` of a FLAC's VORBIS_COMMENT block, read from the head a tag pass
+ * already holds.
+ *
+ * FLAC has no ID3: after the "fLaC" magic the file is a list of metadata
+ * blocks, each announced by a four-byte header (last-block flag, type, 24-bit
+ * length in big endian), and the comments are block type 4. The walk stops at
+ * the end of the head, and `cut` says it did: that is the one case where the
+ * number may sit further in, behind a picture block the head did not reach, and
+ * the pass is worth a second, bigger read.
+ */
+export function parseFlacTrackNo(bytes: Uint8Array): { trackNo?: number; cut: boolean } {
+  if (
+    bytes.length < 8 ||
+    bytes[0] !== 0x66 ||
+    bytes[1] !== 0x4c ||
+    bytes[2] !== 0x61 ||
+    bytes[3] !== 0x43
+  ) {
+    return { cut: false };
+  }
+
+  let offset = 4;
+  while (offset + 4 <= bytes.length) {
+    const header = bytes[offset];
+    const last = (header & 0x80) !== 0;
+    const type = header & 0x7f;
+    const length = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+    const body = offset + 4;
+    const end = body + length;
+
+    if (type === 4) {
+      const trackNo = trackNoInVorbisComment(bytes, body, Math.min(end, bytes.length));
+      if (trackNo !== undefined) return { trackNo, cut: false };
+    }
+
+    if (end > bytes.length) return { cut: true };
+    if (last) return { cut: false };
+    offset = end;
+  }
+
+  // The list ran out of bytes inside a block header: the head ends in the
+  // metadata, so a comment further in may still be there.
+  return { cut: true };
+}
+
 /**
  * Bytes the ID3v2 tag occupies, header included, or null when the bytes do not
  * start with one.
@@ -64,11 +146,12 @@ export function id3TagSpan(bytes: Uint8Array): number | null {
 }
 
 /**
- * `TRCK` carries either the number alone ("7") or the number and the disc total
- * ("7/16"): the disc number is the part before the slash. Anything that is not a
- * positive count is dropped rather than stored as 0.
+ * A track number carries either the count alone ("7") or the count and the disc
+ * total ("7/16"): the disc number is the part before the slash. Anything that is
+ * not a positive count is dropped rather than stored as 0. ID3's `TRCK` and
+ * FLAC's `TRACKNUMBER` share the shape.
  */
-function parseId3TrackNo(text: string): number | undefined {
+function parseTrackNo(text: string): number | undefined {
   const [number] = text.split('/');
   const parsed = Number.parseInt(number.trim(), 10);
   return Number.isFinite(parsed) && parsed > 0 && parsed < 1000 ? parsed : undefined;
@@ -227,7 +310,7 @@ export function parseId3Metadata(
           if (frameId === 'TIT2') result.title = text;
           if (frameId === 'TPE1') result.artist = text;
           if (frameId === 'TALB') result.album = text;
-          if (frameId === 'TRCK') result.trackNo = parseId3TrackNo(text);
+          if (frameId === 'TRCK') result.trackNo = parseTrackNo(text);
         }
       } else if (frameId === 'USLT' && frameSize > 5) {
         const encoding = bytes[start];
