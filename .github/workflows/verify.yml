@@ -1,7 +1,9 @@
 name: Verify
 
 # Runs the same chain the project documents for a local check:
-# lint (tsc) + tests (Vitest) + remote asset check, all through scripts/run-node.sh.
+# lint (tsc) + tests (Vitest) + remote asset check + build + layout guard, all
+# through scripts/run-node.sh. The guard measures the shell in headless
+# Chromium, so the runner has to provide one: without it the guard fails.
 on:
   push:
   pull_request:
@@ -41,6 +43,12 @@ jobs:
       # appInfo.ts, version.json, Gradle or the Xcode project) fails fast and by name.
       - name: Check versions
         run: npm run check:versions
+
+      # check-layout boots the built app in headless Chromium at the phone's two
+      # viewports; Playwright's browser is not a dependency, so it is installed
+      # here (the guard looks it up in ~/.cache/ms-playwright).
+      - name: Install Chromium for the layout guard
+        run: bunx playwright@1.56.1 install --with-deps chromium
 
       - name: Verify
         run: npm run verify
