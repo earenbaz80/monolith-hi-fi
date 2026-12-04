@@ -193,6 +193,9 @@ const MEASURE = `(async () => {
   };
   const rect = (selector) => box(document.querySelector(selector));
   const screen = document.querySelector('.app-screen');
+  // The shell mounts a frame after --app-vh is published: without this the
+  // measurement threw on the first read and killed the whole run.
+  if (!screen || !document.querySelector('.deck-shell')) return null;
   const wheel = document.querySelector('.deck-dial');
   const roller = document.querySelector('.deck-dial-mini');
   const label = document.querySelector('.oled-classic .oled-cover-label');
