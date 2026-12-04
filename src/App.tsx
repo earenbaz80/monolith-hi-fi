@@ -54,6 +54,7 @@ import {
   UpdateStatus,
 } from './services/updateChecker';
 import { ActiveTab, Playlist, RecentPlaybackEntry } from './types/audio';
+import { handleBackGesture } from './utils/backGesture';
 import {
   isOutputSelectionSupported,
   listOutputDevices,
@@ -734,25 +735,22 @@ function MonolithApp() {
     // Android's back gesture. A swipe from either edge arrives here first: it
     // closes whatever is on top, then returns to the deck. On the deck it leaves
     // the event alone and the native side swallows it, so no swipe ends the app.
-    const handleBackGesture = (event: Event) => {
-      if (isSettingsOpen) {
-        setIsSettingsOpen(false);
-        event.preventDefault();
-        return;
-      }
-      if (isQueueOpen) {
-        setIsQueueOpen(false);
-        event.preventDefault();
-        return;
-      }
-      if (activeTab !== 'player') {
-        setActiveTab('player');
-        event.preventDefault();
-      }
+    // The decision lives in `backGesture`, which also keeps the Settings panel
+    // up while the disc-number pass runs.
+    const onBackGesture = (event: Event) => {
+      handleBackGesture(
+        event,
+        { isSettingsOpen, isQueueOpen, activeTab, isBackfillingTrackNumbers },
+        {
+          closeSettings: () => setIsSettingsOpen(false),
+          closeQueue: () => setIsQueueOpen(false),
+          showPlayer: () => setActiveTab('player'),
+        }
+      );
     };
-    window.addEventListener('monolith:back', handleBackGesture);
-    return () => window.removeEventListener('monolith:back', handleBackGesture);
-  }, [isSettingsOpen, isQueueOpen, activeTab]);
+    window.addEventListener('monolith:back', onBackGesture);
+    return () => window.removeEventListener('monolith:back', onBackGesture);
+  }, [isSettingsOpen, isQueueOpen, activeTab, isBackfillingTrackNumbers]);
 
   useEffect(() => {
     // The deck is the phone's screen, so it is sized to the window it is really
