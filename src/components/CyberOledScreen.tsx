@@ -1299,7 +1299,17 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   switches is gone: with a 243px cover in a 275px row it was
                   17px wide, so "DIRECT BYPASS" and both switches printed past
                   the glass. The path label is dropped and the switches live in
-                  the chamber's bottom-right corner (see the panel below). */}
+                  the strip below the cover (see the next block). */}
+            </div>
+          )}
+
+          {/* Classic view: the three view switches ride a strip at the right
+              end of the chamber, the same place the carousel prints them, and
+              it is the bay's last row so the buttons sit on the glass's bottom
+              edge: no padding under them, the cover takes everything above. */}
+          {!showLyrics && !carousel3D && !albumOpen && (
+            <div className="oled-classic-strip shrink-0 flex items-center justify-end px-[4px] border-t border-white/10 overflow-hidden">
+              <div className="flex items-center gap-[6px]">{renderOledToggles(true)}</div>
             </div>
           )}
 
@@ -1326,15 +1336,6 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Classic view: the view switches stand in a rail on the chamber's
-            left edge, in the band the classic row leaves beside the cover, so
-            no switch ever rides over the artwork. */}
-        {!showLyrics && !carousel3D && !albumOpen && (
-          <div className="oled-mode-plate absolute z-30 flex flex-col items-center gap-1 rounded-lg bg-black/50 px-1 py-1 backdrop-blur-[2px]">
-            {renderOledToggles(true)}
-          </div>
-        )}
       </div>
     </div>
   );

@@ -226,7 +226,7 @@ const MEASURE = `(async () => {
     dock: rect('.deck-dock'),
     bay: rect('.oled-bay'),
     art: rect('.oled-cover-hero'),
-    plate: rect('.oled-mode-plate'),
+    strip: rect('.oled-classic-strip'),
     label: labelText ? {
       ...box(labelText),
       whiteSpace: labelStyle.whiteSpace,
@@ -485,15 +485,16 @@ async function run() {
         check('deck dentro del vidrio', data.deck.bottom <= data.vh && data.deck.right <= data.vw, `hasta ${data.deck.bottom}/${data.deck.right}`);
       }
 
-      // The classic cover's switches live in a rail on the glass's left edge,
-      // and the label takes the whole width of the art and wraps instead of
-      // ending in an ellipsis: neither may sit on the picture.
+      // The classic cover's switches ride a strip under the picture, the same
+      // place the carousel prints them, and the label takes the whole width of
+      // the art and wraps instead of ending in an ellipsis: neither may sit on
+      // the picture.
       await setCarouselView(cdp, false);
       await boot();
-      const classic = await measureUntil(cdp, (state) => !!state.label && !!state.plate, `${testCase.name}: vista clásica`);
+      const classic = await measureUntil(cdp, (state) => !!state.label && !!state.strip, `${testCase.name}: vista clásica`);
       check(`${testCase.name}: etiqueta del album en el clasico`, !!classic.label);
-      check(`${testCase.name}: placa de vistas en el clasico`, !!classic.plate);
-      if (classic.label && classic.plate && classic.art) {
+      check(`${testCase.name}: tira de vistas en el clasico`, !!classic.strip);
+      if (classic.label && classic.strip && classic.art) {
         check(
           `${testCase.name}: la etiqueta del album corta en renglones`,
           classic.label.whiteSpace === 'normal',
@@ -504,14 +505,19 @@ async function run() {
           classic.label.fits,
           `${classic.label.scrollWidth}px de texto en ${classic.label.clientWidth}px`
         );
-        expectNoOverlap(`${testCase.name}: la placa no tapa la etiqueta`, classic.label, classic.plate);
+        expectNoOverlap(`${testCase.name}: la tira no tapa la etiqueta`, classic.label, classic.strip);
         expectInsideBox(`${testCase.name}: la etiqueta vive dentro del arte`, classic.label, classic.art);
-        expectInsideBox(`${testCase.name}: la placa vive dentro del panel`, classic.plate, classic.bay);
-        expectNoOverlap(`${testCase.name}: la placa no tapa el arte`, classic.plate, classic.art);
+        expectInsideBox(`${testCase.name}: la tira vive dentro del panel`, classic.strip, classic.bay);
+        expectNoOverlap(`${testCase.name}: la tira no tapa el arte`, classic.strip, classic.art);
         check(
-          `${testCase.name}: la placa va a la izquierda del arte`,
-          classic.plate.right <= classic.art.left,
-          `placa hasta ${classic.plate.right}, arte desde ${classic.art.left}`
+          `${testCase.name}: la tira va debajo del arte`,
+          classic.strip.top >= classic.art.bottom - 1,
+          `tira desde ${classic.strip.top}, arte hasta ${classic.art.bottom}`
+        );
+        check(
+          `${testCase.name}: la tira baja hasta el borde del panel`,
+          classic.bay.bottom - classic.strip.bottom <= 13,
+          `tira hasta ${classic.strip.bottom}, panel hasta ${classic.bay.bottom}`
         );
       }
 
