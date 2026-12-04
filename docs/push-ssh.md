@@ -87,18 +87,41 @@ son válidas, pero la privada de la otra máquina no sirve para autenticar esta.
 
 ## Estado
 
-Al 28-nov-2026 el push está funcionando:
+Al 4-dic-2026 el push sigue funcionando con la misma deploy key y el mismo remoto, pero `main`
+está **78 commits adelante** de lo publicado: 74 al empezar la sesión y los cuatro que la cierran
+(la hoja de pistas, el guard, el paso de Chromium y esta nota), todos encima de `0caf9b0`:
 
-- La clave quedó dada de alta como **deploy key del repo** `monolith-hi-fi` (id `171376510`, con
-escritura), porque cargarla como clave de cuenta no era posible desde la integración de GitHub.
-Por eso `ssh -T` responde `Hi earenbaz80/monolith-hi-fi!`: la identidad es el repositorio, así que
-sirve para este repo y no da acceso a los demás.
-- `main` está publicado con upstream (`git push -u origin main`): 58 commits y 210 archivos, con el
-remoto en `2268cf2`, igual que HEAD en la máquina (verificado con `git ls-remote origin`). El mismo
-commit lleva el tag anotado `v1.0.1`, también en el remoto.
-- Cada push dispara el workflow `Verify` (también al empujar tags, porque el `on: push` no filtra
-refs), y los últimos runs salieron en verde (16 archivos, 117 tests): `46108025160` (#10) para
-`main` y `46108025652` (#11) para el tag `v1.0.1`, ambos sobre `2268cf2`.
-- La clave **de cuenta** sigue sin cargarse. Si se agrega en <https://github.com/settings/ssh/new>,
-`ssh -T` pasa a responder `Hi earenbaz80!` y la misma clave sirve para el resto de los repos;
-la deploy key se puede borrar cuando eso pase.
+| ref | commit | fecha | qué |
+| --- | --- | --- | --- |
+| `origin/main` | `c24690c` | 29-nov 08:01 | último push: "mantener la tapa clasica en 184 px en la banda media" |
+| `HEAD` local | `0caf9b0` | 4-dic 10:15 | "el corte en renglones queda solo en la caratula clasica" |
+| tag `v1.0.1` | `2268cf2` | 28-nov | release publicada (`versionCode 2` / `versionName 1.0.1`) |
+
+Verificado con `git ls-remote origin` el 4-dic: el remoto sigue en `c24690c` para `refs/heads/main`
+y conserva el tag anotado `v1.0.1` (`76763a9`) apuntando a `2268cf2`, así que no hay nada nuevo del
+otro lado. El árbol pasó de 266 a 281 archivos entre esos dos commits.
+
+### Antes de empujar
+
+- **Trabajo sin commitear**: `src/components/CyberOledScreen.tsx` (el foco al abrir la hoja de
+  pistas y `item.indexLabel` en las filas), `scripts/check-layout.mjs` (etiqueta del álbum, placa
+  de vistas, tarjetas del carrusel y el caso con `data-nav-bar`) y `.github/workflows/verify.yml`
+  (instalación de Chromium).
+- **Capturas**: las dos sueltas que había en la raíz viven ahora en `screenshots/`, que está en
+  `.gitignore`; no viajan con el push.
+- **Versión**: `1.0.1` / `versionCode 2` ya están publicados y taggeados. Si este push va a ser una
+  release hay que subir a `1.0.2` / `versionCode 3` (`check:versions` lo exige antes del build); si
+  es sólo avance de `main`, se empuja sin tocar la versión.
+- **CI**: el `verify` del workflow ahora incluye `build` y `check:layout`, que levanta la app en
+  Chromium headless en tres ventanas (734x338, 338x734 y 734x338 con la barra de 48 px) y **falla**
+  si no encuentra navegador. Por eso el workflow instala `chromium` con
+  `bunx playwright@1.56.1 install --with-deps chromium`. El job pasó de 117 a 565 tests y tarda
+  más; el timeout de 15 minutos alcanza.
+- **APK**: `assembleDebug` compila e instala en el S24; `assembleRelease` compila pero devuelve
+  `app-release-unsigned.apk` porque no hay keystore en `android/`. Para repartir una APK falta la
+  firma.
+
+El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
+configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
+<https://github.com/settings/ssh/new>, `ssh -T` pasa a responder `Hi earenbaz80!` y la deploy key
+se puede borrar.
