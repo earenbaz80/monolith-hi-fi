@@ -1115,16 +1115,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 )}
               </div>
 
-              {/* Compact 3D Carousel Track Index & DSP Telemetry Strip */}
+              {/* Compact 3D Carousel DSP Telemetry Strip. The library index
+                  used to head this row; it said nothing the sheet below does
+                  not, and the label now owns the whole left end. */}
               <div className="@container shrink-0 flex items-center justify-between gap-[8px] px-[4px] pt-1.5 border-t border-white/10 overflow-hidden">
-                <div className="flex flex-1 items-center gap-[8px] min-w-0">
-                  {/* The label is px and the index used to be rem, so a larger
-                      system font spent the row's width on the index and the
-                      gaps and the label had to say "DIRECT BYP…". Everything
-                      around the text is px now: only the type grows. */}
-                  <span className="font-display text-[16px] font-bold text-white tabular-nums shrink-0">
-                    {track.indexLabel}
-                  </span>
+                <div className="flex flex-1 items-center min-w-0">
                   {/* The label is the row's only give: without min-w-0 + truncate
                       it kept its intrinsic width, overflowed and printed its
                       glyphs on top of the queue counter ("DIRECT BYPAS016"). */}
