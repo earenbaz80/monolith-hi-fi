@@ -2,6 +2,8 @@ export interface ExtractedAudioMetadata {
   title?: string;
   artist?: string;
   album?: string;
+  /** Track number on its disc, as the tags state it (`TRCK "7/16"` gives 7). */
+  trackNo?: number;
   coverUrl?: string;
   coverBlob?: Blob;
   /** Size of the embedded picture, even when no Blob was created for it. */
@@ -38,6 +40,17 @@ function decodeId3Text(bytes: Uint8Array, encoding: number): string {
   } catch {
     return new TextDecoder().decode(bytes).replace(/\0+$/g, '').trim();
   }
+}
+
+/**
+ * `TRCK` carries either the number alone ("7") or the number and the disc total
+ * ("7/16"): the disc number is the part before the slash. Anything that is not a
+ * positive count is dropped rather than stored as 0.
+ */
+function parseId3TrackNo(text: string): number | undefined {
+  const [number] = text.split('/');
+  const parsed = Number.parseInt(number.trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 && parsed < 1000 ? parsed : undefined;
 }
 
 function findNullTerminator(bytes: Uint8Array, start: number, encoding: number): number {
@@ -190,13 +203,14 @@ export function parseId3Metadata(
       const start = offset + 10;
       const end = start + frameSize;
 
-      if (frameId === 'TIT2' || frameId === 'TPE1' || frameId === 'TALB') {
+      if (frameId === 'TIT2' || frameId === 'TPE1' || frameId === 'TALB' || frameId === 'TRCK') {
         const encoding = bytes[start];
         const text = decodeId3Text(bytes.subarray(start + 1, end), encoding);
         if (text) {
           if (frameId === 'TIT2') result.title = text;
           if (frameId === 'TPE1') result.artist = text;
           if (frameId === 'TALB') result.album = text;
+          if (frameId === 'TRCK') result.trackNo = parseId3TrackNo(text);
         }
       } else if (frameId === 'USLT' && frameSize > 5) {
         const encoding = bytes[start];

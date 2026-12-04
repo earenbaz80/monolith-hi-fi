@@ -743,7 +743,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                             isCurrent ? 'text-[var(--signal)]' : 'text-neutral-600'
                           }`}
                         >
-                          {String(idx + 1).padStart(2, '0')}
+                          {String(item.trackNo ?? idx + 1).padStart(2, '0')}
                         </span>
                         <span
                           className={`min-w-0 flex-1 truncate text-[11px] leading-tight ${

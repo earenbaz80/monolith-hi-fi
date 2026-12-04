@@ -18,6 +18,8 @@ export interface Track {
   title: string;
   artist: string;
   album: string;
+  /** Number of the track on its disc, from the file's tags; absent when it had none. */
+  trackNo?: number;
   duration: number; // seconds
   /** Duration is the placeholder the probe falls back to: the file was unreadable. */
   durationEstimated?: boolean;

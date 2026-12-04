@@ -1,9 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseFilenameArtistTitle,
+  parseId3Metadata,
   parseLrcLyrics,
   stripLrcTimestamps,
 } from '../src/utils/audioMetadata';
+
+/** A minimal ID3v2.3 tag: the given frames, each encoded as plain ISO-8859-1. */
+function id3v23(frames: { id: string; text: string }[]): Uint8Array {
+  const bytes: number[] = [];
+  for (const frame of frames) {
+    const body = [0, ...new TextEncoder().encode(frame.text)];
+    bytes.push(
+      ...Array.from(frame.id, (char) => char.charCodeAt(0)),
+      0,
+      0,
+      0,
+      body.length,
+      0,
+      0,
+      ...body
+    );
+  }
+  const size = bytes.length;
+  return new Uint8Array([
+    0x49,
+    0x44,
+    0x33,
+    3,
+    0,
+    0,
+    (size >> 21) & 0x7f,
+    (size >> 14) & 0x7f,
+    (size >> 7) & 0x7f,
+    size & 0x7f,
+    ...bytes,
+  ]);
+}
 
 describe('parseLrcLyrics', () => {
   it('parses timestamps and text in order', () => {
@@ -63,5 +96,33 @@ describe('parseFilenameArtistTitle', () => {
 
   it('replaces underscores with spaces', () => {
     expect(parseFilenameArtistTitle('cyber_autumn.mp3')).toEqual({ title: 'cyber autumn' });
+  });
+});
+
+describe('parseId3Metadata TRCK', () => {
+  it('reads the disc number out of "number/total"', () => {
+    const bytes = id3v23([{ id: 'TRCK', text: '07/16' }]);
+    expect(parseId3Metadata(bytes).trackNo).toBe(7);
+  });
+
+  it('reads a bare number', () => {
+    expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: '13' }])).trackNo).toBe(13);
+  });
+
+  it('keeps the other frames alongside it', () => {
+    const meta = parseId3Metadata(
+      id3v23([
+        { id: 'TIT2', text: 'Higher' },
+        { id: 'TALB', text: 'Human Clay' },
+        { id: 'TRCK', text: '13/16' },
+      ])
+    );
+    expect(meta).toMatchObject({ title: 'Higher', album: 'Human Clay', trackNo: 13 });
+  });
+
+  it('leaves the number out when the tag has none or is not a count', () => {
+    expect(parseId3Metadata(id3v23([{ id: 'TIT2', text: 'Higher' }])).trackNo).toBeUndefined();
+    expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: '0' }])).trackNo).toBeUndefined();
+    expect(parseId3Metadata(id3v23([{ id: 'TRCK', text: 'A/B' }])).trackNo).toBeUndefined();
   });
 });
