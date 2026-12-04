@@ -44,6 +44,7 @@ import {
   readSafFile,
   readSafFileHead,
   releaseSafFolder,
+  SAF_HEAD_BYTES,
   safEntrySignature,
   safFolderAvailable,
   shouldPruneMissingTracks,
@@ -82,6 +83,11 @@ import {
   type PresenceEntry,
 } from '../services/libraryPresence';
 import { readRefreshedTrackMetadata } from '../services/localTrackRefresh';
+import {
+  backfillTrackNumbers as runTrackNumberBackfill,
+  type TrackNumberBackfillOutcome,
+  type TrackNumberBackfillResult,
+} from '../services/trackNumberBackfill';
 import { rehydrateLocalTrackSources } from '../services/libraryRehydrator';
 import { scanFoldersSequentially, shouldRescanOnFocus } from '../services/libraryRescan';
 import { getCachedCover, getCachedLyrics, saveCachedLyrics } from '../services/mediaLookup';
@@ -233,6 +239,14 @@ export function useLocalLibrary({
   const libraryFoldersRef = useRef<LibraryFolderRecord[]>(libraryFolders);
   libraryFoldersRef.current = libraryFolders;
   const [isScanningLibrary, setIsScanningLibrary] = useState<boolean>(false);
+  /** Disc-number backfill: the counter its button shows while it runs. */
+  const [trackNumberBackfillProgress, setTrackNumberBackfillProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const [isBackfillingTrackNumbers, setIsBackfillingTrackNumbers] = useState<boolean>(false);
+  const [trackNumberBackfillSummary, setTrackNumberBackfillSummary] =
+    useState<TrackNumberBackfillResult | null>(null);
   const isScanningLibraryRef = useRef<boolean>(isScanningLibrary);
   isScanningLibraryRef.current = isScanningLibrary;
   /** Last automatic pass (startup or focus); throttles the focus rescan. */
@@ -1562,6 +1576,124 @@ export function useLocalLibrary({
     [applyLyricsSidecars, buildSafTrack, readSafTrackTags]
   );
 
+  /**
+   * Disc numbers for a folder whose rows were scanned before `TRCK` was kept:
+   * the scan only reads pending rows (`tagStatus !== 1`), so without this those
+   * rows keep numbering by position forever.
+   *
+   * The read is the scan's (one bounded SAF head per file, never a copy of the
+   * audio) and the write is batched the same way, but it only patches
+   * `trackNo`: art, lyrics, play counts and the file signature stay untouched,
+   * and a row that already carries a number is skipped, so a second run is
+   * free. Nothing in the UI calls it yet: on a six-figure library it is a long
+   * pass and it wants a button and a progress line before it is offered.
+   */
+  const backfillAlbumTrackNumbers = useCallback(
+    async (
+      folderId: string,
+      onProgress?: (done: number, total: number) => void
+    ): Promise<TrackNumberBackfillOutcome | null> => {
+      const folder = libraryFoldersRef.current.find((entry) => entry.id === folderId);
+      if (!folder?.nativeTreeUri) return null;
+      const uri = folder.nativeTreeUri;
+      const rows = tracksRef.current.filter(
+        (trk) =>
+          trk.sourceFolderId === folder.id && Boolean(trk.nativeDocumentId) && Boolean(trk.fileName)
+      );
+      if (rows.length === 0) return null;
+
+      return runTrackNumberBackfill({
+        tracks: rows,
+        onProgress,
+        readTrackNo: async (trk) => {
+          const ref = {
+            documentId: trk.nativeDocumentId as string,
+            name: trk.fileName as string,
+          };
+          // One text frame, not a Blob per file: the browser keeps every blob it
+          // is handed, and this pass runs over the whole library.
+          const head = await readSafFileHead(uri, ref, SAF_HEAD_BYTES);
+          const trackNo = parseId3Metadata(head.bytes, { maxCoverBytes: 0 }).trackNo;
+          return trackNo === undefined
+            ? { kind: 'none' }
+            : { kind: 'number', value: trackNo };
+        },
+        writeBatch: async (updates) => {
+          if (!(await updateLocalTrackMetadataBatch(updates))) return false;
+          const written = new Map(updates.map((update) => [update.id, update.patch.trackNo]));
+          setTracks((prev) =>
+            prev.map((trk) => (written.has(trk.id) ? { ...trk, trackNo: written.get(trk.id) } : trk))
+          );
+          return true;
+        },
+      });
+    },
+    []
+  );
+
+  /**
+   * The same pass, for every linked folder, behind the counter the scan's
+   * button shows. The whole library is counted first, so the line reports one
+   * total instead of starting over at each folder.
+   */
+  const handleBackfillTrackNumbers = useCallback(async (): Promise<TrackNumberBackfillResult | null> => {
+    const folders = libraryFoldersRef.current.filter((folder) => folder.nativeTreeUri);
+    const rowsPerFolder = new Map<string, number>();
+    for (const folder of folders) {
+      rowsPerFolder.set(
+        folder.id,
+        tracksRef.current.filter(
+          (trk) =>
+            trk.sourceFolderId === folder.id &&
+            !trk.trackNo &&
+            Boolean(trk.nativeDocumentId) &&
+            Boolean(trk.fileName)
+        ).length
+      );
+    }
+    const total = [...rowsPerFolder.values()].reduce((sum, count) => sum + count, 0);
+    const summary: TrackNumberBackfillResult = {
+      scanned: 0,
+      updated: 0,
+      none: 0,
+      unreadable: 0,
+      failedWrites: 0,
+    };
+    if (total === 0) {
+      setTrackNumberBackfillSummary(summary);
+      return summary;
+    }
+
+    setIsBackfillingTrackNumbers(true);
+    setTrackNumberBackfillProgress({ done: 0, total });
+    setTrackNumberBackfillSummary(null);
+    let base = 0;
+    try {
+      for (const folder of folders) {
+        const pending = rowsPerFolder.get(folder.id) ?? 0;
+        if (pending === 0) continue;
+        const outcome = await backfillAlbumTrackNumbers(folder.id, (done) =>
+          setTrackNumberBackfillProgress({ done: Math.min(base + done, total), total })
+        );
+        if (outcome) {
+          summary.scanned += outcome.result.scanned;
+          summary.updated += outcome.result.updated;
+          summary.none += outcome.result.none;
+          summary.unreadable += outcome.result.unreadable;
+          summary.failedWrites += outcome.result.failedWrites;
+        }
+        base += pending;
+      }
+    } finally {
+      // The summary replaces the counter in the same batch: it is set first so
+      // there is never a frame with neither, even if the two are flushed apart.
+      setTrackNumberBackfillSummary(summary);
+      setTrackNumberBackfillProgress(null);
+      setIsBackfillingTrackNumbers(false);
+    }
+    return summary;
+  }, [backfillAlbumTrackNumbers]);
+
   const handleAcceptBulkRefresh = useCallback(async () => {
     const entries = bulkRefreshEntriesRef.current;
     if (entries.length === 0) return;
@@ -2058,6 +2190,11 @@ export function useLocalLibrary({
     handleFolderInputSelected,
     handleRescanFolder,
     handleScanAllFolders,
+    backfillAlbumTrackNumbers,
+    handleBackfillTrackNumbers,
+    trackNumberBackfillProgress,
+    trackNumberBackfillSummary,
+    isBackfillingTrackNumbers,
     handleRemoveLibraryFolder,
     handleRemoveTrack,
     handleTrackStarted,

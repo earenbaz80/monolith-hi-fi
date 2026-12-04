@@ -352,6 +352,8 @@ const en: Translations = {
       addPathBtn: 'Add path',
       scanAllBtn: 'Scan now',
       scanning: 'Scanning...',
+      backfillNumbersBtn: 'Track numbers',
+      backfillNumbersSummary: '{scanned} read · {written} written · {none} without TRCK · {unreadable} unreadable',
       importFilesBtn: 'Import files',
       includeSubfolders: 'Include subfolders',
       includeSubfoldersDesc: 'Recursively scans nested album and artist folders',

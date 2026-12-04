@@ -352,6 +352,8 @@ const ja: Translations = {
       addPathBtn: '追加',
       scanAllBtn: '今すぐスキャン',
       scanning: 'スキャン中...',
+      backfillNumbersBtn: 'トラック番号',
+      backfillNumbersSummary: '読込 {scanned} · 書込 {written} · TRCK なし {none} · 不可 {unreadable}',
       importFilesBtn: 'ファイルを選択',
       includeSubfolders: 'サブフォルダを含める',
       includeSubfoldersDesc: '階層内のアルバムフォルダも再帰的に読み込みます',

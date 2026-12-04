@@ -352,6 +352,8 @@ const de: Translations = {
       addPathBtn: 'Hinzufügen',
       scanAllBtn: 'Jetzt scannen',
       scanning: 'Scanne...',
+      backfillNumbersBtn: 'Titelnummern',
+      backfillNumbersSummary: '{scanned} gelesen · {written} geschrieben · {none} ohne TRCK · {unreadable} unlesbar',
       importFilesBtn: 'Dateien importieren',
       includeSubfolders: 'Unterordner einbeziehen',
       includeSubfoldersDesc: 'Durchsucht verschachtelte Albenordner rekursiv',

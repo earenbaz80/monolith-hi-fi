@@ -352,6 +352,8 @@ const ko: Translations = {
       addPathBtn: '추가',
       scanAllBtn: '지금 스캔',
       scanning: '스캔 중...',
+      backfillNumbersBtn: '트랙 번호',
+      backfillNumbersSummary: '읽음 {scanned} · 기록 {written} · TRCK 없음 {none} · 읽을 수 없음 {unreadable}',
       importFilesBtn: '파일 가져오기',
       includeSubfolders: '하위 폴더 포함',
       includeSubfoldersDesc: '하위 앨범 폴더까지 모두 탐색합니다',

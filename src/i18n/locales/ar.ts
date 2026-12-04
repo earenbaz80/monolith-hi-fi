@@ -352,6 +352,8 @@ const ar: Translations = {
       addPathBtn: 'إضافة مسار',
       scanAllBtn: 'فحص الآن',
       scanning: 'جارٍ الفحص...',
+      backfillNumbersBtn: 'أرقام المقاطع',
+      backfillNumbersSummary: 'قُرئ {scanned} · كُتب {written} · بلا TRCK {none} · غير قابل للقراءة {unreadable}',
       importFilesBtn: 'استيراد ملفات',
       includeSubfolders: 'تضمين المجلدات الفرعية',
       includeSubfoldersDesc: 'يفحص مجلدات الألبومات الفرعية بشكل متداخل',

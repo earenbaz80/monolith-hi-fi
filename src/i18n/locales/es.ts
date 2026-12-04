@@ -352,6 +352,8 @@ const es: Translations = {
       addPathBtn: 'Agregar ruta',
       scanAllBtn: 'Escanear ahora',
       scanning: 'Escaneando...',
+      backfillNumbersBtn: 'Números de pista',
+      backfillNumbersSummary: '{scanned} leídas · {written} escritas · {none} sin TRCK · {unreadable} ilegibles',
       importFilesBtn: 'Importar archivos',
       includeSubfolders: 'Incluir subcarpetas',
       includeSubfoldersDesc: 'Explora álbumes y subdirectorios anidados al escanear',

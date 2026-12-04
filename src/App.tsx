@@ -559,6 +559,10 @@ function MonolithApp() {
     handleFolderInputSelected,
     handleRescanFolder,
     handleScanAllFolders,
+    handleBackfillTrackNumbers,
+    trackNumberBackfillProgress,
+    trackNumberBackfillSummary,
+    isBackfillingTrackNumbers,
     handleRemoveLibraryFolder,
     handleRemoveTrack,
     downloadingCoverIds,
@@ -1619,6 +1623,10 @@ function MonolithApp() {
             onAddLibraryFolder={() => void handleAddLibraryFolder()}
             onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
             onScanAllFolders={() => void handleScanAllFolders()}
+            onBackfillTrackNumbers={() => void handleBackfillTrackNumbers()}
+            trackNumberBackfillProgress={trackNumberBackfillProgress}
+            trackNumberBackfillSummary={trackNumberBackfillSummary}
+            isBackfillingTrackNumbers={isBackfillingTrackNumbers}
             libraryHealth={libraryHealth}
             onRefreshLibraryHealth={() => void refreshLibraryHealth()}
             pendingSourceCount={pendingSourceCount}

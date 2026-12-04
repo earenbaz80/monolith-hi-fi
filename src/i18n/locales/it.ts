@@ -352,6 +352,8 @@ const it: Translations = {
       addPathBtn: 'Aggiungi',
       scanAllBtn: 'Scansiona ora',
       scanning: 'Scansione...',
+      backfillNumbersBtn: 'Numeri di traccia',
+      backfillNumbersSummary: '{scanned} lette · {written} scritte · {none} senza TRCK · {unreadable} illeggibili',
       importFilesBtn: 'Importa file',
       includeSubfolders: 'Includi sottocartelle',
       includeSubfoldersDesc: 'Scansiona ricorsivamente le cartelle di album e artisti',

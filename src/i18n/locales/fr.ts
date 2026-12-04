@@ -352,6 +352,8 @@ const fr: Translations = {
       addPathBtn: 'Ajouter',
       scanAllBtn: 'Analyser',
       scanning: 'Analyse...',
+      backfillNumbersBtn: 'Numéros de piste',
+      backfillNumbersSummary: '{scanned} lues · {written} écrites · {none} sans TRCK · {unreadable} illisibles',
       importFilesBtn: 'Importer fichiers',
       includeSubfolders: 'Inclure sous-dossiers',
       includeSubfoldersDesc: 'Explore les sous-dossiers imbriqués lors de l’analyse',

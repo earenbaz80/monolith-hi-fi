@@ -352,6 +352,8 @@ const ru: Translations = {
       addPathBtn: 'Добавить',
       scanAllBtn: 'Сканировать',
       scanning: 'Сканирование...',
+      backfillNumbersBtn: 'Номера треков',
+      backfillNumbersSummary: 'прочитано {scanned} · записано {written} · без TRCK {none} · недоступно {unreadable}',
       importFilesBtn: 'Импорт файлов',
       includeSubfolders: 'Включая подпапки',
       includeSubfoldersDesc: 'Рекурсивный поиск во вложенных папках альбомов',

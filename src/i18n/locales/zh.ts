@@ -352,6 +352,8 @@ const zh: Translations = {
       addPathBtn: '添加路径',
       scanAllBtn: '立即扫描',
       scanning: '扫描中...',
+      backfillNumbersBtn: '曲目编号',
+      backfillNumbersSummary: '已读 {scanned} · 已写 {written} · 无 TRCK {none} · 不可读 {unreadable}',
       importFilesBtn: '导入文件',
       includeSubfolders: '包含子文件夹',
       includeSubfoldersDesc: '扫描时递归遍历嵌套的专辑文件夹',

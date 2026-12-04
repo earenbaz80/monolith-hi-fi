@@ -12,6 +12,7 @@ import {
   FolderPlus,
   FolderSearch,
   Globe,
+  ListMusic,
   Info,
   Moon,
   RefreshCw,
@@ -217,6 +218,22 @@ interface SettingsModalProps {
   onAddLibraryFolder: () => void;
   onRescanFolder: (folderId: string) => void;
   onScanAllFolders: () => void;
+  /**
+   * Optional: rereads the tags of the rows that were imported before the disc
+   * number was kept. It is the scan's counter, so the button reports done/total
+   * the same way while it runs.
+   */
+  onBackfillTrackNumbers?: () => void;
+  trackNumberBackfillProgress?: { done: number; total: number } | null;
+  isBackfillingTrackNumbers?: boolean;
+  /** Counts of the last run: read, written, without TRCK, unreadable. */
+  trackNumberBackfillSummary?: {
+    scanned: number;
+    updated: number;
+    none: number;
+    unreadable: number;
+    failedWrites: number;
+  } | null;
   /** Upkeep that used to sit over the track list and eat its rows. */
   libraryHealth: LibraryHealth;
   onRefreshLibraryHealth: () => void;
@@ -323,6 +340,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onAddLibraryFolder,
   onRescanFolder,
   onScanAllFolders,
+  onBackfillTrackNumbers,
+  trackNumberBackfillProgress = null,
+  isBackfillingTrackNumbers = false,
+  trackNumberBackfillSummary = null,
   onRemoveLibraryFolder,
   onTriggerImportFiles,
   onExportLibraryBackup,
@@ -1266,29 +1287,62 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {libraryFolders.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onScanAllFolders}
-                    disabled={isScanningLibrary}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <FolderSearch
-                      className={`w-3.5 h-3.5 text-[var(--signal)] ${
-                        isScanningLibrary ? 'animate-pulse' : ''
-                      }`}
-                    />
-                    <span>
-                      {safScanProgress
-                        ? safScanProgress.total > 0
-                          ? `${safScanProgress.done}/${safScanProgress.total}`
-                          : `${safScanProgress.done}`
-                        : isScanningLibrary
-                          ? t.settings.scanning
-                          : t.settings.scanAllBtn}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={onScanAllFolders}
+                      disabled={isScanningLibrary}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <FolderSearch
+                        className={`w-3.5 h-3.5 text-[var(--signal)] ${
+                          isScanningLibrary ? 'animate-pulse' : ''
+                        }`}
+                      />
+                      <span>
+                        {safScanProgress
+                          ? safScanProgress.total > 0
+                            ? `${safScanProgress.done}/${safScanProgress.total}`
+                            : `${safScanProgress.done}`
+                          : isScanningLibrary
+                            ? t.settings.scanning
+                            : t.settings.scanAllBtn}
+                      </span>
+                    </button>
+
+                    {onBackfillTrackNumbers && (
+                      <button
+                        type="button"
+                        onClick={onBackfillTrackNumbers}
+                        disabled={isScanningLibrary || isBackfillingTrackNumbers}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E2E5EC] dark:bg-[#23262F] hover:bg-[#D5D9E2] dark:hover:bg-[#2E323E] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <ListMusic
+                          className={`w-3.5 h-3.5 text-[var(--signal)] ${
+                            isBackfillingTrackNumbers ? 'animate-pulse' : ''
+                          }`}
+                        />
+                        <span>{t.settings.backfillNumbersBtn}</span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
+
+              {(trackNumberBackfillProgress || trackNumberBackfillSummary) && (
+                <p
+                  aria-live="polite"
+                  className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums"
+                >
+                  {trackNumberBackfillProgress
+                    ? `${t.settings.backfillNumbersBtn} · ${trackNumberBackfillProgress.done}/${trackNumberBackfillProgress.total}`
+                    : t.settings.backfillNumbersSummary
+                        .replace('{scanned}', String(trackNumberBackfillSummary?.scanned ?? 0))
+                        .replace('{written}', String(trackNumberBackfillSummary?.updated ?? 0))
+                        .replace('{none}', String(trackNumberBackfillSummary?.none ?? 0))
+                        .replace('{unreadable}', String(trackNumberBackfillSummary?.unreadable ?? 0))}
+                </p>
+              )}
 
               {/* Primary Add Folder + Import Files Actions */}
               <div className="space-y-2">

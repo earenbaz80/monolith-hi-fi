@@ -396,6 +396,10 @@ export interface Translations {
     addPathBtn: string;
     scanAllBtn: string;
     scanning: string;
+    /** Backfill of the disc number on rows imported before the tags were read for it. */
+    backfillNumbersBtn: string;
+    /** Result line: `{scanned}`, `{written}`, `{none}` and `{unreadable}` counts. */
+    backfillNumbersSummary: string;
     importFilesBtn: string;
     includeSubfolders: string;
     includeSubfoldersDesc: string;

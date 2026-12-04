@@ -352,6 +352,8 @@ const pt: Translations = {
       addPathBtn: 'Adicionar',
       scanAllBtn: 'Escanear agora',
       scanning: 'Escaneando...',
+      backfillNumbersBtn: 'Números da faixa',
+      backfillNumbersSummary: '{scanned} lidas · {written} gravadas · {none} sem TRCK · {unreadable} ilegíveis',
       importFilesBtn: 'Importar arquivos',
       includeSubfolders: 'Incluir subpastas',
       includeSubfoldersDesc: 'Explora subdiretórios aninhados ao escanear',

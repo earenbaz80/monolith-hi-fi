@@ -352,6 +352,8 @@ const hi: Translations = {
       addPathBtn: 'जोड़ें',
       scanAllBtn: 'अभी स्कैन करें',
       scanning: 'स्कैन हो रहा है...',
+      backfillNumbersBtn: 'ट्रैक नंबर',
+      backfillNumbersSummary: '{scanned} पढ़े · {written} लिखे · {none} बिना TRCK · {unreadable} अपठनीय',
       importFilesBtn: 'फ़ाइलें आयात करें',
       includeSubfolders: 'सबफ़ोल्डर शामिल करें',
       includeSubfoldersDesc: 'अंदर के एल्बम फ़ोल्डरों को भी स्कैन करता है',
