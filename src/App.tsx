@@ -232,6 +232,21 @@ function MonolithApp() {
   // settings panel that shows the battery is mounted.
   const buds = useBuds();
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
+  // Unfolded foldable / tablet: the window is wide and tall enough for two
+  // panes, so the deck keeps one and the chosen panel rides beside it instead
+  // of replacing it. The query mirrors the CSS breakpoint; the height floor
+  // leaves the short landscape phone (734x338) on its single-pane rules.
+  const TWO_PANE_QUERY = '(min-width: 600px) and (min-height: 600px)';
+  const [twoPane, setTwoPane] = useState<boolean>(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.(TWO_PANE_QUERY).matches
+  );
+  useEffect(() => {
+    const query = window.matchMedia?.(TWO_PANE_QUERY);
+    if (!query) return;
+    const onChange = () => setTwoPane(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
   const [showLyrics, setShowLyrics] = useState<boolean>(false);
 
   // Stable identity so the EQ hook keeps its callbacks between renders.
@@ -1172,6 +1187,10 @@ function MonolithApp() {
     setActiveTab(tab);
   };
 
+  // With two panes the player never steps aside: 'player' means "no panel was
+  // picked yet", and the tracks list is what waits in the right pane.
+  const paneTab: ActiveTab = activeTab === 'player' ? 'library' : activeTab;
+
   // A long press on a cover asks for the record, not the song: both consoles
   // open the library narrowed to that album, and the playlist steps aside so
   // the record is not hidden inside another container.
@@ -1270,7 +1289,11 @@ function MonolithApp() {
                 <div className="app-screen w-full min-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] flex flex-col justify-between shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] transition-colors duration-200">
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div
-                    className={activeTab === 'player' ? 'app-player flex flex-1 flex-col min-h-0' : 'hidden'}
+                    className={
+                      activeTab === 'player' || twoPane
+                        ? 'app-player flex flex-1 flex-col min-h-0'
+                        : 'hidden'
+                    }
                   >
                     <CyberOledScreen
                       track={currentTrack}
@@ -1353,13 +1376,13 @@ function MonolithApp() {
                   </div>
 
                   {/* Mobile Sub-Views (Library / EQ / Spectrum) inside Android Shell */}
-                  {activeTab !== 'player' && (
+                  {(activeTab !== 'player' || twoPane) && (
                     <div
                       dir={dir}
-                      className="relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
+                      className="app-pane relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
                       {/* Compact OLED Mini-Header for Mobile Sub-views */}
-                      <div className="bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="app-pane-header bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="font-display text-base font-bold uppercase">
                             <AutoScrollText text={currentTrack.title} className="w-full" />
@@ -1425,7 +1448,7 @@ function MonolithApp() {
                       <div className="flex-1 min-h-0 p-4 overflow-y-auto">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.div
-                            key={activeTab}
+                            key={paneTab}
                             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
@@ -1437,7 +1460,7 @@ function MonolithApp() {
                               'h-full min-h-0'
                             }
                           >
-                            {activeTab === 'library' && (
+                            {paneTab === 'library' && (
                               <SuspensePanel component={LibraryPanel}
                                 tracks={tracks}
                                 playlists={playlists}
@@ -1472,7 +1495,7 @@ function MonolithApp() {
                                 onClearAlbumFocus={() => setAlbumFocus(null)}
                               />
                             )}
-                            {activeTab === 'eq' && (
+                            {paneTab === 'eq' && (
                               <SuspensePanel component={EqPanel}
                                 eqGains={eqGains}
                                 activePresetId={activePresetId}
@@ -1491,7 +1514,7 @@ function MonolithApp() {
                                 onReset={handleResetEq}
                               />
                             )}
-                            {activeTab === 'spectrum' && (
+                            {paneTab === 'spectrum' && (
                               <SuspensePanel component={SpectrumConsole}
                                 track={currentTrack}
                                 isPlaying={isPlaying}
@@ -1522,7 +1545,7 @@ function MonolithApp() {
                         </button>
                         <div className="flex items-center gap-1.5 min-w-0">
                           {(['library', 'eq', 'spectrum'] as const).map((tab) => {
-                            const isTabActive = activeTab === tab;
+                            const isTabActive = paneTab === tab;
                             return (
                               <div key={tab} className="relative">
                                 <AmbientGlow

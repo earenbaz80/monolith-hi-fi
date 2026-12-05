@@ -996,3 +996,59 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 }
 
+/*
+ * Unfolded foldable / tablet: the window is wider than a phone and tall enough
+ * for two columns (the Fold's inner glass is 616x816 css). The deck keeps the
+ * left pane and the chosen panel -- tracks, EQ or the DAC console -- rides
+ * beside it instead of replacing it, so changing menus never takes the player
+ * off the glass. Both floors sit above the folded phone (416x657) and the
+ * height one above the short landscape phone (734x338), which keep the single
+ * pane; the 430px chassis was the phone's width, here the window is the frame.
+ */
+@media (min-width: 600px) and (min-height: 600px) {
+  .app-chassis {
+    max-width: none;
+  }
+
+  .app-screen {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  /* The deck is a 414px instrument but its rows still fit at 320: the pane
+     takes the rest, and this is the width the tracks list reads at its best
+     without robbing the transport of room. */
+  .app-player {
+    flex: 1 1 52%;
+    min-width: 320px;
+  }
+
+  /* The panel carried the phone glass' height in a calc: in the row its height
+     is the row's, with its own dock at the foot of the pane. */
+  .app-pane {
+    flex: 1 1 48%;
+    min-width: 240px;
+    height: auto;
+    max-height: none;
+  }
+
+  /* The player already prints the track, the artist and the transport one pane
+     over: the sub-view's mini header is a phone necessity, not a third copy. */
+  .app-pane-header {
+    display: none;
+  }
+
+  /* The transport dock was pinned to the window (fixed, 430 wide, centred), so
+     in the row it floated across both panes. In the deck's column it belongs to
+     the deck again, under the transport, and the spacer stops reserving room. */
+  .deck-dock {
+    position: relative;
+    inset: auto;
+    max-width: none;
+  }
+
+  .deck-dock-spacer {
+    display: none;
+  }
+}
+
