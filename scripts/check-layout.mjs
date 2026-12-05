@@ -213,6 +213,14 @@ const MEASURE = `(async () => {
     vw: innerWidth,
     vh: innerHeight,
     appVh: getComputedStyle(document.documentElement).getPropertyValue('--app-vh').trim(),
+    // The split is the stylesheet's number; the boxes say whether the render
+    // followed it. Both are read here so a window can assert it got one column.
+    twoPane: getComputedStyle(document.documentElement).getPropertyValue('--two-pane').trim(),
+    scrollWidth: document.scrollingElement.scrollWidth,
+    chassis: rect('.app-chassis'),
+    screenBox: rect('.app-screen'),
+    player: rect('.app-player'),
+    pane: rect('.app-pane'),
     inset: getComputedStyle(document.documentElement).getPropertyValue('--app-inset-bottom').trim(),
     navBar: document.documentElement.hasAttribute('data-nav-bar'),
     doc: { client: document.scrollingElement.clientHeight, scroll: document.scrollingElement.scrollHeight },
@@ -267,6 +275,7 @@ async function measureUntil(cdp, predicate, what) {
 
 const failures = [];
 const notes = [];
+let windowCount = 0;
 
 function check(label, condition, detail) {
   if (condition) notes.push(`  ok   ${label}`);
@@ -373,14 +382,23 @@ async function run() {
     await cdp.send('Runtime.enable');
 
     const cases = [
-      { name: 'horizontal 734x338', width: 734, height: 338 },
-      { name: 'retrato 338x734', width: 338, height: 734 },
+      { name: 'horizontal 734x338', width: 734, height: 338, kind: 'landscape' },
+      { name: 'retrato 338x734', width: 338, height: 734, kind: 'portrait' },
       // The branch the phone never shows: a three-button bar takes 48px, which
       // is what the native inset plugin exists for and what nobody had measured.
-      { name: 'horizontal 734x338 + barra 48px', width: 734, height: 338, navBar: true },
+      { name: 'horizontal 734x338 + barra 48px', width: 734, height: 338, navBar: true, kind: 'landscape' },
+      // Windows the phone never draws but the app does: a wide one too short for
+      // the short-screen rules, and the two-pane split at the Fold's two
+      // densities plus a desktop browser.
+      { name: 'ancho y bajo 900x500', width: 900, height: 500, kind: 'shortWide' },
+      { name: 'dos paneles 932x704', width: 932, height: 704, kind: 'twoPane' },
+      { name: 'dos paneles 816x616', width: 816, height: 616, kind: 'twoPane' },
+      { name: 'escritorio 1024x768', width: 1024, height: 768, kind: 'twoPane' },
+      { name: 'escritorio 1440x900', width: 1440, height: 900, kind: 'twoPane' },
     ];
 
     for (const testCase of cases) {
+      windowCount += 1;
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: testCase.width,
         height: testCase.height,
@@ -455,7 +473,82 @@ async function run() {
         );
       }
 
-      if (testCase.width > testCase.height) {
+      // The chassis is the window at every width: no centred column, no side
+      // margins, and nothing may push the document wider than the window.
+      check(
+        `${testCase.name}: el chasis ocupa el ancho`,
+        data.chassis && data.chassis.left === 0 && data.chassis.width === data.vw,
+        `chasis ${data.chassis ? `${data.chassis.left}..${data.chassis.right}` : 'missing'} en ${data.vw}`
+      );
+      check(
+        `${testCase.name}: no desborda a lo ancho`,
+        data.scrollWidth <= data.vw + 1,
+        `documento ${data.scrollWidth} en ${data.vw}`
+      );
+      check(
+        `${testCase.name}: el dock entra en la ventana`,
+        data.dock && data.dock.left >= -1 && data.dock.right <= data.vw + 1,
+        `dock ${data.dock ? `${data.dock.left}..${data.dock.right}` : 'missing'} en ${data.vw}`
+      );
+
+      if (testCase.kind === 'twoPane') {
+        check(`${testCase.name}: el corte esta activo`, data.twoPane === '1', `--two-pane ${data.twoPane}`);
+        // One missing column is a finding, not a crash: the rest of the window
+        // still gets measured and reported.
+        const bothColumns = !!(data.pane && data.player);
+        check(
+          `${testCase.name}: deck y panel montados`,
+          bothColumns,
+          bothColumns ? '' : `deck ${data.player ? 'ok' : 'missing'}, panel ${data.pane ? 'ok' : 'missing'}`
+        );
+        if (bothColumns) {
+          check(
+            `${testCase.name}: deck y panel lado a lado`,
+            data.player.right <= data.pane.left + 1,
+            `deck hasta ${data.player.right}, panel desde ${data.pane.left}`
+          );
+          // The deck takes 52% and the panel the rest; the floors (320/240)
+          // only matter below the breakpoint, so every window here splits plain.
+          const deckShare = data.player.width / data.screenBox.width;
+          check(
+            `${testCase.name}: deck 52%`,
+            deckShare > 0.51 && deckShare < 0.53,
+            `${Math.round(deckShare * 100)}% de ${data.screenBox.width}`
+          );
+          expectWithin(`${testCase.name}: panel el resto`, data.pane.width, data.screenBox.width - data.player.width, 2);
+          check(
+            `${testCase.name}: el panel mide lo alto del deck`,
+            Math.abs(data.pane.height - data.player.height) <= 2,
+            `panel ${data.pane.height}, deck ${data.player.height}`
+          );
+          check(
+            `${testCase.name}: el dock vive en la columna del deck`,
+            data.dock.width <= data.player.width + 1,
+            `dock ${data.dock.width} en deck ${data.player.width}`
+          );
+        }
+        check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
+        check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
+        check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
+      } else if (testCase.kind === 'shortWide') {
+        // 500px of window is above the short-screen rules and below the two-pane
+        // floor: the instrument is taller than the window, so the screen scrolls
+        // inside the frame. What must hold is that nothing is clipped without
+        // access and that the frame itself stays put.
+        check(`${testCase.name}: una sola columna`, !data.pane, 'a panel is mounted');
+        check(
+          `${testCase.name}: el documento no scrollea`,
+          data.doc.scroll <= data.doc.client + 1,
+          `documento ${data.doc.scroll} en ${data.doc.client}`
+        );
+        check(
+          `${testCase.name}: el deck se alcanza scrolleando`,
+          data.deck.bottom - data.screen.top <= data.screen.scroll && data.deck.right <= data.vw,
+          `deck hasta ${data.deck.bottom}, contenido ${data.screen.scroll}`
+        );
+        check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
+        check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
+      } else if (testCase.kind === 'landscape') {
         const split = data.oled.width / data.vw;
         check('columnas 46/54', split > 0.44 && split < 0.48, `OLED ${Math.round(split * 100)}% del ancho`);
         check(
@@ -470,7 +563,7 @@ async function run() {
         if (!testCase.navBar) {
           check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
         }
-      } else {
+      } else if (testCase.kind === 'portrait') {
         check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
         check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
         expectWithin('deck 385 de alto', data.deck.height, 385, 4);
@@ -484,7 +577,7 @@ async function run() {
       expectInside('transporte dentro del vidrio', data.transport.bottom, data.vh);
       expectInside('seek dentro del vidrio', data.seek.bottom, data.vh);
       expectInside('dock dentro del vidrio', data.dock.bottom, data.vh);
-      if (testCase.navBar) {
+      if (testCase.navBar || testCase.kind === 'shortWide') {
         check(
           `${testCase.name}: el deck queda dentro del area scrolleable`,
           data.deck.bottom - data.screen.top <= data.screen.scroll && data.deck.right <= data.vw,
@@ -497,7 +590,9 @@ async function run() {
       // The classic cover's switches ride a strip under the picture, the same
       // place the carousel prints them, and the label takes the whole width of
       // the art and wraps instead of ending in an ellipsis: neither may sit on
-      // the picture.
+      // the picture. The squeezed wide window is left out: its glass is 181px
+      // tall and this is the phone deck's geometry, not that branch's.
+      if (testCase.kind === 'shortWide') continue;
       await setCarouselView(cdp, false);
       await boot();
       const classic = await measureUntil(cdp, (state) => !!state.label && !!state.strip, `${testCase.name}: vista clásica`);
@@ -523,11 +618,17 @@ async function run() {
           classic.strip.top >= classic.art.bottom - 1,
           `tira desde ${classic.strip.top}, arte hasta ${classic.art.bottom}`
         );
-        check(
-          `${testCase.name}: la tira baja hasta el borde del panel`,
-          classic.bay.bottom - classic.strip.bottom <= 13,
-          `tira hasta ${classic.strip.bottom}, panel hasta ${classic.bay.bottom}`
-        );
+        // The bay's padding is the strip's room: when the art fills the glass it
+        // ends at the bay's bottom and the strip reaches it. A glass taller than
+        // the art's ceiling stops the art early, and the surplus reads as air
+        // under the strip, which is the composition, not a lost edge.
+        if (classic.art.bottom >= classic.bay.bottom - 20) {
+          check(
+            `${testCase.name}: la tira baja hasta el borde del panel`,
+            classic.bay.bottom - classic.strip.bottom <= 13,
+            `tira hasta ${classic.strip.bottom}, panel hasta ${classic.bay.bottom}`
+          );
+        }
         // The 12px bay padding exists for this: the deck's chips are 44px
         // targets whose boxes climb into the glass, and with 20px less padding
         // the strip's buttons landed on the DAC stage latch and the tap went to
@@ -586,7 +687,7 @@ async function run() {
     process.exitCode = 1;
     return;
   }
-  console.log('\ncheck-layout: las tres ventanas miden lo que deben.');
+  console.log(`\ncheck-layout: las ${windowCount} ventanas miden lo que deben.`);
 }
 
 await run();
