@@ -384,6 +384,7 @@ const en: Translations = {
       backupDone: 'Restored {tracks} tracks and {playlists} playlists; {skipped} tracks were skipped because their audio is not in the file.',
       backupSettingsNote: 'Preferences were written: reload the app to apply them.',
       backupError: 'That file is not a Monolith Hi-Fi library backup.',
+      backupExportFailed: 'The backup could not be saved on this device.',
       backupConfirmTitle: 'Restore this backup?',
       backupConfirmBody: 'This writes {tracks} tracks and {playlists} playlists, and overwrites the saved preferences ({settings}).',
       backupConfirmEmpty: 'This file matches the library: restoring it would write nothing.',

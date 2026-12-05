@@ -384,6 +384,7 @@ const hi: Translations = {
       backupDone: '{tracks} ट्रैक और {playlists} प्लेलिस्ट बहाल हुए; {skipped} ट्रैक छोड़े गए क्योंकि उनका ऑडियो फ़ाइल में नहीं है।',
       backupSettingsNote: 'सेटिंग्स लिख दी गईं: लागू करने के लिए ऐप को फिर से लोड करें।',
       backupError: 'यह फ़ाइल Monolith Hi-Fi लाइब्रेरी बैकअप नहीं है।',
+      backupExportFailed: 'इस डिवाइस पर बैकअप सहेजा नहीं जा सका।',
       backupConfirmTitle: 'यह बैकअप बहाल करें?',
       backupConfirmBody: '{tracks} ट्रैक और {playlists} प्लेलिस्ट लिखे जाएँगे और सहेजी गई सेटिंग्स ({settings}) बदल दी जाएँगी।',
       backupConfirmEmpty: 'यह फ़ाइल लाइब्रेरी से मेल खाती है: बहाल करने पर कुछ नहीं लिखा जाएगा।',

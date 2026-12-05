@@ -384,6 +384,7 @@ const de: Translations = {
       backupDone: '{tracks} Titel und {playlists} Listen wiederhergestellt; {skipped} Titel übersprungen, weil ihr Audio nicht in der Datei ist.',
       backupSettingsNote: 'Einstellungen wurden geschrieben: App neu laden, um sie anzuwenden.',
       backupError: 'Diese Datei ist kein Monolith Hi-Fi-Bibliotheks-Backup.',
+      backupExportFailed: 'Das Backup konnte nicht auf dem Gerät gespeichert werden.',
       backupConfirmTitle: 'Dieses Backup wiederherstellen?',
       backupConfirmBody: 'Schreibt {tracks} Titel und {playlists} Listen und überschreibt gespeicherte Einstellungen ({settings}).',
       backupConfirmEmpty: 'Diese Datei entspricht der Bibliothek: Wiederherstellen würde nichts schreiben.',

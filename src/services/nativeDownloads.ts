@@ -12,7 +12,7 @@ import { isCapacitorNative } from '../utils/platform';
  * string would be several copies of that in memory at once.
  */
 
-interface DownloadBridge {
+export interface DownloadBridge {
   begin(name: string, mimeType: string): string;
   append(base64: string): string;
   finish(): string;
@@ -20,7 +20,7 @@ interface DownloadBridge {
 }
 
 /** ~256 KiB per call: fast enough, small enough that neither side holds it all. */
-const CHUNK_BYTES = 192 * 1024;
+export const DOWNLOAD_CHUNK_BYTES = 192 * 1024;
 
 /**
  * The bridge, when the page runs inside the Android shell. Null everywhere
@@ -53,20 +53,25 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 /**
- * Saves `blob` as `fileName` in Downloads and returns the path it landed on.
- * Rejects with the native message when the write fails, so the caller can show
- * an error instead of a file name that never existed.
+ * Streams `blob` through `bridge` and returns the path it landed on. Rejects
+ * with the native message when the write fails, so the caller can show an error
+ * instead of a file name that never existed. Chunks go in order and the last
+ * one carries the remainder, which is what the native side appends blindly.
  */
-export async function saveBlobInDownloads(blob: Blob, fileName: string): Promise<string> {
-  const bridge = nativeDownloadBridge();
-  if (!bridge) throw new Error('native download bridge unavailable');
-
-  const refused = bridge.begin(fileName, blob.type || 'application/octet-stream');
+export async function saveBlobWithBridge(
+  bridge: DownloadBridge,
+  blob: Blob,
+  fileName: string
+): Promise<string> {
+  // A blob type can arrive as `application/json;charset=utf-8`, and MediaStore
+  // only files the bare type: the parameters go before the bridge sees them.
+  const mimeType = blob.type.split(';')[0].trim();
+  const refused = bridge.begin(fileName, mimeType || 'application/octet-stream');
   if (refused) throw new Error(refused);
 
   try {
-    for (let offset = 0; offset < blob.size; offset += CHUNK_BYTES) {
-      const chunk = await blob.slice(offset, offset + CHUNK_BYTES).arrayBuffer();
+    for (let offset = 0; offset < blob.size; offset += DOWNLOAD_CHUNK_BYTES) {
+      const chunk = await blob.slice(offset, offset + DOWNLOAD_CHUNK_BYTES).arrayBuffer();
       const failed = bridge.append(toBase64(new Uint8Array(chunk)));
       if (failed) throw new Error(failed);
     }
@@ -79,4 +84,15 @@ export async function saveBlobInDownloads(blob: Blob, fileName: string): Promise
   const result = bridge.finish();
   if (result.startsWith('ok|')) return result.slice(3);
   throw new Error(result.replace(/^error\|/, '') || 'download failed');
+}
+
+/**
+ * Saves `blob` as `fileName` in Downloads through the bridge the shell injects.
+ * Throws when the shell has none, which the caller reports instead of falling
+ * back to a click the WebView would drop.
+ */
+export async function saveBlobInDownloads(blob: Blob, fileName: string): Promise<string> {
+  const bridge = nativeDownloadBridge();
+  if (!bridge) throw new Error('native download bridge unavailable');
+  return saveBlobWithBridge(bridge, blob, fileName);
 }

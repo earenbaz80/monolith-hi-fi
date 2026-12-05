@@ -3,7 +3,8 @@ import {
   BackupSettings,
   LibraryBackup,
 } from '../utils/libraryBackup';
-import { nativeDownloadBridge, saveBlobInDownloads } from './nativeDownloads';
+import { saveBlobInDownloads } from './nativeDownloads';
+import { isCapacitorNative } from '../utils/platform';
 
 /**
  * The IO half of the library backup: reading and writing the preference keys
@@ -64,7 +65,9 @@ export async function downloadLibraryBackup(
   const json = JSON.stringify(backup, null, 2);
 
   try {
-    if (nativeDownloadBridge()) {
+    if (isCapacitorNative()) {
+      // In the shell the anchor is a click nobody answers, so a bridge that is
+      // not there is a failure to report, not a reason to fall back to it.
       await saveBlobInDownloads(new Blob([json], { type: 'application/json' }), fileName);
       return fileName;
     }

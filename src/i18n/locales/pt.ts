@@ -384,6 +384,7 @@ const pt: Translations = {
       backupDone: 'Restauradas {tracks} faixas e {playlists} listas; {skipped} faixas ignoradas porque o áudio não está no arquivo.',
       backupSettingsNote: 'Os ajustes foram gravados: recarregue o app para aplica-los.',
       backupError: 'Esse arquivo não é uma cópia de biblioteca do Monolith Hi-Fi.',
+      backupExportFailed: 'Não foi possível salvar a cópia no dispositivo.',
       backupConfirmTitle: 'Restaurar esta cópia?',
       backupConfirmBody: 'Isso grava {tracks} faixas e {playlists} listas, e sobrescreve os ajustes salvos ({settings}).',
       backupConfirmEmpty: 'Este arquivo já corresponde à biblioteca: restaurar não gravaria nada.',

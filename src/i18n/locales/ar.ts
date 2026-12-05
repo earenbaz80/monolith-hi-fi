@@ -384,6 +384,7 @@ const ar: Translations = {
       backupDone: 'تمت استعادة {tracks} مقطعًا و{playlists} قائمة؛ تم تخطي {skipped} لأن صوتها ليس في الملف.',
       backupSettingsNote: 'تمت كتابة الإعدادات: أعد تحميل التطبيق لتطبيقها.',
       backupError: 'هذا الملف ليس نسخة احتياطية لمكتبة Monolith Hi-Fi.',
+      backupExportFailed: 'تعذّر حفظ النسخة الاحتياطية على الجهاز.',
       backupConfirmTitle: 'استعادة هذه النسخة؟',
       backupConfirmBody: 'ستُكتب {tracks} مقطعًا و{playlists} قائمة، وستُستبدل الإعدادات المحفوظة ({settings}).',
       backupConfirmEmpty: 'هذا الملف مطابق للمكتبة: الاستعادة لن تكتب شيئًا.',

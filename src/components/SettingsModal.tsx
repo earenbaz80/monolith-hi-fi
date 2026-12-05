@@ -1665,6 +1665,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {libraryBackupStatus.fileName}
                   </p>
                 )}
+                {libraryBackupStatus.kind === 'exportFailed' && (
+                  <p
+                    role="alert"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--error)]"
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    {t.settings.backupExportFailed}
+                  </p>
+                )}
                 {libraryBackupStatus.kind === 'restored' && (
                   <p
                     role="status"

@@ -384,6 +384,7 @@ const ru: Translations = {
       backupDone: 'Восстановлено треков: {tracks}, плейлистов: {playlists}; пропущено {skipped} — их аудио нет в файле.',
       backupSettingsNote: 'Настройки записаны: перезагрузите приложение, чтобы применить их.',
       backupError: 'Этот файл не является резервной копией библиотеки Monolith Hi-Fi.',
+      backupExportFailed: 'Не удалось сохранить резервную копию на устройстве.',
       backupConfirmTitle: 'Восстановить эту копию?',
       backupConfirmBody: 'Будет записано треков: {tracks}, плейлистов: {playlists}; перезаписаны настройки ({settings}).',
       backupConfirmEmpty: 'Этот файл совпадает с библиотекой: восстанавливать нечего.',

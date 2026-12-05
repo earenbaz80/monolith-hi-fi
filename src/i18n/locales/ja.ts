@@ -384,6 +384,7 @@ const ja: Translations = {
       backupDone: '{tracks} 曲と {playlists} リストを復元しました。{skipped} 曲はファイルに音声がないため省略しました。',
       backupSettingsNote: '設定を書き込みました。アプリを再読み込みすると反映されます。',
       backupError: 'このファイルは Monolith Hi-Fi のバックアップではありません。',
+      backupExportFailed: 'バックアップを端末に保存できませんでした。',
       backupConfirmTitle: 'このバックアップを復元しますか？',
       backupConfirmBody: '{tracks} 曲と {playlists} リストを書き込み、保存済みの設定（{settings} 件）を上書きします。',
       backupConfirmEmpty: 'このファイルはライブラリと一致しています。復元しても何も書き込まれません。',

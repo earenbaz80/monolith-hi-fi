@@ -384,6 +384,7 @@ const ko: Translations = {
       backupDone: '트랙 {tracks}개와 재생목록 {playlists}개를 복원했습니다. 오디오가 파일에 없어 {skipped}개는 건너뛰었습니다.',
       backupSettingsNote: '설정을 저장했습니다. 앱을 새로고침하면 적용됩니다.',
       backupError: '이 파일은 Monolith Hi-Fi 라이브러리 백업이 아닙니다.',
+      backupExportFailed: '이 기기에 백업을 저장하지 못했습니다.',
       backupConfirmTitle: '이 백업을 복원할까요?',
       backupConfirmBody: '트랙 {tracks}개와 재생목록 {playlists}개를 쓰고, 저장된 설정({settings}개)을 덮어씁니다.',
       backupConfirmEmpty: '이 파일은 라이브러리와 같습니다. 복원해도 쓰이는 내용이 없습니다.',

@@ -88,6 +88,7 @@ export type LibraryBackupStatus =
   | { kind: 'idle' }
   | { kind: 'exported'; fileName: string }
   | { kind: 'restored'; tracks: number; playlists: number; skipped: number; settings: number }
+  | { kind: 'exportFailed' }
   | { kind: 'error' };
 
 export interface LibraryRestorePlan {
