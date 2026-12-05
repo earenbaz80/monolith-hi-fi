@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Clock3,
   CloudDownload,
+  FileAudio,
   FileText,
   FolderMinus,
   FolderPlus,
@@ -24,6 +25,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
@@ -36,6 +38,8 @@ import {
 } from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
 import { sortLibraryTracks, type LibrarySortKey } from '../utils/librarySort';
+import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
+import { safFolderAvailable } from '../services/nativeSafFolder';
 import { AmbientGlow } from './AmbientGlow';
 import { AutoScrollText } from './AutoScrollText';
 import { useVirtualRows } from '../hooks/useVirtualRows';
@@ -68,6 +72,8 @@ interface LibraryPanelProps {
   onDeletePlaylist: (playlistId: string) => void;
   onToggleTrackInPlaylist: (playlistId: string, trackId: string) => void;
   onFilesSelected: (files: FileList) => void;
+  /** Opens the system folder picker; the grant is scanned right after. */
+  onAddLibraryFolder: () => void;
   onRemoveTrack: (trackId: string) => void;
   onDownloadTrackCover: (trackId: string) => void;
   onOpenTrackLyrics: (trackId: string) => void;
@@ -85,6 +91,14 @@ interface LibraryPanelProps {
   /** Drops the album focus and returns to the whole library. */
   onClearAlbumFocus: () => void;
 }
+
+/**
+ * Same answer Settings gives: a folder picker exists on the web and, through
+ * SAF, on Android. Where there is none (a native shell without the plugin) the
+ * library can only offer songs, and the copy has to say so.
+ */
+const FOLDER_PICKER_USABLE =
+  supportsDirectoryPicker(Capacitor.getPlatform()) || safFolderAvailable();
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -136,6 +150,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onDeletePlaylist,
   onToggleTrackInPlaylist,
   onFilesSelected,
+  onAddLibraryFolder,
   onRemoveTrack,
   onDownloadTrackCover,
   onOpenTrackLyrics,
@@ -415,20 +430,32 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         )}
         {/* Icon-only here: the title and the scope need the row's width on a
             338px phone, and the label is still the accessible name. */}
-        <label
-          aria-label={t.lib.importAudio}
-          title={t.lib.importAudio}
-          className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
-        >
-          <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
-          <input
-            type="file"
-            accept="audio/*,.lrc"
-            multiple
-            className="hidden"
-            onChange={handleFilesInput}
-          />
-        </label>
+        {FOLDER_PICKER_USABLE ? (
+          <button
+            type="button"
+            onClick={onAddLibraryFolder}
+            aria-label={t.settings.addFolderBtn}
+            title={t.settings.addFolderBtn}
+            className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
+          >
+            <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+          </button>
+        ) : (
+          <label
+            aria-label={t.lib.importAudio}
+            title={t.lib.importAudio}
+            className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
+          >
+            <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+            <input
+              type="file"
+              accept="audio/*,.lrc"
+              multiple
+              className="hidden"
+              onChange={handleFilesInput}
+            />
+          </label>
+        )}
       </div>
 
       {importProgress && importProgress.total > 0 && (
@@ -1047,17 +1074,44 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 action is icon-only: the label belongs where there is nothing
                 else to press. */}
             {!hasViewFilter && tracks.length === 0 && (
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap">
-                <FolderPlus className="w-4 h-4 shrink-0" />
-                <span>{t.lib.importAudio}</span>
-                <input
-                  type="file"
-                  accept="audio/*,.lrc"
-                  multiple
-                  className="hidden"
-                  onChange={handleFilesInput}
-                />
-              </label>
+              FOLDER_PICKER_USABLE ? (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {/* The folder is the real import on a phone: it brings the
+                      whole record, its art and its files, not one song at a
+                      time. Picking songs stays as the secondary path. */}
+                  <button
+                    type="button"
+                    onClick={onAddLibraryFolder}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap"
+                  >
+                    <FolderPlus className="w-4 h-4 shrink-0" />
+                    <span>{t.settings.addFolderBtn}</span>
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/70 dark:bg-[#23262F] hover:bg-white dark:hover:bg-[#2C303B] text-neutral-700 dark:text-neutral-300 text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap">
+                    <FileAudio className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+                    <span>{t.lib.importAudio}</span>
+                    <input
+                      type="file"
+                      accept="audio/*,.lrc"
+                      multiple
+                      className="hidden"
+                      onChange={handleFilesInput}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap">
+                  <FolderPlus className="w-4 h-4 shrink-0" />
+                  <span>{t.lib.importAudio}</span>
+                  <input
+                    type="file"
+                    accept="audio/*,.lrc"
+                    multiple
+                    className="hidden"
+                    onChange={handleFilesInput}
+                  />
+                </label>
+              )
             )}
             {activePlaylist && (
               <button

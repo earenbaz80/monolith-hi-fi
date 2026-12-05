@@ -1483,6 +1483,7 @@ function MonolithApp() {
                                 onDeletePlaylist={handleDeletePlaylist}
                                 onToggleTrackInPlaylist={handleToggleTrackInPlaylist}
                                 onFilesSelected={handleFilesSelected}
+                                onAddLibraryFolder={() => void handleAddLibraryFolder()}
                                 onRemoveTrack={handleRemoveTrack}
                                 onDownloadTrackCover={handleDownloadTrackCover}
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
