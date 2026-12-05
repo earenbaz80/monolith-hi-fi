@@ -107,10 +107,11 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
 
 - **Versión**: `1.0.3` / `versionCode 4` preparados en `21febab` (`chore(release): 1.0.3`), que
   tocó las seis fuentes; `check:versions` lo confirma en verde.
-- **APK**: todavía **sin compilar y sin firmar**. El `android` de `public/version.json` ya apunta a
-  `v1.0.3` y `versionCode 4`, pero el bloque quedó **sin `sha256`**: el bump borra el hash anterior
-  porque describiría el APK de la 1.0.2. Se firma con `android/monolith-release.jks` (esquema v2,
-  cert `507dd137…af46fb`) y el hash se anota en `public/version.json` y en las notas antes de empujar.
+- **APK**: compilado y firmado en `android/app/build/outputs/apk/release/app-release.apk`:
+  4 228 037 bytes, `versionCode 4` / `versionName 1.0.3`, esquema v2 con `android/monolith-release.jks`
+  (cert `507dd137…af46fb`). Su `sha256` —`cb8ef8ab…045e`— está en `public/version.json` y en las
+  notas, y coincide con el digest que reporta GitHub del asset publicado. Cualquier rebuild cambia
+  el hash: si se reemplaza el APK hay que recalcularlo en los dos lados.
 - **Firma**: la keystore y sus contraseñas viven en `android/monolith-release.jks` y
   `android/keystore.properties`, fuera de git; sin ese archivo el release compila igual, sin firmar.
   El respaldo de la keystore sigue siendo una acción manual pendiente.
@@ -134,9 +135,9 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
   `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e`; el feed de `main` ya dice
   1.0.3 / `versionCode 4`, que es lo que ve un APK instalado. La 1.0.2 / 3 quedó atrás con su asset
   de 4 227 229 bytes.
-- **Pendiente**: `main` local está en `21febab`, cuatro commits adelante de `origin/main`
-  (`588835f`) sin empujar (`f58cee0`, `c066df9`, `31fb1cb` y el bump), y el árbol tiene solo el
-  cuerpo de las notas de la 1.0.3 sin commitear.
+- **Pendiente**: empujar este commit y `2710311`, que dejan `main` local dos commits adelante de
+  `origin/main` (`0cd2be2`) sin empujar. El árbol queda limpio: el release, el tag, el APK y el feed
+  ya están publicados.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
