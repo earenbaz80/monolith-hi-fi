@@ -202,6 +202,13 @@ const MEASURE = `(async () => {
   const labelText = label ? label.querySelector('.truncate') : null;
   const labelStyle = labelText ? getComputedStyle(labelText) : null;
   const cards = [...document.querySelectorAll('.oled-track .oled-cover')];
+  // The deck's seam row is the shell's first child and its two buttons are the
+  // Auto-Gain latch and the DAC stage latch. They are picked by position, not
+  // by aria-label: the labels are translated and the headless browser comes up
+  // in whatever locale the machine has.
+  const seam = document.querySelector('.deck-shell > div');
+  const seamButtons = seam ? [...seam.querySelectorAll(':scope > button')] : [];
+  const stripButtons = [...document.querySelectorAll('.oled-classic-strip button')];
   return {
     vw: innerWidth,
     vh: innerHeight,
@@ -227,6 +234,8 @@ const MEASURE = `(async () => {
     bay: rect('.oled-bay'),
     art: rect('.oled-cover-hero'),
     strip: rect('.oled-classic-strip'),
+    stripButtons: stripButtons.map(box),
+    seamButtons: seamButtons.map(box),
     label: labelText ? {
       ...box(labelText),
       whiteSpace: labelStyle.whiteSpace,
@@ -519,6 +528,31 @@ async function run() {
           classic.bay.bottom - classic.strip.bottom <= 13,
           `tira hasta ${classic.strip.bottom}, panel hasta ${classic.bay.bottom}`
         );
+        // The 12px bay padding exists for this: the deck's chips are 44px
+        // targets whose boxes climb into the glass, and with 20px less padding
+        // the strip's buttons landed on the DAC stage latch and the tap went to
+        // the deck. The boxes must stay clear of each other, not just look it.
+        check(
+          `${testCase.name}: los tres switches estan en la tira`,
+          classic.stripButtons.length === 3,
+          `got ${classic.stripButtons.length}`
+        );
+        check(
+          `${testCase.name}: los dos chips del deck se miden`,
+          classic.seamButtons.length === 2,
+          `got ${classic.seamButtons.length}`
+        );
+        classic.stripButtons.forEach((button, buttonIndex) => {
+          if (!button) return;
+          classic.seamButtons.forEach((chip, chipIndex) => {
+            if (!chip) return;
+            expectNoOverlap(
+              `${testCase.name}: el switch ${buttonIndex + 1} no pisa el chip ${chipIndex + 1} del deck`,
+              button,
+              chip
+            );
+          });
+        });
       }
 
       // The cards keep one truncated line: wrapping there would take the art
