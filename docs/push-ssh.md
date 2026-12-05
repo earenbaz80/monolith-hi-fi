@@ -103,28 +103,35 @@ sigue en `76763a9` (anotado, apunta a `2268cf2`) y `refs/tags/v1.0.2` en `ed382b
 a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos entre `c24690c` y
 `588835f`.
 
-### Estado del release 1.0.2
+### Estado del release 1.0.3
 
-- **Versión**: `1.0.2` / `versionCode 3` publicados y taggeados el 5-dic; `check:versions` valida
-  las seis fuentes antes de compilar y sigue en verde.
-- **APK**: `assembleRelease` ya no devuelve `app-release-unsigned.apk`: sale firmado con
-  `android/monolith-release.jks` (esquema v2, cert `507dd137…af46fb`). Ese archivo es el asset de
-  `v1.0.2`: 4 227 229 bytes, sha256 `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37`.
+- **Versión**: `1.0.3` / `versionCode 4` preparados en `21febab` (`chore(release): 1.0.3`), que
+  tocó las seis fuentes; `check:versions` lo confirma en verde.
+- **APK**: todavía **sin compilar y sin firmar**. El `android` de `public/version.json` ya apunta a
+  `v1.0.3` y `versionCode 4`, pero el bloque quedó **sin `sha256`**: el bump borra el hash anterior
+  porque describiría el APK de la 1.0.2. Se firma con `android/monolith-release.jks` (esquema v2,
+  cert `507dd137…af46fb`) y el hash se anota en `public/version.json` y en las notas antes de empujar.
 - **Firma**: la keystore y sus contraseñas viven en `android/monolith-release.jks` y
   `android/keystore.properties`, fuera de git; sin ese archivo el release compila igual, sin firmar.
   El respaldo de la keystore sigue siendo una acción manual pendiente.
-- **Instalación**: misma firma que el release 1.0.1, así que `adb install -r` actualiza encima sin
-  desinstalar; el debug del teléfono va en `versionCode 3` / `1.0.2` desde el 5-dic.
-- **Notas**: el cuerpo del release es `docs/release-notes-1.0.2-android.md`; el feed corto que lee
-  la app vive en `public/version.json`.
+- **Instalación**: misma firma que 1.0.2, así que `adb install -r` actualiza encima sin desinstalar.
+  El teléfono tiene hoy el **debug** `1.0.2` / `versionCode 3` con el chequeo de actualización ya
+  instalado; el debug se compiló sin firmar y no reemplaza al release.
+- **Notas**: el cuerpo del release es `docs/release-notes-1.0.3-android.md` (untracked todavía); el
+  feed corto que lee la app vive en `public/version.json`.
+- **Orden de publicación**: firmar → sha256 en el feed y en las notas → empujar `main` (el feed
+  remoto lee de ahí) → `version:tag`, que exige `HEAD == origin/main`, y empujar el tag.
 - **CI**: el `verify` del workflow incluye `build` y `check:layout`, que levanta la app en Chromium
   headless en cinco ventanas de teléfono y **falla** si no encuentra navegador. Por eso el workflow
   instala `chromium` con `bunx playwright@1.56.1 install --with-deps chromium`.
 - **Capturas**: viven en `screenshots/`, que está en `.gitignore`; no viajan con los commits.
-- **Pendiente**: `main` local está en `c066df9` (esta nota y el chequeo de actualización nativo del
-  APK, ya commiteados) y el árbol está limpio, así que van dos commits adelante de `origin/main`
-  (`588835f`) sin empujar. Falta publicar el feed con el bloque `android` de la 1.0.3 antes de que
-  el chequeo sirva en un APK repartido.
+- **Publicado**: `1.0.2` / `versionCode 3` siguen siendo el último release y tag (`ed382bb`, sobre
+  `588835f`), con el asset `app-release.apk` de 4 227 229 bytes y sha256
+  `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37`; es lo que ve hoy un APK
+  instalado, porque el feed de `main` todavía dice 1.0.2.
+- **Pendiente**: `main` local está en `21febab`, cuatro commits adelante de `origin/main`
+  (`588835f`) sin empujar (`f58cee0`, `c066df9`, `31fb1cb` y el bump), y el árbol tiene solo el
+  cuerpo de las notas de la 1.0.3 sin commitear.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
