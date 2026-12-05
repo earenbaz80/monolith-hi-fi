@@ -7,7 +7,7 @@ APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no
 - En Android 10 o superior va a Descargas con MediaStore. En Android 7 a 9 queda en la carpeta de Descargas de la app (visible por USB o con un explorador de archivos) y el panel da la ruta, porque la carpeta publica exigiria el permiso de almacenamiento.
 
 **Notas**
-- APK **release**, firmado con la keystore del proyecto (esquema v2): `adb install -r app-release.apk`.
+- El APK de este release se firma con la keystore del proyecto (esquema v2), la misma de la 1.0.3: `adb install -r app-release.apk`.
 - `versionCode 5` / `versionName 1.0.4`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
 - No toca datos, biblioteca ni ajustes guardados: el unico cambio es como sale el archivo de la exportacion.
 - Sin verificar en el telefono: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas. Se prueba antes de publicar el release.
