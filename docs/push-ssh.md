@@ -114,21 +114,26 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
 - **Firma**: la keystore y sus contraseñas viven en `android/monolith-release.jks` y
   `android/keystore.properties`, fuera de git; sin ese archivo el release compila igual, sin firmar.
   El respaldo de la keystore sigue siendo una acción manual pendiente.
-- **Instalación**: misma firma que 1.0.2, así que `adb install -r` actualiza encima sin desinstalar.
-  El teléfono tiene hoy el **debug** `1.0.2` / `versionCode 3` con el chequeo de actualización ya
-  instalado; el debug se compiló sin firmar y no reemplaza al release.
-- **Notas**: el cuerpo del release es `docs/release-notes-1.0.3-android.md` (untracked todavía); el
-  feed corto que lee la app vive en `public/version.json`.
+- **Instalación**: el teléfono tiene hoy el **debug** `1.0.3` / `versionCode 4`, instalado con
+  `adb install -r` encima del debug 1.0.2 (misma firma de debug, biblioteca de 13 591 pistas
+  intacta). El APK **release** no entra por ahí: va firmado con `507dd137…af46fb` y el debug con
+  `ba4203e9…c0ec`, así que `install -r` devuelve `INSTALL_FAILED_UPDATE_INCOMPATIBLE` y probarlo
+  exige desinstalar o exportar y restaurar la biblioteca. Entre releases, en cambio, `install -r`
+  actualiza encima sin desinstalar.
+- **Notas**: el cuerpo del release es `docs/release-notes-1.0.3-android.md`, commiteado en `fcf9aae`
+  y usado tal cual en el release publicado; el feed corto que lee la app vive en
+  `public/version.json`.
 - **Orden de publicación**: firmar → sha256 en el feed y en las notas → empujar `main` (el feed
   remoto lee de ahí) → `version:tag`, que exige `HEAD == origin/main`, y empujar el tag.
 - **CI**: el `verify` del workflow incluye `build` y `check:layout`, que levanta la app en Chromium
   headless en cinco ventanas de teléfono y **falla** si no encuentra navegador. Por eso el workflow
   instala `chromium` con `bunx playwright@1.56.1 install --with-deps chromium`.
 - **Capturas**: viven en `screenshots/`, que está en `.gitignore`; no viajan con los commits.
-- **Publicado**: `1.0.2` / `versionCode 3` siguen siendo el último release y tag (`ed382bb`, sobre
-  `588835f`), con el asset `app-release.apk` de 4 227 229 bytes y sha256
-  `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37`; es lo que ve hoy un APK
-  instalado, porque el feed de `main` todavía dice 1.0.2.
+- **Publicado**: `1.0.3` / `versionCode 4` es el último release (5-dic), con el tag anotado
+  `v1.0.3` (`30c9ab0`) sobre `0cd2be2` y el asset `app-release.apk` de 4 228 037 bytes, sha256
+  `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e`; el feed de `main` ya dice
+  1.0.3 / `versionCode 4`, que es lo que ve un APK instalado. La 1.0.2 / 3 quedó atrás con su asset
+  de 4 227 229 bytes.
 - **Pendiente**: `main` local está en `21febab`, cuatro commits adelante de `origin/main`
   (`588835f`) sin empujar (`f58cee0`, `c066df9`, `31fb1cb` y el bump), y el árbol tiene solo el
   cuerpo de las notas de la 1.0.3 sin commitear.
