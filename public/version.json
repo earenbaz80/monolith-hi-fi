@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
-  "releaseDate": "2026-11-28",
-  "notes": "Icono de la app recoloreado a la paleta de la señal (ámbar a naranja) en Android, iOS y PWA; inglés como idioma por defecto; la consola ya no se pinta hasta resolver el idioma detectado, sin parpadeo al abrir; y modo offline con service worker para arrancar sin red."
+  "version": "1.0.2",
+  "releaseDate": "2026-12-05",
+  "notes": "Las teclas del dock y la tecla DSP estrenan sombra de contacto: en tema claro el chip inactivo ya no se ve plano y en oscuro se despega del brazo como el resto de las teclas."
 }
