@@ -37,7 +37,9 @@ function contentSecurityPolicy(): Plugin {
     // iTunes answers with artwork URLs on the mzstatic CDN, and a cover that is
     // downloaded to the library is a fetch of that URL, not an <img> load: the
     // host list has to name it or "Descargar carátula" dies on the policy.
-    "connect-src 'self' blob: https://itunes.apple.com https://*.mzstatic.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org",
+    // raw.githubusercontent.com serves the published update feed: the APK has
+    // no live copy of its own to look at (see NATIVE_UPDATE_FEED_URL).
+    "connect-src 'self' blob: https://itunes.apple.com https://*.mzstatic.com https://musicbrainz.org https://coverartarchive.org https://lrclib.net https://api.lyrics.ovh https://archive.org https://*.archive.org https://raw.githubusercontent.com",
   ].join('; ');
 
   return {
@@ -180,8 +182,27 @@ self.addEventListener('fetch', (event) => {
   };
 }
 
+/**
+ * The Android build number, read from Gradle so no second source can drift. It
+ * is injected into the bundle for the update check: a released APK is upgraded
+ * by versionCode, and a same-version rebuild has to be told apart too. `0`
+ * outside this repository's Gradle project.
+ */
+function androidVersionCode(): number {
+  try {
+    const gradle = fs.readFileSync(path.join(projectRoot, 'android/app/build.gradle'), 'utf8');
+    const found = gradle.match(/versionCode\s+(\d+)/);
+    return found ? Number(found[1]) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default defineConfig(() => {
   return {
+    define: {
+      __APP_VERSION_CODE__: JSON.stringify(androidVersionCode()),
+    },
     plugins: [
       react(),
       tailwindcss(),

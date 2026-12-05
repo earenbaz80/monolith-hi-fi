@@ -34,6 +34,8 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.BUMP_VERSION_ROOT ?? join(SCRIPT_DIR, '..');
 const GRADLE = 'android/app/build.gradle';
 const PBXPROJ = 'ios/App/App.xcodeproj/project.pbxproj';
+// Where the APK release lives: the feed points the installed app at it.
+const REPO = 'earenbaz80/monolith-hi-fi';
 
 const problems = [];
 const report = [];
@@ -171,6 +173,14 @@ function updateUpdateFeed(file, next) {
   feed.version = next.version;
   feed.releaseDate = next.date;
   feed.notes = next.notes;
+  // The Android block is what the installed APK reads: the build number decides
+  // whether there is an update and the URL is where the installer sends people.
+  // sha256 cannot be known before the APK is built, so an old value is dropped
+  // instead of describing the previous file.
+  feed.android = {
+    versionCode: Number(next.build),
+    downloadUrl: `https://github.com/${REPO}/releases/download/v${next.version}/app-release.apk`,
+  };
   files.set(file, `${JSON.stringify(feed, null, 2)}\n`);
 
   const pad = (value) => String(value ?? '').padEnd(10);
@@ -178,6 +188,9 @@ function updateUpdateFeed(file, next) {
   report.push(`${file.padEnd(34)} ${'releaseDate'.padEnd(23)} ${pad(before.releaseDate)} -> ${next.date}`);
   report.push(
     `${file.padEnd(34)} ${'notes'.padEnd(23)} ${pad(before.notes === undefined ? '(none)' : '(anteriores)')} -> ${next.notes.length} caracteres`,
+  );
+  report.push(
+    `${file.padEnd(34)} ${'android'.padEnd(23)} ${pad('(borrado)')} -> versionCode ${next.build}, APK de v${next.version}`,
   );
 }
 
@@ -189,7 +202,7 @@ if (options.build === null && !isValidBuild(build)) {
 
 replace('package.json', /("version":\s*)"([^"]+)"/, (p) => `${p}"${version}"`, 'version');
 replace('src/config/appInfo.ts', /(APP_VERSION\s*=\s*)'([^']+)'/, (p) => `${p}'${version}'`, 'APP_VERSION');
-updateUpdateFeed('public/version.json', { version, date, notes });
+updateUpdateFeed('public/version.json', { version, date, notes, build });
 replace(GRADLE, /(versionName\s+)"([^"]+)"/, (p) => `${p}"${version}"`, 'versionName');
 replace(GRADLE, /(versionCode\s+)(\d+)/, (p) => `${p}${build}`, 'versionCode');
 replace(PBXPROJ, /(MARKETING_VERSION\s*=\s*)([^;]+);/, (p) => `${p}${version};`, 'MARKETING_VERSION', { all: true });
@@ -222,6 +235,8 @@ try {
 // The closing steps, with this release's numbers already filled in: copying them
 // by hand from the README is where a tag ends up saying the previous version.
 console.log(`\nNotes for ${version} written to public/version.json; give them one read before committing.
+The android block carries versionCode ${build} and the release download URL; sha256 stays
+empty until the APK is signed: add it to public/version.json before pushing the release.
 Then:
 
   bun run verify

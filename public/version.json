@@ -1,5 +1,10 @@
 {
   "version": "1.0.2",
   "releaseDate": "2026-12-05",
-  "notes": "Las teclas del dock y la tecla DSP estrenan sombra de contacto: en tema claro el chip inactivo ya no se ve plano y en oscuro se despega del brazo como el resto de las teclas."
+  "notes": "Las teclas del dock y la tecla DSP estrenan sombra de contacto: en tema claro el chip inactivo ya no se ve plano y en oscuro se despega del brazo como el resto de las teclas.",
+  "android": {
+    "versionCode": 3,
+    "downloadUrl": "https://github.com/earenbaz80/monolith-hi-fi/releases/download/v1.0.2/app-release.apk",
+    "sha256": "201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37"
+  }
 }

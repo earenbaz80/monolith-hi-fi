@@ -41,7 +41,7 @@ import {
   downloadLibraryBackup,
   readBackupSettings,
 } from './services/libraryBackupFile';
-import { DEFAULT_UPDATE_FEED_URL } from './config/appInfo';
+import { DEFAULT_UPDATE_FEED_URL, NATIVE_UPDATE_FEED_URL } from './config/appInfo';
 import { DeepOledPreference, DeepOledProvider } from './context/DeepOledContext';
 import { LanguageProvider, useI18n } from './context/LanguageContext';
 import { useEqSettings } from './hooks/useEqSettings';
@@ -62,7 +62,7 @@ import {
   OutputDevice,
   storeOutputDevice,
 } from './utils/outputDevices';
-import { isNativeShell } from './utils/platform';
+import { isCapacitorNative, isElectron } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 import { DEFAULT_WAVE_STYLE, parseWaveStyle, WaveStyle } from './utils/waveStyle';
 import { FAVORITES_STORAGE_KEY, parseFavoriteIds, toggleFavoriteId } from './utils/favorites';
@@ -116,6 +116,10 @@ const ACTIVE_PLAYLIST_STORAGE_KEY = 'monolith-active-playlist-v1';
 const RECENT_PLAYBACK_STORAGE_KEY = 'monolith-recent-playback-v1';
 const AUTO_UPDATE_STORAGE_KEY = 'monolith-auto-update-v1';
 const UPDATE_FEED_STORAGE_KEY = 'monolith-update-feed-v1';
+const UPDATE_CHECK_STORAGE_KEY = 'monolith-update-check-v1';
+// The feed only changes on a release, so one lookup a day is enough. Before
+// this, every app start paid for the same request.
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const HAPTIC_FEEDBACK_STORAGE_KEY = 'monolith-haptic-feedback-v1';
 const STATUS_BAR_STORAGE_KEY = 'monolith-status-bar-visible-v1';
 const DOCK_FLOATING_STORAGE_KEY = 'monolith-dock-floating-v1';
@@ -134,6 +138,54 @@ function loadInitialBooleanSetting(key: string, defaultValue: boolean): boolean 
     // ignore storage errors
   }
   return defaultValue;
+}
+
+interface StoredUpdateCheck {
+  /** The feed that answered: another feed's record says nothing about this one. */
+  feed: string;
+  checkedAt: number;
+  result: UpdateCheckResult;
+}
+
+/**
+ * The last check that reached `feed`. It backs the 24-hour throttle: skipping
+ * the request must not hide an update the previous check already found. A
+ * record from a different feed is dropped instead of inherited, so writing a
+ * new URL in Settings checks it at once rather than a day later.
+ */
+function readStoredUpdateCheck(feed: string): StoredUpdateCheck | null {
+  try {
+    const raw = localStorage.getItem(UPDATE_CHECK_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredUpdateCheck;
+    if (!parsed || typeof parsed.checkedAt !== 'number' || !parsed.result) return null;
+    if (parsed.feed !== feed) {
+      localStorage.removeItem(UPDATE_CHECK_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredUpdateCheck(): void {
+  try {
+    localStorage.removeItem(UPDATE_CHECK_STORAGE_KEY);
+  } catch {
+    // Storage can be blocked; there is nothing to clear then.
+  }
+}
+
+function writeStoredUpdateCheck(feed: string, result: UpdateCheckResult): void {
+  try {
+    localStorage.setItem(
+      UPDATE_CHECK_STORAGE_KEY,
+      JSON.stringify({ feed, checkedAt: result.checkedAt, result })
+    );
+  } catch {
+    // Storage can be blocked or full; the notice then lasts the session.
+  }
 }
 
 function loadInitialPlaylists(): Playlist[] {
@@ -927,17 +979,11 @@ function MonolithApp() {
     setOledDepthMode((prev) => !prev);
   }, []);
   const [autoUpdateCheck, setAutoUpdateCheck] = useState<boolean>(() => {
-    // Inside Capacitor/Electron the app is updated by the store or installer, so
-    // polling a web manifest from the bundle would only waste a request.
-    if (isNativeShell()) return false;
-    try {
-      const saved = localStorage.getItem(AUTO_UPDATE_STORAGE_KEY);
-      if (saved === 'false') return false;
-      if (saved === 'true') return true;
-    } catch {
-      // ignore storage errors
-    }
-    return true;
+    // The desktop shell updates through its installer, so the feed there would
+    // only cost a request. The APK does check: it reads the published feed from
+    // GitHub, since its own bundled copy can only describe itself.
+    if (isElectron()) return false;
+    return loadInitialBooleanSetting(AUTO_UPDATE_STORAGE_KEY, true);
   });
   const [updateFeedUrl, setUpdateFeedUrl] = useState<string>(() => {
     try {
@@ -946,7 +992,7 @@ function MonolithApp() {
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_UPDATE_FEED_URL;
+    return isCapacitorNative() ? NATIVE_UPDATE_FEED_URL : DEFAULT_UPDATE_FEED_URL;
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -970,11 +1016,15 @@ function MonolithApp() {
       if (updateCheckInFlightRef.current) return;
       updateCheckInFlightRef.current = true;
       setUpdateStatus('checking');
+      const feed = overrideFeedUrl ?? updateFeedUrl;
       try {
-        const result = await checkForAppUpdates(overrideFeedUrl ?? updateFeedUrl);
+        const result = await checkForAppUpdates(feed);
         lastAutoCheckAtRef.current = result.checkedAt;
         setUpdateResult(result);
         setUpdateStatus(result.status);
+        // A failed check (no network) must not silence the next start: only a
+        // reply from the feed counts for the throttle, and only for that feed.
+        if (result.status !== 'error') writeStoredUpdateCheck(feed, result);
       } finally {
         updateCheckInFlightRef.current = false;
       }
@@ -985,20 +1035,48 @@ function MonolithApp() {
   const handleSaveUpdateFeedUrl = useCallback(
     (url: string) => {
       const trimmed = url.trim() || DEFAULT_UPDATE_FEED_URL;
+      const changed = trimmed !== updateFeedUrl;
       setUpdateFeedUrl(trimmed);
       try {
         localStorage.setItem(UPDATE_FEED_STORAGE_KEY, trimmed);
       } catch {
         // ignore storage errors
       }
+      // A different feed starts from nothing: the old record's throttle was
+      // about another URL, and its notice names another release.
+      if (changed) {
+        clearStoredUpdateCheck();
+        lastAutoCheckAtRef.current = 0;
+        setUpdateResult(null);
+        setUpdateStatus('idle');
+      }
       void runUpdateCheck(trimmed);
     },
-    [runUpdateCheck]
+    [runUpdateCheck, updateFeedUrl]
   );
 
   useEffect(() => {
     if (!autoUpdateCheck) return;
+    const stored = readStoredUpdateCheck(updateFeedUrl);
+    if (stored) {
+      lastAutoCheckAtRef.current = stored.checkedAt;
+      // Show what the last check found instead of forgetting it for a day.
+      if (stored.result.status === 'available') {
+        setUpdateResult(stored.result);
+        setUpdateStatus('available');
+      }
+    }
+    if (stored && Date.now() - stored.checkedAt < UPDATE_CHECK_INTERVAL_MS) return;
+
     const timerId = window.setTimeout(() => {
+      // Saving a feed checks it at once, so by the time this fires the record
+      // can already be fresh: the throttle is read again rather than trusted
+      // from when the effect started, or the app pays for a second request.
+      const fresh = readStoredUpdateCheck(updateFeedUrl);
+      if (fresh && Date.now() - fresh.checkedAt < UPDATE_CHECK_INTERVAL_MS) {
+        lastAutoCheckAtRef.current = fresh.checkedAt;
+        return;
+      }
       void runUpdateCheck();
     }, 2500);
 

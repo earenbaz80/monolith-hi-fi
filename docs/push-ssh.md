@@ -103,25 +103,27 @@ sigue en `76763a9` (anotado, apunta a `2268cf2`) y `refs/tags/v1.0.2` en `ed382b
 a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos entre `c24690c` y
 `588835f`.
 
-### Antes de empujar
+### Estado del release 1.0.2
 
-- **Trabajo sin commitear**: `src/components/CyberOledScreen.tsx` (el foco al abrir la hoja de
-  pistas y `item.indexLabel` en las filas), `scripts/check-layout.mjs` (etiqueta del álbum, placa
-  de vistas, tarjetas del carrusel y el caso con `data-nav-bar`) y `.github/workflows/verify.yml`
-  (instalación de Chromium).
-- **Capturas**: las dos sueltas que había en la raíz viven ahora en `screenshots/`, que está en
-  `.gitignore`; no viajan con el push.
-- **Versión**: `1.0.1` / `versionCode 2` ya están publicados y taggeados. Si este push va a ser una
-  release hay que subir a `1.0.2` / `versionCode 3` (`check:versions` lo exige antes del build); si
-  es sólo avance de `main`, se empuja sin tocar la versión.
-- **CI**: el `verify` del workflow ahora incluye `build` y `check:layout`, que levanta la app en
-  Chromium headless en tres ventanas (734x338, 338x734 y 734x338 con la barra de 48 px) y **falla**
-  si no encuentra navegador. Por eso el workflow instala `chromium` con
-  `bunx playwright@1.56.1 install --with-deps chromium`. El job pasó de 117 a 565 tests y tarda
-  más; el timeout de 15 minutos alcanza.
-- **APK**: `assembleDebug` compila e instala en el S24; `assembleRelease` compila pero devuelve
-  `app-release-unsigned.apk` porque no hay keystore en `android/`. Para repartir una APK falta la
-  firma.
+- **Versión**: `1.0.2` / `versionCode 3` publicados y taggeados el 5-dic; `check:versions` valida
+  las seis fuentes antes de compilar y sigue en verde.
+- **APK**: `assembleRelease` ya no devuelve `app-release-unsigned.apk`: sale firmado con
+  `android/monolith-release.jks` (esquema v2, cert `507dd137…af46fb`). Ese archivo es el asset de
+  `v1.0.2`: 4 227 229 bytes, sha256 `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37`.
+- **Firma**: la keystore y sus contraseñas viven en `android/monolith-release.jks` y
+  `android/keystore.properties`, fuera de git; sin ese archivo el release compila igual, sin firmar.
+  El respaldo de la keystore sigue siendo una acción manual pendiente.
+- **Instalación**: misma firma que el release 1.0.1, así que `adb install -r` actualiza encima sin
+  desinstalar; el debug del teléfono va en `versionCode 3` / `1.0.2` desde el 5-dic.
+- **Notas**: el cuerpo del release es `docs/release-notes-1.0.2-android.md`; el feed corto que lee
+  la app vive en `public/version.json`.
+- **CI**: el `verify` del workflow incluye `build` y `check:layout`, que levanta la app en Chromium
+  headless en cinco ventanas de teléfono y **falla** si no encuentra navegador. Por eso el workflow
+  instala `chromium` con `bunx playwright@1.56.1 install --with-deps chromium`.
+- **Capturas**: viven en `screenshots/`, que está en `.gitignore`; no viajan con los commits.
+- **Pendiente**: encima de `588835f` está `f58cee0` (la actualización de esta nota, todavía sin
+  empujar), así que `main` local va un commit adelante de `origin/main`, y en el árbol hay trabajo
+  sin commitear: el chequeo de actualización nativo del APK.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en

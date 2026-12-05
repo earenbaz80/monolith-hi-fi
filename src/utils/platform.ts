@@ -58,6 +58,20 @@ export function isNativeShell(): boolean {
 }
 
 /**
+ * Leaves the app for `url`. The mobile shells intercept a main-frame navigation
+ * and hand the URL to the system, which opens the browser; `window.open` cannot
+ * be used there, because the Android WebView has multiple windows disabled and
+ * returns null. A plain browser gets the new tab it always got.
+ */
+export function openExternalUrl(url: string): void {
+  if (isCapacitorNative()) {
+    window.location.assign(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/**
  * Asks the browser to keep our storage out of automatic eviction. Best effort:
  * unsupported hosts simply resolve `false`.
  */

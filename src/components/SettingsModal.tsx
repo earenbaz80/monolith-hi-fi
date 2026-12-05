@@ -43,6 +43,7 @@ import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
 import { safFolderAvailable } from '../services/nativeSafFolder';
 import { UpdateCheckResult, UpdateStatus } from '../services/updateChecker';
 import { formatBytes, storagePressure, type LibraryHealth } from '../services/libraryHealth';
+import { isNativeShell, openExternalUrl } from '../utils/platform';
 import { BudsCard } from './BudsCard';
 import type { BudsState } from '../hooks/useBuds';
 import { GainMode } from '../types/audio';
@@ -2097,16 +2098,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {updateResult.notes}
                       </p>
                     )}
-                    {updateResult.downloadUrl ? (
-                      <a
-                        href={updateResult.downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>{t.about.downloadUpdate}</span>
-                      </a>
+                    {/* The APK is replaced by its installer, not by reloading
+                        the page, so the native shells get the release page and
+                        the hash to check the file against. */}
+                    {updateResult.downloadUrl && isNativeShell() ? (
+                      <>
+                        {updateResult.sha256 && (
+                          <p className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 break-all">
+                            sha256 {updateResult.sha256}
+                          </p>
+                        )}
+                        <a
+                          href={updateResult.downloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => {
+                            // A tab cannot open inside the WebView: Capacitor
+                            // takes the navigation and hands it to the system.
+                            event.preventDefault();
+                            openExternalUrl(updateResult.downloadUrl as string);
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--signal)] hover:bg-[#E04300] text-[var(--signal-ink)] text-xs font-semibold transition-colors cursor-pointer min-h-[42px]"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>{t.about.downloadUpdate}</span>
+                        </a>
+                      </>
                     ) : (
                       <button
                         type="button"
