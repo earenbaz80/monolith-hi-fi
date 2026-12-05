@@ -87,19 +87,21 @@ son válidas, pero la privada de la otra máquina no sirve para autenticar esta.
 
 ## Estado
 
-Al 4-dic-2026 el push sigue funcionando con la misma deploy key y el mismo remoto, pero `main`
-está **78 commits adelante** de lo publicado: 74 al empezar la sesión y los cuatro que la cierran
-(la hoja de pistas, el guard, el paso de Chromium y esta nota), todos encima de `0caf9b0`:
+Al 5-dic-2026 el push está al día: `main` quedó publicado en `588835f` y `origin/main` apunta al
+mismo commit. Son **106 commits** encima del último push anterior (`c24690c`): 74 al empezar la
+sesión del 4-dic, los cuatro que la cerraron y 28 más hasta el release 1.0.2.
 
 | ref | commit | fecha | qué |
 | --- | --- | --- | --- |
-| `origin/main` | `c24690c` | 29-nov 08:01 | último push: "mantener la tapa clasica en 184 px en la banda media" |
-| `HEAD` local | `0caf9b0` | 4-dic 10:15 | "el corte en renglones queda solo en la caratula clasica" |
+| `origin/main` | `588835f` | 5-dic 12:27 | último push: "chore(release): 1.0.2"; 106 commits desde `c24690c` |
+| `HEAD` local | `588835f` | 5-dic 12:27 | mismo commit que `origin/main`, sin cambios pendientes |
 | tag `v1.0.1` | `2268cf2` | 28-nov | release publicada (`versionCode 2` / `versionName 1.0.1`) |
+| tag `v1.0.2` | `588835f` | 5-dic | release publicada (`versionCode 3` / `versionName 1.0.2`), tag anotado en el mismo commit; APK `app-release.apk` sha256 `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37` |
 
-Verificado con `git ls-remote origin` el 4-dic: el remoto sigue en `c24690c` para `refs/heads/main`
-y conserva el tag anotado `v1.0.1` (`76763a9`) apuntando a `2268cf2`, así que no hay nada nuevo del
-otro lado. El árbol pasó de 266 a 281 archivos entre esos dos commits.
+Verificado con `git ls-remote origin` el 5-dic: `refs/heads/main` responde `588835f`, `refs/tags/v1.0.1`
+sigue en `76763a9` (anotado, apunta a `2268cf2`) y `refs/tags/v1.0.2` en `ed382bb` (anotado, apunta
+a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos entre `c24690c` y
+`588835f`.
 
 ### Antes de empujar
 
