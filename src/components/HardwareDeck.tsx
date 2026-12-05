@@ -1206,7 +1206,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
                   : item.active
                     ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-[var(--signal-ink)] shadow-[0_12px_24px_rgba(var(--signal-rgb),0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
-                    : 'bg-gradient-to-b from-[#262A34] to-[#15171D] dark:from-[#2C303B] dark:to-[#1B1E26] text-white shadow-[0_10px_22px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.16)] group-hover:from-[#323744] group-hover:to-[#1E212A]'
+                    // Inactive keys are the deck's own light keycaps: the dark
+                    // chip read as a black frame pasted on the light board. The
+                    // shadow needs a contact line -- a 12% mix over the arm's
+                    // own 242 substrate never read as a lifted cap.
+                    : 'border border-black/10 bg-gradient-to-b from-white to-[#EAECEF] text-[#3A3F4A] shadow-[0_1px_1px_rgba(17,19,23,0.22),0_4px_8px_rgba(17,19,23,0.20),0_10px_18px_rgba(17,19,23,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] group-hover:from-[#F7F8FA] group-hover:to-[#E3E6EB] dark:border-white/10 dark:from-[#2C303B] dark:to-[#1B1E26] dark:text-white dark:shadow-[0_1px_1px_rgba(0,0,0,0.7),0_5px_12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] dark:group-hover:from-[#323744] dark:group-hover:to-[#1E212A]'
               }`}
             >
               {item.icon}
