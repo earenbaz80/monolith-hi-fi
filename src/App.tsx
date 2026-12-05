@@ -234,19 +234,12 @@ function MonolithApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
   // Unfolded foldable / tablet: the window is wide and tall enough for two
   // panes, so the deck keeps one and the chosen panel rides beside it instead
-  // of replacing it. The query mirrors the CSS breakpoint; the height floor
-  // leaves the short landscape phone (734x338) on its single-pane rules.
-  const TWO_PANE_QUERY = '(min-width: 600px) and (min-height: 600px)';
-  const [twoPane, setTwoPane] = useState<boolean>(
-    () => typeof window !== 'undefined' && !!window.matchMedia?.(TWO_PANE_QUERY).matches
-  );
-  useEffect(() => {
-    const query = window.matchMedia?.(TWO_PANE_QUERY);
-    if (!query) return;
-    const onChange = () => setTwoPane(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
+  // of replacing it. The stylesheet owns that decision -- the query that lays
+  // the row out is the one that sets `--two-pane` -- and the app only reads it
+  // back, so the render cannot split a window the CSS still stacks. The folded
+  // phone (cover screen 475x751) and the short landscape phone (734x338) stay
+  // on their single-pane rules. Republished with the height below.
+  const [twoPane, setTwoPane] = useState<boolean>(readsTwoPane);
   const [showLyrics, setShowLyrics] = useState<boolean>(false);
 
   // Stable identity so the EQ hook keeps its callbacks between renders.
@@ -773,18 +766,20 @@ function MonolithApp() {
     // fraction past innerHeight, and rounding four nested boxes up left the
     // document at 741 over a 734 viewport with the dock 2px under the frame.
     // innerHeight is whole CSS pixels and follows the real window.
-    const publishAppHeight = () => {
+    //
+    // The window is not fixed either: opening or closing the Fold swaps the
+    // display under the app, and the height and the split (read from the
+    // stylesheet, which decides it) are republished together. `resize` is the
+    // one signal both changes reach the WebView through.
+    const publishViewport = () => {
       const height = window.innerHeight;
       if (!Number.isFinite(height) || height <= 0) return;
       document.documentElement.style.setProperty('--app-vh', `${Math.round(height)}px`);
+      setTwoPane(readsTwoPane());
     };
-    publishAppHeight();
-    window.addEventListener('resize', publishAppHeight);
-    window.addEventListener('orientationchange', publishAppHeight);
-    return () => {
-      window.removeEventListener('resize', publishAppHeight);
-      window.removeEventListener('orientationchange', publishAppHeight);
-    };
+    publishViewport();
+    window.addEventListener('resize', publishViewport);
+    return () => window.removeEventListener('resize', publishViewport);
   }, []);
 
   useEffect(() => {
@@ -1190,6 +1185,9 @@ function MonolithApp() {
   // With two panes the player never steps aside: 'player' means "no panel was
   // picked yet", and the tracks list is what waits in the right pane.
   const paneTab: ActiveTab = activeTab === 'player' ? 'library' : activeTab;
+  // Two panes show both columns; one pane shows only what the dock picked.
+  const showDeck = activeTab === 'player' || twoPane;
+  const showPane = activeTab !== 'player' || twoPane;
 
   // A long press on a cover asks for the record, not the song: both consoles
   // open the library narrowed to that album, and the playlist steps aside so
@@ -1400,9 +1398,7 @@ function MonolithApp() {
                   {/* Single Mounted Player Deck (always visible on lg+, toggled on mobile) */}
                   <div
                     className={
-                      activeTab === 'player' || twoPane
-                        ? 'app-player flex flex-1 flex-col min-h-0'
-                        : 'hidden'
+                      showDeck ? 'app-player flex flex-1 flex-col min-h-0' : 'hidden'
                     }
                   >
                     <CyberOledScreen
@@ -1486,7 +1482,7 @@ function MonolithApp() {
                   </div>
 
                   {/* Mobile Sub-Views (Library / EQ / Spectrum) inside Android Shell */}
-                  {(activeTab !== 'player' || twoPane) && (
+                  {showPane && (
                     <div
                       dir={dir}
                       className="app-pane relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
@@ -1717,6 +1713,15 @@ function MonolithApp() {
       </MotionConfig>
     </DeepOledProvider>
   );
+}
+
+/**
+ * The two-pane split is the stylesheet's: `--two-pane` is 1 only inside the
+ * media query that lays the row out, so reading it back cannot disagree with
+ * the layout the CSS just produced.
+ */
+function readsTwoPane(): boolean {
+  return getComputedStyle(document.documentElement).getPropertyValue('--two-pane').trim() === '1';
 }
 
 /**

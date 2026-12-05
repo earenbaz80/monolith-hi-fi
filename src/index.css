@@ -82,6 +82,9 @@
   --app-inset-bottom: 0px;
   /* Fallback until App publishes the real window height in px. */
   --app-vh: 100vh;
+  /* 1 only where the stylesheet lays the two columns out (the unfolded
+     phone); App reads it back, so the render and the layout cannot disagree. */
+  --two-pane: 0;
   /* Height the phone's function dock covers from the bottom of the viewport:
      its buttons start 67px above it (measured on the SM-S921B at 338x734), plus
      1px of air. The queue sheet stops above it so the tab bar is not covered. */
@@ -1006,6 +1009,10 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * pane; the 430px chassis was the phone's width, here the window is the frame.
  */
 @media (min-width: 600px) and (min-height: 600px) {
+  :root {
+    --two-pane: 1;
+  }
+
   .app-chassis {
     max-width: none;
   }
