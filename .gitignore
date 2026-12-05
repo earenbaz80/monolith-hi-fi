@@ -29,3 +29,10 @@ release/
 
 # UI screenshots taken while checking the app by hand: they are not part of it.
 screenshots/
+
+# Local release signing material (keystore + passwords)
+android/keystore.properties
+android/*.jks
+
+# Local build toolchain (JDK 21 for Gradle 8.x)
+.jdk/
