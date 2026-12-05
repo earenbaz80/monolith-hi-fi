@@ -770,16 +770,28 @@ function MonolithApp() {
     // The window is not fixed either: opening or closing the Fold swaps the
     // display under the app, and the height and the split (read from the
     // stylesheet, which decides it) are republished together. `resize` is the
-    // one signal both changes reach the WebView through.
+    // one signal both changes reach the WebView through -- but it fires while
+    // the canvas still reports the old size, so the publish also runs on the
+    // next frame, after layout has caught up. Reading only inside the event
+    // left the chassis at the previous height with the wrong split.
     const publishViewport = () => {
       const height = window.innerHeight;
       if (!Number.isFinite(height) || height <= 0) return;
       document.documentElement.style.setProperty('--app-vh', `${Math.round(height)}px`);
       setTwoPane(readsTwoPane());
     };
+    let settleFrame = 0;
+    const onViewportChange = () => {
+      publishViewport();
+      cancelAnimationFrame(settleFrame);
+      settleFrame = requestAnimationFrame(publishViewport);
+    };
     publishViewport();
-    window.addEventListener('resize', publishViewport);
-    return () => window.removeEventListener('resize', publishViewport);
+    window.addEventListener('resize', onViewportChange);
+    return () => {
+      cancelAnimationFrame(settleFrame);
+      window.removeEventListener('resize', onViewportChange);
+    };
   }, []);
 
   useEffect(() => {
