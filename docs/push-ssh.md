@@ -114,13 +114,19 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
   el hash: si se reemplaza el APK hay que recalcularlo en los dos lados.
 - **Firma**: la keystore y sus contraseñas viven en `android/monolith-release.jks` y
   `android/keystore.properties`, fuera de git; sin ese archivo el release compila igual, sin firmar.
-  El respaldo de la keystore sigue siendo una acción manual pendiente.
-- **Instalación**: el teléfono tiene hoy el **debug** `1.0.3` / `versionCode 4`, instalado con
-  `adb install -r` encima del debug 1.0.2 (misma firma de debug, biblioteca de 13 591 pistas
-  intacta). El APK **release** no entra por ahí: va firmado con `507dd137…af46fb` y el debug con
-  `ba4203e9…c0ec`, así que `install -r` devuelve `INSTALL_FAILED_UPDATE_INCOMPATIBLE` y probarlo
-  exige desinstalar o exportar y restaurar la biblioteca. Entre releases, en cambio, `install -r`
-  actualiza encima sin desinstalar.
+  El respaldo ya está hecho y verificado: `~/respaldos/monolith-hifi-keystore-2026-12-05/` (carpeta
+  700, archivos 600) más su `.tar.gz`, ambos con el mismo sha256 que el original, y `keytool` abre
+  el keystore del respaldo con la contraseña del properties y muestra el mismo cert
+  `507dd137…af46fb`. Falta copiarlo fuera de este disco (pendrive o nube), porque hoy vive en el
+  mismo equipo que el proyecto.
+- **Instalación**: el teléfono tiene hoy el **release** `1.0.3` / `versionCode 4` firmado con
+  `507dd137…af46fb` (`flags=0x0`, corriendo). Para llegar ahí hubo que desinstalar el debug: el
+  release no entra encima porque el debug va firmado con `ba4203e9…c0ec` y `install -r` devuelve
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. La biblioteca se respaldó antes (13 820 323 bytes, 13 591
+  pistas, `parseLibraryBackup` en verde) en `~/respaldos/monolith-library-2026-12-05.json` y en
+  `/sdcard/Download/monolith-library-2026-12-05.json`; se reimporta desde Ajustes → Mediathek →
+  Importar y después hay que **volver a enlazar la carpeta `Music`**, porque el permiso SAF se
+  pierde al desinstalar. Entre releases, en cambio, `install -r` actualiza encima sin desinstalar.
 - **Notas**: el cuerpo del release es `docs/release-notes-1.0.3-android.md`, commiteado en `fcf9aae`
   y usado tal cual en el release publicado; el feed corto que lee la app vive en
   `public/version.json`.
@@ -135,9 +141,10 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
   `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e`; el feed de `main` ya dice
   1.0.3 / `versionCode 4`, que es lo que ve un APK instalado. La 1.0.2 / 3 quedó atrás con su asset
   de 4 227 229 bytes.
-- **Pendiente**: empujar este commit y `2710311`, que dejan `main` local dos commits adelante de
-  `origin/main` (`0cd2be2`) sin empujar. El árbol queda limpio: el release, el tag, el APK y el feed
-  ya están publicados.
+- **Pendiente**: nada por empujar: `main` local y `origin/main` están los dos en `cb6c21f`, con el
+  tag anotado `v1.0.3` (`30c9ab0`) ya publicado. Lo que queda vive fuera de git: copiar el respaldo
+  de la keystore a otro disco, y en el teléfono importar la biblioteca y reenlazar la carpeta
+  `Music`.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
