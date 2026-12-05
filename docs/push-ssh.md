@@ -87,21 +87,23 @@ son válidas, pero la privada de la otra máquina no sirve para autenticar esta.
 
 ## Estado
 
-Al 5-dic-2026 el push está al día: `main` quedó publicado en `588835f` y `origin/main` apunta al
-mismo commit. Son **106 commits** encima del último push anterior (`c24690c`): 74 al empezar la
-sesión del 4-dic, los cuatro que la cerraron y 28 más hasta el release 1.0.2.
+Al 5-dic-2026 el último push dejó `origin/main` en `cb6c21f`: son **115 commits** encima del push
+anterior (`c24690c`) —106 al cerrar el release 1.0.2 y 9 más entre el chequeo de actualización del
+APK, el release 1.0.3 y los ajustes de este documento—. Encima de eso quedan **dos commits de docs
+sin empujar**: éste y el que ya estaba en `a6ff017`.
 
 | ref | commit | fecha | qué |
 | --- | --- | --- | --- |
-| `origin/main` | `588835f` | 5-dic 12:27 | último push: "chore(release): 1.0.2"; 106 commits desde `c24690c` |
-| `HEAD` local | `588835f` | 5-dic 12:27 | mismo commit que `origin/main`, sin cambios pendientes |
+| `origin/main` | `cb6c21f` | 5-dic 20:36 | último push: "docs(push-ssh): el apk y el pendiente del release 1.0.3, al dia"; 115 commits desde `c24690c` (9 desde `588835f`) |
+| `main` local | `a6ff017` + esta puesta al día | 5-dic 21:08 | dos commits de `docs/push-ssh.md` sobre `origin/main`, sin empujar |
 | tag `v1.0.1` | `2268cf2` | 28-nov | release publicada (`versionCode 2` / `versionName 1.0.1`) |
-| tag `v1.0.2` | `588835f` | 5-dic | release publicada (`versionCode 3` / `versionName 1.0.2`), tag anotado en el mismo commit; APK `app-release.apk` sha256 `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37` |
+| tag `v1.0.2` | `588835f` | 5-dic 12:27 | release publicada (`versionCode 3` / `versionName 1.0.2`), tag anotado `ed382bb` en el mismo commit; APK `app-release.apk` sha256 `201424be3650089004e1dcf299a01a9d902fe709bc7633122ba4a60518968d37` |
+| tag `v1.0.3` | `0cd2be2` | 5-dic | release publicada (`versionCode 4` / `versionName 1.0.3`), tag anotado `30c9ab0`; APK `app-release.apk` sha256 `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e` |
 
-Verificado con `git ls-remote origin` el 5-dic: `refs/heads/main` responde `588835f`, `refs/tags/v1.0.1`
-sigue en `76763a9` (anotado, apunta a `2268cf2`) y `refs/tags/v1.0.2` en `ed382bb` (anotado, apunta
-a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos entre `c24690c` y
-`588835f`.
+Verificado con `git ls-remote origin` el 5-dic: `refs/heads/main` responde `cb6c21f`, `refs/tags/v1.0.1`
+sigue en `76763a9` (anotado, apunta a `2268cf2`), `refs/tags/v1.0.2` en `ed382bb` (anotado, apunta
+a `588835f`) y `refs/tags/v1.0.3` en `30c9ab0` (anotado, apunta a `0cd2be2`). El árbol tiene 287
+archivos (286 al cerrar el 1.0.2).
 
 ### Estado del release 1.0.3
 
@@ -141,10 +143,10 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
   `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e`; el feed de `main` ya dice
   1.0.3 / `versionCode 4`, que es lo que ve un APK instalado. La 1.0.2 / 3 quedó atrás con su asset
   de 4 227 229 bytes.
-- **Pendiente**: nada por empujar: `main` local y `origin/main` están los dos en `cb6c21f`, con el
-  tag anotado `v1.0.3` (`30c9ab0`) ya publicado. Lo que queda vive fuera de git: copiar el respaldo
-  de la keystore a otro disco, y en el teléfono importar la biblioteca y reenlazar la carpeta
-  `Music`.
+- **Pendiente**: el release está publicado y no queda nada por versionar; lo único sin empujar son
+  los dos commits de `docs/push-ssh.md` sobre `origin/main` (`cb6c21f`), éste incluido. Lo demás vive
+  fuera de git: copiar el respaldo de la keystore a otro disco, y en el teléfono importar la
+  biblioteca y reenlazar la carpeta `Music`.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
