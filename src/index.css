@@ -602,10 +602,11 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 /*
  * The frame is exactly the viewport at any width, so the main screen has to end
  * at the bottom without a scroll. This bounding used to sit behind a 639px
- * width query from the desktop days; the deck is still 430px wide in a 1280px
- * window, and the wide window was exactly where the deck got clipped. The stage
- * takes whatever the board leaves over (221px of track at 844 of height) and
- * gives it back on shorter screens instead of pushing the dock out of the frame.
+ * width query from the desktop days; the chassis now takes the whole window at
+ * every width, and a wide window was exactly where the deck got clipped. The
+ * stage takes whatever the board leaves over (221px of track at 844 of height)
+ * and gives it back on shorter screens instead of pushing the dock out of the
+ * frame.
  */
 /* One number to tune per screen: the covers ride the stage. The insets are
    only the breathing room the card keeps inside the track, and they came
@@ -1001,7 +1002,8 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * beside it instead of replacing it, so changing menus never takes the player
  * off the glass. Both floors sit above the folded phone (416x657) and the
  * height one above the short landscape phone (734x338), which keep the single
- * pane; the 430px chassis was the phone's width, here the window is the frame.
+ * pane. The chassis is the window at every width; this query only decides
+ * whether the deck and the panel sit side by side.
  */
 @media (min-width: 600px) and (min-height: 600px) {
   :root {
@@ -1042,7 +1044,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   .deck-dock {
     position: relative;
     inset: auto;
-    max-width: none;
   }
 
   .deck-dock-spacer {
