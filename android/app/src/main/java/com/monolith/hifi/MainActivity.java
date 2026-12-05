@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
    * try is a race, not a verdict. These are the retries before giving up, at
    * 100 ms apart.
    */
-  private static final int DOWNLOAD_HOOK_ATTEMPTS = 60;
+  private static final int DOWNLOAD_BRIDGE_ATTEMPTS = 60;
 
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -53,16 +53,18 @@ public class MainActivity extends BridgeActivity {
   }
 
   /**
-   * Download hooks for the WebView. Without a DownloadListener an `<a download>`
-   * click is dropped in silence, which is why the library export did nothing;
-   * a blob URL can only be written by the page, so the bridge behind
-   * window.MonolithDownloads is what receives its bytes.
+   * The download bridge for the WebView, behind window.MonolithDownloads.
+   *
+   * There is no DownloadListener: nothing in the app navigates to a file, and a
+   * blob URL —the only download the app has— cannot be read outside the page
+   * anyway. The export writes its bytes through this bridge, which is the only
+   * piece the WebView cannot do itself.
    *
    * Called from onCreate (the common case) and again from onStart: the bridge
-   * can still be wiring its WebView on the first call, and leaving the hooks
-   * unset would put the export back to a click nobody answers. If the WebView
-   * never shows up the failure is announced, because a silent one is what this
-   * whole class exists to avoid. Both calls are idempotent.
+   * can still be wiring its WebView on the first call, and leaving it out would
+   * put the export back to a click nobody answers. If the WebView never shows
+   * up the failure is announced, because a silent one is what this exists to
+   * avoid. Both calls are idempotent.
    */
   private void installDownloads() {
     installDownloads(0);
@@ -73,14 +75,13 @@ public class MainActivity extends BridgeActivity {
     WebView web = getBridge() != null ? getBridge().getWebView() : null;
     if (web != null) {
       web.addJavascriptInterface(new DownloadBridge(this), DownloadBridge.JS_NAME);
-      WebDownloadListener.install(web, this);
       downloadsInstalled = true;
       return;
     }
-    if (attempt >= DOWNLOAD_HOOK_ATTEMPTS) {
+    if (attempt >= DOWNLOAD_BRIDGE_ATTEMPTS) {
       if (missingWebViewReported) return;
       missingWebViewReported = true;
-      Log.e(TAG, "no WebView after " + DOWNLOAD_HOOK_ATTEMPTS + " tries: downloads are not wired");
+      Log.e(TAG, "no WebView after " + DOWNLOAD_BRIDGE_ATTEMPTS + " tries: the export bridge is not wired");
       Toast.makeText(this, "No se pudo preparar la descarga de archivos", Toast.LENGTH_LONG)
           .show();
       return;
