@@ -9,6 +9,8 @@ import { SleepTimerBadge } from './SleepTimerBadge';
 interface QueuePanelProps {
   isOpen: boolean;
   onClose: () => void;
+  /** True when the sheet fills the right pane instead of the whole window. */
+  paneMode?: boolean;
   queue: Track[];
   currentTrackId: string;
   isPlaying: boolean;
@@ -35,6 +37,7 @@ interface QueuePanelProps {
 export const QueuePanel: React.FC<QueuePanelProps> = ({
   isOpen,
   onClose,
+  paneMode = false,
   queue,
   currentTrackId,
   isPlaying,
@@ -101,7 +104,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     // A landscape phone is 734px wide and still draws that dock, so the full
     // scrim starts at `lg`, where the desktop layout has no tab bar to reach.
     <div
-      className="fixed inset-x-0 top-0 bottom-[calc(var(--app-dock-h)+var(--app-inset-bottom,0px))] z-[60] flex items-end justify-center bg-black/50 p-0"
+      className={
+        paneMode
+          ? 'absolute inset-0 z-30 flex items-stretch justify-stretch bg-black/40 p-0'
+          : 'fixed inset-x-0 top-0 bottom-[calc(var(--app-dock-h)+var(--app-inset-bottom,0px))] z-[60] flex items-end justify-center bg-black/50 p-0'
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -110,7 +117,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={t.lib.queueTitle}
-        className="w-full max-h-[80dvh] flex flex-col overflow-hidden rounded-t-2xl bg-[#F2F3F5] dark:bg-[#191B22] border border-black/10 dark:border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+        className={`w-full flex flex-col overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] border border-black/10 dark:border-white/10 ${
+          paneMode
+            ? 'h-full max-h-none rounded-none border-0'
+            : 'max-h-[80dvh] rounded-t-2xl shadow-[0_24px_60px_rgba(0,0,0,0.45)]'
+        }`}
       >
         <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-black/10 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-2 min-w-0">

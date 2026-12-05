@@ -1232,6 +1232,116 @@ function MonolithApp() {
     [autoGain, autoGainTrimDb, currentTrack.loudnessLufs, currentTrack.peakDb]
   );
 
+  const settingsPanel = (
+    <SuspensePanel component={SettingsModal}
+      isOpen={isSettingsOpen}
+      onClose={() => setIsSettingsOpen(false)}
+      theme={theme}
+      onSetTheme={setTheme}
+      waveStyle={waveStyle}
+      onSetWaveStyle={setWaveStyle}
+      hapticFeedback={hapticFeedback}
+      onToggleHapticFeedback={handleToggleHapticFeedback}
+      statusBarVisible={statusBarVisible}
+      onToggleStatusBar={handleToggleStatusBar}
+      statusBarOptionAvailable={statusBarOptionAvailable}
+      dockFloatingBevels={dockFloatingBevels}
+      onToggleDockFloatingBevels={handleToggleDockFloatingBevels}
+      oledDepthMode={oledDepthMode}
+      onToggleOledDepthMode={handleToggleOledDepthMode}
+      gainMode={gainMode}
+      onSelectGainMode={handleSelectGainMode}
+      pureDirect={pureDirect}
+      analogWarmth={analogWarmth}
+      onSelectDspProfile={handleSelectDspProfile}
+      autoGain={autoGain}
+      autoGainTrimDb={autoGainTrimDb}
+      perceivedLufs={perceivedLufs}
+      onToggleAutoGain={handleToggleAutoGain}
+      crossfadeDuration={crossfadeDuration}
+      onChangeCrossfadeDuration={handleChangeCrossfadeDuration}
+      sleepTimer={sleepTimer}
+      sleepTimerRemainingMs={sleepTimerRemainingMs}
+      onSelectSleepTimer={handleSelectSleepTimer}
+      outputSupported={outputSelectionSupported}
+      outputDevices={outputDevices}
+      outputDeviceId={outputDeviceId}
+      onSelectOutputDevice={(deviceId) => void handleSelectOutputDevice(deviceId)}
+      onRefreshOutputDevices={() => void refreshOutputDevices()}
+      outputError={outputDeviceError}
+      buds={buds}
+      libraryFolders={libraryFolders}
+      localTracksCount={tracks.filter((trk) => trk.sourceType === 'file').length}
+      isScanningLibrary={isScanningLibrary}
+      safScanProgress={safScanProgress}
+      includeSubfolders={includeSubfolders}
+      onToggleIncludeSubfolders={handleToggleIncludeSubfolders}
+      autoScanFolders={autoScanFolders}
+      onToggleAutoScanFolders={handleToggleAutoScanFolders}
+      autoFetchMetadata={autoFetchMetadata}
+      onToggleAutoFetchMetadata={handleToggleAutoFetchMetadata}
+      onAddLibraryFolder={() => void handleAddLibraryFolder()}
+      onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
+      onScanAllFolders={() => void handleScanAllFolders()}
+      onBackfillTrackNumbers={() => void handleBackfillTrackNumbers()}
+      trackNumberBackfillProgress={trackNumberBackfillProgress}
+      trackNumberBackfillSummary={trackNumberBackfillSummary}
+      isBackfillingTrackNumbers={isBackfillingTrackNumbers}
+      libraryHealth={libraryHealth}
+      onRefreshLibraryHealth={() => void refreshLibraryHealth()}
+      pendingSourceCount={pendingSourceCount}
+      libraryPermissionPending={libraryPermissionPending}
+      onRelinkSources={() => relinkSourcesRef.current?.()}
+      bulkRefreshPendingCount={bulkRefreshPendingCount}
+      onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
+      onDismissBulkRefresh={handleDismissBulkRefresh}
+      missingTrackCount={missingTrackCount}
+      missingCoversCount={missingCoverCount}
+      missingLyricsCount={missingLyricsCount}
+      isBatchDownloadingCovers={isBatchDownloadingCovers}
+      isBatchDownloadingLyrics={isBatchDownloadingLyrics}
+      onRemoveMissingTracks={handleRemoveMissingTracks}
+      onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
+      onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
+      onRemoveLibraryFolder={(folderId, options) =>
+        void handleRemoveLibraryFolder(folderId, options)
+      }
+      onTriggerImportFiles={() => fileInputRef.current?.click()}
+      onExportLibraryBackup={handleExportLibraryBackup}
+      onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
+      libraryBackupStatus={libraryBackupStatus}
+      libraryBackupBusy={libraryBackupBusy}
+      pendingLibraryRestore={pendingLibraryRestore?.summary ?? null}
+      onConfirmLibraryRestore={() => void handleConfirmLibraryRestore()}
+      onCancelLibraryRestore={handleCancelLibraryRestore}
+      autoCheckEnabled={autoUpdateCheck}
+      onToggleAutoCheck={handleToggleAutoUpdateCheck}
+      updateFeedUrl={updateFeedUrl}
+      onSaveUpdateFeedUrl={handleSaveUpdateFeedUrl}
+      lyricsAppUrl={lyricsAppUrl}
+      onSaveLyricsAppUrl={handleSaveLyricsAppUrl}
+      updateStatus={updateStatus}
+      updateResult={updateResult}
+      onCheckUpdatesNow={() => void runUpdateCheck()}
+      paneMode={twoPane}
+    />
+  );
+  const queuePanel = (
+    <QueuePanel
+      isOpen={isQueueOpen}
+      onClose={() => setIsQueueOpen(false)}
+      queue={playbackQueue}
+      currentTrackId={currentTrackId}
+      isPlaying={isPlaying}
+      onSelectTrack={(trackId) => playTrackById(trackId, 0, isPlaying)}
+      onMove={handleQueueMove}
+      onRemove={handleQueueRemove}
+      sleepTimer={sleepTimer}
+      sleepTimerStartedAt={sleepTimerStartedAt}
+      paneMode={twoPane}
+    />
+  );
+
   return (
     <DeepOledProvider value={deepOledContextValue}>
       <MotionConfig reducedMotion={deepOled.active ? 'always' : 'user'}>
@@ -1587,6 +1697,12 @@ function MonolithApp() {
                           </button>
                         </div>
                       </div>
+                      {twoPane && (
+                        <>
+                          {queuePanel}
+                          {settingsPanel}
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1595,110 +1711,9 @@ function MonolithApp() {
 
           </main>
 
-          <SuspensePanel component={SettingsModal}
-            isOpen={isSettingsOpen}
-            onClose={() => setIsSettingsOpen(false)}
-            theme={theme}
-            onSetTheme={setTheme}
-            waveStyle={waveStyle}
-            onSetWaveStyle={setWaveStyle}
-            hapticFeedback={hapticFeedback}
-            onToggleHapticFeedback={handleToggleHapticFeedback}
-            statusBarVisible={statusBarVisible}
-            onToggleStatusBar={handleToggleStatusBar}
-            statusBarOptionAvailable={statusBarOptionAvailable}
-            dockFloatingBevels={dockFloatingBevels}
-            onToggleDockFloatingBevels={handleToggleDockFloatingBevels}
-            oledDepthMode={oledDepthMode}
-            onToggleOledDepthMode={handleToggleOledDepthMode}
-            gainMode={gainMode}
-            onSelectGainMode={handleSelectGainMode}
-            pureDirect={pureDirect}
-            analogWarmth={analogWarmth}
-            onSelectDspProfile={handleSelectDspProfile}
-            autoGain={autoGain}
-            autoGainTrimDb={autoGainTrimDb}
-            perceivedLufs={perceivedLufs}
-            onToggleAutoGain={handleToggleAutoGain}
-            crossfadeDuration={crossfadeDuration}
-            onChangeCrossfadeDuration={handleChangeCrossfadeDuration}
-            sleepTimer={sleepTimer}
-            sleepTimerRemainingMs={sleepTimerRemainingMs}
-            onSelectSleepTimer={handleSelectSleepTimer}
-            outputSupported={outputSelectionSupported}
-            outputDevices={outputDevices}
-            outputDeviceId={outputDeviceId}
-            onSelectOutputDevice={(deviceId) => void handleSelectOutputDevice(deviceId)}
-            onRefreshOutputDevices={() => void refreshOutputDevices()}
-            outputError={outputDeviceError}
-            buds={buds}
-            libraryFolders={libraryFolders}
-            localTracksCount={tracks.filter((trk) => trk.sourceType === 'file').length}
-            isScanningLibrary={isScanningLibrary}
-            safScanProgress={safScanProgress}
-            includeSubfolders={includeSubfolders}
-            onToggleIncludeSubfolders={handleToggleIncludeSubfolders}
-            autoScanFolders={autoScanFolders}
-            onToggleAutoScanFolders={handleToggleAutoScanFolders}
-            autoFetchMetadata={autoFetchMetadata}
-            onToggleAutoFetchMetadata={handleToggleAutoFetchMetadata}
-            onAddLibraryFolder={() => void handleAddLibraryFolder()}
-            onRescanFolder={(folderId) => void handleRescanFolder(folderId)}
-            onScanAllFolders={() => void handleScanAllFolders()}
-            onBackfillTrackNumbers={() => void handleBackfillTrackNumbers()}
-            trackNumberBackfillProgress={trackNumberBackfillProgress}
-            trackNumberBackfillSummary={trackNumberBackfillSummary}
-            isBackfillingTrackNumbers={isBackfillingTrackNumbers}
-            libraryHealth={libraryHealth}
-            onRefreshLibraryHealth={() => void refreshLibraryHealth()}
-            pendingSourceCount={pendingSourceCount}
-            libraryPermissionPending={libraryPermissionPending}
-            onRelinkSources={() => relinkSourcesRef.current?.()}
-            bulkRefreshPendingCount={bulkRefreshPendingCount}
-            onAcceptBulkRefresh={() => void handleAcceptBulkRefresh()}
-            onDismissBulkRefresh={handleDismissBulkRefresh}
-            missingTrackCount={missingTrackCount}
-            missingCoversCount={missingCoverCount}
-            missingLyricsCount={missingLyricsCount}
-            isBatchDownloadingCovers={isBatchDownloadingCovers}
-            isBatchDownloadingLyrics={isBatchDownloadingLyrics}
-            onRemoveMissingTracks={handleRemoveMissingTracks}
-            onDownloadAllMissingCovers={() => void handleDownloadAllMissingCovers()}
-            onDownloadAllMissingLyrics={() => void handleDownloadAllMissingLyrics()}
-            onRemoveLibraryFolder={(folderId, options) =>
-              void handleRemoveLibraryFolder(folderId, options)
-            }
-            onTriggerImportFiles={() => fileInputRef.current?.click()}
-            onExportLibraryBackup={handleExportLibraryBackup}
-            onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
-            libraryBackupStatus={libraryBackupStatus}
-            libraryBackupBusy={libraryBackupBusy}
-            pendingLibraryRestore={pendingLibraryRestore?.summary ?? null}
-            onConfirmLibraryRestore={() => void handleConfirmLibraryRestore()}
-            onCancelLibraryRestore={handleCancelLibraryRestore}
-            autoCheckEnabled={autoUpdateCheck}
-            onToggleAutoCheck={handleToggleAutoUpdateCheck}
-            updateFeedUrl={updateFeedUrl}
-            onSaveUpdateFeedUrl={handleSaveUpdateFeedUrl}
-            lyricsAppUrl={lyricsAppUrl}
-            onSaveLyricsAppUrl={handleSaveLyricsAppUrl}
-            updateStatus={updateStatus}
-            updateResult={updateResult}
-            onCheckUpdatesNow={() => void runUpdateCheck()}
-          />
+          {!twoPane && settingsPanel}
         </div>
-        <QueuePanel
-          isOpen={isQueueOpen}
-          onClose={() => setIsQueueOpen(false)}
-          queue={playbackQueue}
-          currentTrackId={currentTrackId}
-          isPlaying={isPlaying}
-          onSelectTrack={(trackId) => playTrackById(trackId, 0, isPlaying)}
-          onMove={handleQueueMove}
-          onRemove={handleQueueRemove}
-          sleepTimer={sleepTimer}
-          sleepTimerStartedAt={sleepTimerStartedAt}
-        />
+        {!twoPane && queuePanel}
       </MotionConfig>
     </DeepOledProvider>
   );

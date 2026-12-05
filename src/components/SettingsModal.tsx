@@ -165,6 +165,8 @@ const THEME_SWATCHES: { id: ThemeId; chassis: string; accent: string }[] = [
 
 interface SettingsModalProps {
   isOpen: boolean;
+  /** True when the panel fills the right pane instead of the whole window. */
+  paneMode?: boolean;
   initialTab?: SettingsTab;
   onClose: () => void;
   theme: ThemeId;
@@ -275,6 +277,7 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
+  paneMode = false,
   initialTab = 'general',
   onClose,
   theme,
@@ -535,12 +538,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        deepOledActive ? 'bg-black/90' : 'bg-black/60 backdrop-blur-sm'
-      }`}
+      className={`${
+        paneMode
+          ? 'absolute inset-0 z-30 flex items-stretch justify-stretch p-0'
+          : 'fixed inset-0 z-50 flex items-center justify-center p-4'
+      } ${deepOledActive ? 'bg-black/90' : 'bg-black/60 backdrop-blur-sm'}`}
     >
       <div
-        className={`w-full max-w-lg max-h-[88dvh] flex flex-col rounded-2xl border border-black/10 dark:border-white/12 shadow-[0_28px_70px_rgba(0,0,0,0.45)] overflow-hidden transition-colors ${
+        className={`w-full flex flex-col border border-black/10 dark:border-white/12 overflow-hidden transition-colors ${
+          paneMode ? 'h-full max-h-none rounded-none' : 'max-w-lg max-h-[88dvh] rounded-2xl shadow-[0_28px_70px_rgba(0,0,0,0.45)]'
+        } ${
           deepOledActive
             ? 'bg-black text-white'
             : 'bg-[#F2F3F5] dark:bg-[#191B22] text-[#111317] dark:text-[#F3F4F6]'
