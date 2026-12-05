@@ -387,14 +387,10 @@ async function run() {
       // The branch the phone never shows: a three-button bar takes 48px, which
       // is what the native inset plugin exists for and what nobody had measured.
       { name: 'horizontal 734x338 + barra 48px', width: 734, height: 338, navBar: true, kind: 'landscape' },
-      // Windows the phone never draws but the app does: a wide one too short for
-      // the short-screen rules, and the two-pane split at the Fold's two
-      // densities plus a desktop browser.
-      { name: 'ancho y bajo 900x500', width: 900, height: 500, kind: 'shortWide' },
+      // The two-pane split at both densities of the Fold's inner screen. The app
+      // only ships to phones and foldables, so no desktop window is measured.
       { name: 'dos paneles 932x704', width: 932, height: 704, kind: 'twoPane' },
       { name: 'dos paneles 816x616', width: 816, height: 616, kind: 'twoPane' },
-      { name: 'escritorio 1024x768', width: 1024, height: 768, kind: 'twoPane' },
-      { name: 'escritorio 1440x900', width: 1440, height: 900, kind: 'twoPane' },
     ];
 
     for (const testCase of cases) {
@@ -530,24 +526,6 @@ async function run() {
         check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
         check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
         check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
-      } else if (testCase.kind === 'shortWide') {
-        // 500px of window is above the short-screen rules and below the two-pane
-        // floor: the instrument is taller than the window, so the screen scrolls
-        // inside the frame. What must hold is that nothing is clipped without
-        // access and that the frame itself stays put.
-        check(`${testCase.name}: una sola columna`, !data.pane, 'a panel is mounted');
-        check(
-          `${testCase.name}: el documento no scrollea`,
-          data.doc.scroll <= data.doc.client + 1,
-          `documento ${data.doc.scroll} en ${data.doc.client}`
-        );
-        check(
-          `${testCase.name}: el deck se alcanza scrolleando`,
-          data.deck.bottom - data.screen.top <= data.screen.scroll && data.deck.right <= data.vw,
-          `deck hasta ${data.deck.bottom}, contenido ${data.screen.scroll}`
-        );
-        check('rueda visible', data.wheel.display !== 'none', `display ${data.wheel.display}`);
-        check('rodillo oculto', data.roller.display === 'none', `display ${data.roller.display}`);
       } else if (testCase.kind === 'landscape') {
         const split = data.oled.width / data.vw;
         check('columnas 46/54', split > 0.44 && split < 0.48, `OLED ${Math.round(split * 100)}% del ancho`);
@@ -577,7 +555,7 @@ async function run() {
       expectInside('transporte dentro del vidrio', data.transport.bottom, data.vh);
       expectInside('seek dentro del vidrio', data.seek.bottom, data.vh);
       expectInside('dock dentro del vidrio', data.dock.bottom, data.vh);
-      if (testCase.navBar || testCase.kind === 'shortWide') {
+      if (testCase.navBar) {
         check(
           `${testCase.name}: el deck queda dentro del area scrolleable`,
           data.deck.bottom - data.screen.top <= data.screen.scroll && data.deck.right <= data.vw,
@@ -590,9 +568,7 @@ async function run() {
       // The classic cover's switches ride a strip under the picture, the same
       // place the carousel prints them, and the label takes the whole width of
       // the art and wraps instead of ending in an ellipsis: neither may sit on
-      // the picture. The squeezed wide window is left out: its glass is 181px
-      // tall and this is the phone deck's geometry, not that branch's.
-      if (testCase.kind === 'shortWide') continue;
+      // the picture.
       await setCarouselView(cdp, false);
       await boot();
       const classic = await measureUntil(cdp, (state) => !!state.label && !!state.strip, `${testCase.name}: vista clásica`);
