@@ -11,4 +11,4 @@ APK de Android, probado en el Samsung Galaxy Z Fold (SM-F971B).
 - `versionCode 4` / `versionName 1.0.3`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
 - No toca datos, biblioteca ni ajustes guardados: el unico estado nuevo es el resultado del chequeo.
 - El aviso se probo en el telefono con un build debug (feed de prueba con `versionCode` 4 sobre el 3 instalado, y el boton abriendo el release en Chrome) antes de firmar este APK.
-- sha256: pendiente, se anota aca y en `public/version.json` despues de firmar.
+- sha256: `cb8ef8ab1ad63ec743c926ef66959255d6e638abfc9471a96ceececd717e045e`
