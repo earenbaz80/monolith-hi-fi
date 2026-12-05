@@ -925,7 +925,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-1 px-1.5 py-1 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_6px_14px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_8px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[36px] flex-1 min-w-0 ${
+              className={`flex items-center gap-1 px-1.5 py-1 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_1px_1px_rgba(17,19,23,0.22),0_4px_8px_rgba(17,19,23,0.20),0_10px_18px_rgba(17,19,23,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_1px_1px_rgba(0,0,0,0.7),0_5px_12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[36px] flex-1 min-w-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
