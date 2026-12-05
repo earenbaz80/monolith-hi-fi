@@ -385,6 +385,7 @@ const it: Translations = {
       backupSettingsNote: 'Le preferenze sono state scritte: ricarica l\'app per applicarle.',
       backupError: 'Questo file non è un backup della libreria Monolith Hi-Fi.',
       backupExportFailed: 'Impossibile salvare il backup sul dispositivo.',
+      backupExportSaved: 'Salvato in {path}',
       backupConfirmTitle: 'Ripristinare questo backup?',
       backupConfirmBody: 'Scrive {tracks} brani e {playlists} playlist, e sovrascrive le preferenze salvate ({settings}).',
       backupConfirmEmpty: 'Questo file corrisponde già alla libreria: ripristinarlo non scriverebbe nulla.',

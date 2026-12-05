@@ -3,8 +3,8 @@ APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no
 **Exportacion de la biblioteca**
 - El `<a download>` de la exportacion no hacia nada en Android: el WebView no tiene descargador propio y el clic se descartaba en silencio. Ahora el archivo no depende del ancla: la actividad inyecta un puente nativo y la pagina le escribe los bytes por ahi.
 - Un `blob:` no lo puede leer nadie fuera de la pagina, asi que el archivo lo escribe un puente nativo (`window.MonolithDownloads`): la pagina le pasa el JSON en trozos de 192 KiB en base64 y el puente lo escribe en Descargas con MediaStore, sin cargar el archivo entero en memoria.
-- El archivo queda como `monolith-library-YYYY-MM-DD.json` en **Descargas** y un aviso muestra la ruta; si la escritura falla, el panel dice error en vez de mostrar un nombre que no existe. Mientras escribe, el boton queda deshabilitado.
-- En Android 10 o superior va a Descargas con MediaStore. En Android 7 a 9 queda en la carpeta de Descargas de la app (visible por USB o con un explorador de archivos) y el aviso da la ruta, porque la carpeta publica exigiria el permiso de almacenamiento.
+- El archivo queda como `monolith-library-YYYY-MM-DD.json` en **Descargas** y el panel muestra donde quedo, en el idioma de la app: el lado nativo no escribe texto propio. Si la escritura falla, el panel dice error en vez de mostrar un nombre que no existe. Mientras escribe, el boton queda deshabilitado.
+- En Android 10 o superior va a Descargas con MediaStore. En Android 7 a 9 queda en la carpeta de Descargas de la app (visible por USB o con un explorador de archivos) y el panel da la ruta, porque la carpeta publica exigiria el permiso de almacenamiento.
 
 **Notas**
 - APK **release**, firmado con la keystore del proyecto (esquema v2): `adb install -r app-release.apk`.

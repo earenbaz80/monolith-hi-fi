@@ -439,6 +439,7 @@ export interface Translations {
     backupSettingsNote: string;
     backupError: string;
     backupExportFailed: string;
+    backupExportSaved: string;
     backupConfirmTitle: string;
     backupConfirmBody: string;
     backupConfirmEmpty: string;

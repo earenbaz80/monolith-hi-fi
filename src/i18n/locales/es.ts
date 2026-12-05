@@ -385,6 +385,7 @@ const es: Translations = {
       backupSettingsNote: 'Los ajustes quedaron guardados: recarga la app para aplicarlos.',
       backupError: 'Ese archivo no es una copia de biblioteca de Monolith Hi-Fi.',
       backupExportFailed: 'No se pudo guardar la copia en el teléfono.',
+      backupExportSaved: 'Guardado en {path}',
       backupConfirmTitle: '¿Restaurar esta copia?',
       backupConfirmBody: 'Se escribirán {tracks} pistas y {playlists} listas, y se sobrescribirán los ajustes guardados ({settings}).',
       backupConfirmEmpty: 'Este archivo coincide con la biblioteca: restaurarlo no escribiría nada.',

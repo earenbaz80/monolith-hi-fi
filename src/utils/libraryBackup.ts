@@ -86,7 +86,7 @@ export interface TrackMergePatch {
 /** What the settings screen shows after an export or a restore. */
 export type LibraryBackupStatus =
   | { kind: 'idle' }
-  | { kind: 'exported'; fileName: string }
+  | { kind: 'exported'; fileName: string; location: string }
   | { kind: 'restored'; tracks: number; playlists: number; skipped: number; settings: number }
   | { kind: 'exportFailed' }
   | { kind: 'error' };

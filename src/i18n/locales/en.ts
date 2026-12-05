@@ -385,6 +385,7 @@ const en: Translations = {
       backupSettingsNote: 'Preferences were written: reload the app to apply them.',
       backupError: 'That file is not a Monolith Hi-Fi library backup.',
       backupExportFailed: 'The backup could not be saved on this device.',
+      backupExportSaved: 'Saved to {path}',
       backupConfirmTitle: 'Restore this backup?',
       backupConfirmBody: 'This writes {tracks} tracks and {playlists} playlists, and overwrites the saved preferences ({settings}).',
       backupConfirmEmpty: 'This file matches the library: restoring it would write nothing.',

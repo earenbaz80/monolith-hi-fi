@@ -385,6 +385,7 @@ const zh: Translations = {
       backupSettingsNote: '设置已写入：重新加载应用后生效。',
       backupError: '该文件不是 Monolith Hi-Fi 曲库备份。',
       backupExportFailed: '无法将备份保存到此设备。',
+      backupExportSaved: '已保存到 {path}',
       backupConfirmTitle: '要恢复此备份吗？',
       backupConfirmBody: '将写入 {tracks} 首曲目和 {playlists} 个播放列表，并覆盖已保存的设置（{settings} 项）。',
       backupConfirmEmpty: '此文件与曲库一致：恢复不会写入任何内容。',

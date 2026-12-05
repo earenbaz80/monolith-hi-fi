@@ -1191,9 +1191,11 @@ function MonolithApp() {
     setLibraryBackupBusy(true);
     try {
       const backup = buildLibraryBackup({ tracks, playlists, settings: readBackupSettings() });
-      const fileName = await downloadLibraryBackup(backup);
+      const exported = await downloadLibraryBackup(backup);
       setLibraryBackupStatus(
-        fileName ? { kind: 'exported', fileName } : { kind: 'exportFailed' }
+        exported
+          ? { kind: 'exported', fileName: exported.fileName, location: exported.location }
+          : { kind: 'exportFailed' }
       );
     } finally {
       setLibraryBackupBusy(false);

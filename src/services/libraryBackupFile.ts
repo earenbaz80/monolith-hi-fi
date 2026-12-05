@@ -45,17 +45,25 @@ export function applyBackupSettings(
 }
 
 /**
- * Saves the backup as `monolith-library-YYYY-MM-DD.json` and returns its name.
+ * Saves the backup as `monolith-library-YYYY-MM-DD.json` and returns its name
+ * and where it landed.
  *
  * In the Android shell an `<a download>` on a blob URL does nothing — the
  * WebView has no downloader for it — so the file goes through the native
  * DownloadBridge into Downloads, and only the browser path clicks an anchor.
- * Null means the file was not written.
+ * Null means the file was not written. The location is what the panel shows:
+ * the native side reports it and says nothing on screen itself.
  */
+export interface LibraryBackupExport {
+  fileName: string;
+  /** `Download/monolith-library-….json`, or the file name in a browser. */
+  location: string;
+}
+
 export async function downloadLibraryBackup(
   backup: LibraryBackup,
   now = new Date()
-): Promise<string | null> {
+): Promise<LibraryBackupExport | null> {
   const stamp = [
     now.getFullYear(),
     String(now.getMonth() + 1).padStart(2, '0'),
@@ -68,8 +76,11 @@ export async function downloadLibraryBackup(
     if (isCapacitorNative()) {
       // In the shell the anchor is a click nobody answers, so a bridge that is
       // not there is a failure to report, not a reason to fall back to it.
-      await saveBlobInDownloads(new Blob([json], { type: 'application/json' }), fileName);
-      return fileName;
+      const location = await saveBlobInDownloads(
+        new Blob([json], { type: 'application/json' }),
+        fileName
+      );
+      return { fileName, location };
     }
 
     if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
@@ -84,7 +95,7 @@ export async function downloadLibraryBackup(
     anchor.remove();
     // Revoked on the next task: revoking in the same one cancels the download.
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    return fileName;
+    return { fileName, location: fileName };
   } catch {
     return null;
   }

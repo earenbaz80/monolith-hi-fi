@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.webkit.WebView;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
@@ -63,8 +62,8 @@ public class MainActivity extends BridgeActivity {
    * Called from onCreate (the common case) and again from onStart: the bridge
    * can still be wiring its WebView on the first call, and leaving it out would
    * put the export back to a click nobody answers. If the WebView never shows
-   * up the failure is announced, because a silent one is what this exists to
-   * avoid. Both calls are idempotent.
+   * up it is logged; the panel is the one that tells the user, in the language
+   * the app runs in. Both calls are idempotent.
    */
   private void installDownloads() {
     installDownloads(0);
@@ -81,9 +80,9 @@ public class MainActivity extends BridgeActivity {
     if (attempt >= DOWNLOAD_BRIDGE_ATTEMPTS) {
       if (missingWebViewReported) return;
       missingWebViewReported = true;
-      Log.e(TAG, "no WebView after " + DOWNLOAD_BRIDGE_ATTEMPTS + " tries: the export bridge is not wired");
-      Toast.makeText(this, "No se pudo preparar la descarga de archivos", Toast.LENGTH_LONG)
-          .show();
+      Log.e(
+          TAG,
+          "no WebView after " + DOWNLOAD_BRIDGE_ATTEMPTS + " tries: the export bridge is not wired");
       return;
     }
     mainHandler.postDelayed(() -> installDownloads(attempt + 1), 100);

@@ -5,13 +5,10 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -34,6 +31,10 @@ import java.io.OutputStream;
  * Downloads app. API 24-28 would need the storage permission for the public
  * folder, so there the file goes to the app's own external Downloads directory
  * and the caller reports the path it gets back.
+ *
+ * It says nothing on screen: the result string is the whole report, and the web
+ * panel shows it in the language the app is running in — this class has no
+ * translations and must not pretend to.
  */
 public class DownloadBridge {
 
@@ -156,7 +157,6 @@ public class DownloadBridge {
       }
 
       target = null;
-      toast("Guardado en " + path);
       return "ok|" + path;
     }
   }
@@ -215,10 +215,5 @@ public class DownloadBridge {
   private static String describe(Exception error) {
     String message = error.getMessage();
     return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
-  }
-
-  /** Toasts come from the JavaBridge thread, so they are posted to the UI one. */
-  private void toast(String message) {
-    new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, message, Toast.LENGTH_LONG).show());
   }
 }

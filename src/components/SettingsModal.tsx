@@ -1661,8 +1661,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 {libraryBackupStatus.kind === 'exported' && (
-                  <p className="font-mono text-[10px] text-neutral-500 dark:text-neutral-400 break-all">
-                    {libraryBackupStatus.fileName}
+                  <p
+                    role="status"
+                    className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed break-all"
+                  >
+                    {t.settings.backupExportSaved.replace(
+                      '{path}',
+                      libraryBackupStatus.location
+                    )}
                   </p>
                 )}
                 {libraryBackupStatus.kind === 'exportFailed' && (
