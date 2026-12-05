@@ -240,10 +240,6 @@ function MonolithApp() {
   const [twoPane, setTwoPane] = useState<boolean>(
     () => typeof window !== 'undefined' && !!window.matchMedia?.(TWO_PANE_QUERY).matches
   );
-  // With two panes mounted the panel would never go away, and the deck button
-  // had nothing left to mean: here it folds the panel away so the player owns
-  // the whole glass, and any panel button brings it back.
-  const [paneClosed, setPaneClosed] = useState(false);
   useEffect(() => {
     const query = window.matchMedia?.(TWO_PANE_QUERY);
     if (!query) return;
@@ -1189,7 +1185,6 @@ function MonolithApp() {
   const handleDockSelectTab = (tab: ActiveTab) => {
     setIsQueueOpen(false);
     setActiveTab(tab);
-    setPaneClosed(tab === 'player');
   };
 
   // With two panes the player never steps aside: 'player' means "no panel was
@@ -1381,7 +1376,7 @@ function MonolithApp() {
                   </div>
 
                   {/* Mobile Sub-Views (Library / EQ / Spectrum) inside Android Shell */}
-                  {(activeTab !== 'player' || (twoPane && !paneClosed)) && (
+                  {(activeTab !== 'player' || twoPane) && (
                     <div
                       dir={dir}
                       className="app-pane relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
@@ -1544,18 +1539,13 @@ function MonolithApp() {
                         <button
                           type="button"
                           onClick={() => handleDockSelectTab('player')}
-                          aria-pressed={twoPane ? paneClosed : undefined}
-                          className={`px-3 py-2 rounded-xl text-xs font-semibold min-h-[40px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                            twoPane && paneClosed
-                              ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
-                              : 'bg-[#090A0C] dark:bg-[#272B35] text-white'
-                          }`}
+                          className="px-3 py-2 rounded-xl bg-[#090A0C] dark:bg-[#272B35] text-white text-xs font-semibold min-h-[40px] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {t.app.deck}
                         </button>
                         <div className="flex items-center gap-1.5 min-w-0">
                           {(['library', 'eq', 'spectrum'] as const).map((tab) => {
-                            const isTabActive = !paneClosed && paneTab === tab;
+                            const isTabActive = paneTab === tab;
                             return (
                               <div key={tab} className="relative">
                                 <AmbientGlow
