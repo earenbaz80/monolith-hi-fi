@@ -1153,14 +1153,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           of the viewport: on a landscape phone the deck is taller than the
           screen, and the queue sheet reserves the dock height from the bottom.
           In flow the bar ended 40+ px below the fold and the sheet's scrim sat
-          over it. The full-bleed backdrop keeps scrolled content from showing
-          through the bar's side insets. */}
+          over it. The bar spans the window edge to edge: an opaque band of its
+          own keeps scrolled content from showing through. */}
       <div
         ref={dockRef}
         // The bar is `fixed`, so it is the containing block of the analyzer
         // strip below: with `static` the strip climbed to `.deck-shell` and
         // 402x448 of spectrum painted over the dial, the title and the transport.
-        className="deck-dock fixed inset-x-4 bottom-0 z-20 isolate mx-auto max-w-[430px] pt-2 border-t border-[#DCDFE6] dark:border-white/10 flex items-center justify-between gap-1 before:pointer-events-none before:absolute before:inset-x-[-16px] before:bottom-0 before:top-0 before:-z-10 before:bg-[#F2F3F5] dark:before:bg-[#191B22]">
+        className="deck-dock fixed inset-x-0 bottom-0 z-20 isolate pt-2 border-t border-[#DCDFE6] dark:border-white/10 bg-[#F2F3F5] dark:bg-[#191B22] flex items-center justify-between gap-1">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
             the bars are actually visible, and it sits behind buttons that carry
             their own backgrounds instead of over a line of text. */}

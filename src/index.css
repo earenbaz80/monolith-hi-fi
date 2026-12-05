@@ -882,11 +882,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
  * and the dock keep their size.
  */
 @media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) {
-  /* A 430px device column in a 734px window is air: the frame is the window. */
-  .app-chassis {
-    max-width: none;
-  }
-
   /* No scroll only when the deck fits the window. A three-button bar takes 48px
      of a 338px window and the four rows need 336, so with a bar the short-screen
      rule's scroll stays and the dock is reached by scrolling. */
@@ -1011,10 +1006,6 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 @media (min-width: 600px) and (min-height: 600px) {
   :root {
     --two-pane: 1;
-  }
-
-  .app-chassis {
-    max-width: none;
   }
 
   .app-screen {
