@@ -923,16 +923,17 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     --oled-track: calc(var(--app-vh) - 66px);
   }
 
-  /* The chamber is taller than it is wide here: the classic cover was a square
-     capped by the 239px column inside a 343px row, so 52px of black sat above
-     it and 52 below, before the switches' strip. The cover takes the row and
-     crops the sides (object-fit: cover, the same trade portrait already makes),
-     so it ends on the strip and the strip keeps its place at the panel's foot. */
+  /* The chamber is taller than it is wide here, so the square cover left 52px
+     of black above it and 52 below. Filling the row fixed the air but paid for
+     it with 15% of the cover off each side, and album art keeps its title or
+     logo near the edges. The cover is the column's width and up to 1.25x that
+     tall, centred, which takes most of the air and crops 10% per side; the
+     max-height still guards a window shorter than the row wants. */
   .oled-cover-hero {
     width: 100%;
-    height: 100%;
+    height: auto;
     max-height: 100%;
-    aspect-ratio: auto;
+    aspect-ratio: 4 / 5;
   }
 
   /* And the chamber stops pointing at the track: in this view the lyrics are
