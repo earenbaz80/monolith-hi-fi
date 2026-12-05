@@ -23,6 +23,22 @@ export interface DownloadBridge {
 export const DOWNLOAD_CHUNK_BYTES = 192 * 1024;
 
 /**
+ * Why a save failed, in words the panel can translate. The native side answers
+ * with codes only (`E_WRITE`, `E_PUBLISH`, …) so no sentence in one language
+ * ends up inside the APK.
+ */
+export type DownloadFailure = 'unavailable' | 'write';
+
+/** Codes for a write that broke after the file had been opened. */
+const WRITE_CODES = ['E_WRITE', 'E_CLOSE', 'E_PUBLISH'];
+
+/** Maps a native failure (or a missing bridge) to the panel's failure kind. */
+export function classifyDownloadFailure(error: unknown): DownloadFailure {
+  const code = error instanceof Error ? error.message : String(error);
+  return WRITE_CODES.includes(code) ? 'write' : 'unavailable';
+}
+
+/**
  * The bridge, when the page runs inside the Android shell. Null everywhere
  * else, where the browser downloads the anchor by itself.
  */
@@ -83,7 +99,7 @@ export async function saveBlobWithBridge(
 
   const result = bridge.finish();
   if (result.startsWith('ok|')) return result.slice(3);
-  throw new Error(result.replace(/^error\|/, '') || 'download failed');
+  throw new Error(result.replace(/^error\|/, '') || 'E_UNKNOWN');
 }
 
 /**

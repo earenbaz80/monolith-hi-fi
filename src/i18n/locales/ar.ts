@@ -386,6 +386,7 @@ const ar: Translations = {
       backupError: 'هذا الملف ليس نسخة احتياطية لمكتبة Monolith Hi-Fi.',
       backupExportFailed: 'تعذّر حفظ النسخة الاحتياطية على الجهاز.',
       backupExportSaved: 'تم الحفظ في {path}',
+      backupExportFailedWrite: 'توقف كتابة الملف: لم يُحفظ شيء على الجهاز.',
       backupConfirmTitle: 'استعادة هذه النسخة؟',
       backupConfirmBody: 'ستُكتب {tracks} مقطعًا و{playlists} قائمة، وستُستبدل الإعدادات المحفوظة ({settings}).',
       backupConfirmEmpty: 'هذا الملف مطابق للمكتبة: الاستعادة لن تكتب شيئًا.',

@@ -386,6 +386,7 @@ const fr: Translations = {
       backupError: 'Ce fichier n\'est pas une sauvegarde Monolith Hi-Fi.',
       backupExportFailed: 'La sauvegarde n’a pas pu être enregistrée sur l’appareil.',
       backupExportSaved: 'Enregistré dans {path}',
+      backupExportFailedWrite: 'L’écriture du fichier s’est interrompue : rien n’a été enregistré sur l’appareil.',
       backupConfirmTitle: 'Restaurer cette sauvegarde ?',
       backupConfirmBody: 'Cette restauration écrit {tracks} pistes et {playlists} listes, et écrase les préférences enregistrées ({settings}).',
       backupConfirmEmpty: 'Ce fichier correspond déjà à la bibliothèque : le restaurer n\'écrirait rien.',

@@ -3,7 +3,11 @@ import {
   BackupSettings,
   LibraryBackup,
 } from '../utils/libraryBackup';
-import { saveBlobInDownloads } from './nativeDownloads';
+import {
+  classifyDownloadFailure,
+  saveBlobInDownloads,
+  type DownloadFailure,
+} from './nativeDownloads';
 import { isCapacitorNative } from '../utils/platform';
 
 /**
@@ -51,19 +55,23 @@ export function applyBackupSettings(
  * In the Android shell an `<a download>` on a blob URL does nothing — the
  * WebView has no downloader for it — so the file goes through the native
  * DownloadBridge into Downloads, and only the browser path clicks an anchor.
- * Null means the file was not written. The location is what the panel shows:
- * the native side reports it and says nothing on screen itself.
+ * The location is what the panel shows: the native side reports it and says
+ * nothing on screen itself, and a failure comes back as a kind the panel can
+ * translate rather than as a sentence in one language.
  */
-export interface LibraryBackupExport {
-  fileName: string;
-  /** `Download/monolith-library-….json`, or the file name in a browser. */
-  location: string;
-}
+export type LibraryBackupExport =
+  | {
+      ok: true;
+      fileName: string;
+      /** `Download/monolith-library-….json`, or the file name in a browser. */
+      location: string;
+    }
+  | { ok: false; reason: DownloadFailure };
 
 export async function downloadLibraryBackup(
   backup: LibraryBackup,
   now = new Date()
-): Promise<LibraryBackupExport | null> {
+): Promise<LibraryBackupExport> {
   const stamp = [
     now.getFullYear(),
     String(now.getMonth() + 1).padStart(2, '0'),
@@ -80,10 +88,12 @@ export async function downloadLibraryBackup(
         new Blob([json], { type: 'application/json' }),
         fileName
       );
-      return { fileName, location };
+      return { ok: true, fileName, location };
     }
 
-    if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+    if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return { ok: false, reason: 'unavailable' };
+    }
 
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const anchor = document.createElement('a');
@@ -95,8 +105,8 @@ export async function downloadLibraryBackup(
     anchor.remove();
     // Revoked on the next task: revoking in the same one cancels the download.
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    return { fileName, location: fileName };
-  } catch {
-    return null;
+    return { ok: true, fileName, location: fileName };
+  } catch (error) {
+    return { ok: false, reason: classifyDownloadFailure(error) };
   }
 }

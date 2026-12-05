@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifyDownloadFailure,
   DOWNLOAD_CHUNK_BYTES,
   saveBlobWithBridge,
   type DownloadBridge,
@@ -25,7 +26,7 @@ function fakeBridge(
     },
     append(base64) {
       calls.push('append');
-      if (options.failAppendAt === appends) return 'no space left on device';
+      if (options.failAppendAt === appends) return 'E_WRITE';
       appends += 1;
       const binary = atob(base64);
       chunks.push(Uint8Array.from(binary, (character) => character.charCodeAt(0)));
@@ -109,7 +110,7 @@ describe('saveBlobWithBridge', () => {
 
     await expect(
       saveBlobWithBridge(fake.bridge, new Blob([bytes]), 'monolith-library.json')
-    ).rejects.toThrow('no space left on device');
+    ).rejects.toThrow('E_WRITE');
 
     expect(fake.isCancelled()).toBe(true);
     expect(fake.calls).toContain('cancel');
@@ -117,22 +118,40 @@ describe('saveBlobWithBridge', () => {
     expect(fake.chunks).toHaveLength(1);
   });
 
-  it('reports the native reason when the file cannot be opened', async () => {
-    const fake = fakeBridge({ failBegin: 'no se pudo crear el archivo en Descargas' });
+  it('reports the native code when the file cannot be opened', async () => {
+    const fake = fakeBridge({ failBegin: 'E_CREATE' });
 
     await expect(
       saveBlobWithBridge(fake.bridge, new Blob([sampleBytes(10)]), 'monolith-library.json')
-    ).rejects.toThrow('no se pudo crear el archivo en Descargas');
+    ).rejects.toThrow('E_CREATE');
 
     expect(fake.calls.some((call) => call === 'append')).toBe(false);
     expect(fake.calls.some((call) => call === 'finish')).toBe(false);
   });
 
   it('fails instead of reporting a file when the native side does not close it', async () => {
-    const fake = fakeBridge({ finishResult: 'error|no se pudo publicar el archivo' });
+    const fake = fakeBridge({ finishResult: 'error|E_PUBLISH' });
 
     await expect(
       saveBlobWithBridge(fake.bridge, new Blob([sampleBytes(10)]), 'monolith-library.json')
-    ).rejects.toThrow('no se pudo publicar el archivo');
+    ).rejects.toThrow('E_PUBLISH');
+  });
+});
+
+describe('classifyDownloadFailure', () => {
+  it('reads the codes of a write that broke after the file was opened', () => {
+    for (const code of ['E_WRITE', 'E_CLOSE', 'E_PUBLISH']) {
+      expect(classifyDownloadFailure(new Error(code))).toBe('write');
+    }
+  });
+
+  it('treats everything else as a save that never started', () => {
+    for (const code of ['E_CREATE', 'E_OPEN', 'E_NAME', 'E_DIR', 'E_STORAGE', 'E_UNKNOWN']) {
+      expect(classifyDownloadFailure(new Error(code))).toBe('unavailable');
+    }
+    expect(classifyDownloadFailure(new Error('native download bridge unavailable'))).toBe(
+      'unavailable'
+    );
+    expect(classifyDownloadFailure('E_DATA')).toBe('unavailable');
   });
 });

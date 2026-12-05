@@ -32,9 +32,10 @@ import java.io.OutputStream;
  * folder, so there the file goes to the app's own external Downloads directory
  * and the caller reports the path it gets back.
  *
- * It says nothing on screen: the result string is the whole report, and the web
- * panel shows it in the language the app is running in — this class has no
- * translations and must not pretend to.
+ * It says nothing on screen and in no language: every failure is a code
+ * (`E_CREATE`, `E_WRITE`, …) and the web panel is what turns it into a sentence
+ * in the language the app is running in. Codes instead of text so nothing in
+ * the APK ends up written in one language.
  */
 public class DownloadBridge {
 
@@ -45,6 +46,18 @@ public class DownloadBridge {
   private static final String DEFAULT_MIME = "application/octet-stream";
   /** Keeps a name inside the folder and inside what the filesystem accepts. */
   private static final int MAX_NAME = 120;
+
+  // Failure codes, mapped to a message by the web layer.
+  private static final String E_NAME = "E_NAME";
+  private static final String E_CREATE = "E_CREATE";
+  private static final String E_OPEN = "E_OPEN";
+  private static final String E_STORAGE = "E_STORAGE";
+  private static final String E_DIR = "E_DIR";
+  private static final String E_WRITE = "E_WRITE";
+  private static final String E_NOT_OPEN = "E_NOT_OPEN";
+  private static final String E_DATA = "E_DATA";
+  private static final String E_CLOSE = "E_CLOSE";
+  private static final String E_PUBLISH = "E_PUBLISH";
 
   private final Context context;
   private final Object lock = new Object();
@@ -59,15 +72,15 @@ public class DownloadBridge {
   }
 
   /**
-   * Opens the destination. Empty string means go ahead; anything else is the
-   * reason it could not be opened and is shown to the user as is.
+   * Opens the destination. Empty string means go ahead; anything else is a
+   * failure code.
    */
   @JavascriptInterface
   public String begin(String name, String mimeType) {
     synchronized (lock) {
       closeQuietly();
       String safeName = sanitize(name);
-      if (safeName.isEmpty()) return "nombre de archivo vacío";
+      if (safeName.isEmpty()) return E_NAME;
       String mime = mimeType == null || mimeType.isEmpty() ? DEFAULT_MIME : mimeType;
 
       try {
@@ -81,11 +94,11 @@ public class DownloadBridge {
               context
                   .getContentResolver()
                   .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-          if (uri == null) return "no se pudo crear el archivo en Descargas";
+          if (uri == null) return E_CREATE;
           OutputStream opened = context.getContentResolver().openOutputStream(uri);
           if (opened == null) {
             context.getContentResolver().delete(uri, null, null);
-            return "no se pudo abrir el archivo en Descargas";
+            return E_OPEN;
           }
           stream = opened;
           pendingUri = uri;
@@ -94,8 +107,8 @@ public class DownloadBridge {
         }
 
         File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null) return "no hay almacenamiento externo disponible";
-        if (!dir.exists() && !dir.mkdirs()) return "no se pudo crear la carpeta de descargas";
+        if (dir == null) return E_STORAGE;
+        if (!dir.exists() && !dir.mkdirs()) return E_DIR;
         File file = new File(dir, safeName);
         stream = new FileOutputStream(file);
         target = file.getAbsolutePath();
@@ -103,7 +116,7 @@ public class DownloadBridge {
       } catch (IOException | RuntimeException error) {
         Log.w(TAG, "cannot open " + safeName, error);
         closeQuietly();
-        return "no se pudo abrir el archivo: " + describe(error);
+        return E_OPEN;
       }
     }
   }
@@ -112,26 +125,27 @@ public class DownloadBridge {
   @JavascriptInterface
   public String append(String base64) {
     synchronized (lock) {
-      if (stream == null) return "no hay descarga abierta";
-      if (base64 == null) return "faltan los datos";
+      if (stream == null) return E_NOT_OPEN;
+      if (base64 == null) return E_DATA;
       try {
         stream.write(Base64.decode(base64, Base64.NO_WRAP));
         return "";
       } catch (IllegalArgumentException | IOException error) {
         Log.w(TAG, "cannot write a chunk", error);
-        return "fallo al escribir: " + describe(error);
+        return E_WRITE;
       }
     }
   }
 
   /**
    * Closes the file and publishes it: `ok|` and the path it landed on, or
-   * `error|` and why. Publishing is what makes the file visible in Downloads.
+   * `error|` and a failure code. Publishing is what makes the file visible in
+   * Downloads.
    */
   @JavascriptInterface
   public String finish() {
     synchronized (lock) {
-      if (stream == null) return "error|no hay descarga abierta";
+      if (stream == null) return "error|" + E_NOT_OPEN;
       String path = target;
       try {
         stream.flush();
@@ -139,7 +153,7 @@ public class DownloadBridge {
       } catch (IOException error) {
         Log.w(TAG, "cannot close the file", error);
         discard();
-        return "error|fallo al cerrar el archivo: " + describe(error);
+        return "error|" + E_CLOSE;
       }
       stream = null;
 
@@ -151,7 +165,7 @@ public class DownloadBridge {
         } catch (RuntimeException error) {
           Log.w(TAG, "cannot publish the entry", error);
           discard();
-          return "error|no se pudo publicar el archivo: " + describe(error);
+          return "error|" + E_PUBLISH;
         }
         pendingUri = null;
       }
@@ -166,7 +180,7 @@ public class DownloadBridge {
   public String cancel() {
     synchronized (lock) {
       closeQuietly();
-      return "ok|cancelado";
+      return "ok|cancelled";
     }
   }
 
@@ -210,10 +224,5 @@ public class DownloadBridge {
       cleaned = cleaned.substring(0, MAX_NAME - extension.length()) + extension;
     }
     return cleaned;
-  }
-
-  private static String describe(Exception error) {
-    String message = error.getMessage();
-    return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
   }
 }

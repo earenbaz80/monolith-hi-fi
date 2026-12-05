@@ -386,6 +386,7 @@ const de: Translations = {
       backupError: 'Diese Datei ist kein Monolith Hi-Fi-Bibliotheks-Backup.',
       backupExportFailed: 'Das Backup konnte nicht auf dem Gerät gespeichert werden.',
       backupExportSaved: 'Gespeichert in {path}',
+      backupExportFailedWrite: 'Die Datei konnte nicht fertig geschrieben werden: auf dem Gerät wurde nichts gespeichert.',
       backupConfirmTitle: 'Dieses Backup wiederherstellen?',
       backupConfirmBody: 'Schreibt {tracks} Titel und {playlists} Listen und überschreibt gespeicherte Einstellungen ({settings}).',
       backupConfirmEmpty: 'Diese Datei entspricht der Bibliothek: Wiederherstellen würde nichts schreiben.',

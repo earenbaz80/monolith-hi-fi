@@ -386,6 +386,7 @@ const en: Translations = {
       backupError: 'That file is not a Monolith Hi-Fi library backup.',
       backupExportFailed: 'The backup could not be saved on this device.',
       backupExportSaved: 'Saved to {path}',
+      backupExportFailedWrite: 'Writing the file was cut short: nothing was saved on the device.',
       backupConfirmTitle: 'Restore this backup?',
       backupConfirmBody: 'This writes {tracks} tracks and {playlists} playlists, and overwrites the saved preferences ({settings}).',
       backupConfirmEmpty: 'This file matches the library: restoring it would write nothing.',

@@ -386,6 +386,7 @@ const ko: Translations = {
       backupError: '이 파일은 Monolith Hi-Fi 라이브러리 백업이 아닙니다.',
       backupExportFailed: '이 기기에 백업을 저장하지 못했습니다.',
       backupExportSaved: '{path}에 저장했습니다',
+      backupExportFailedWrite: '파일 쓰기가 중단되어 기기에 아무것도 저장되지 않았습니다.',
       backupConfirmTitle: '이 백업을 복원할까요?',
       backupConfirmBody: '트랙 {tracks}개와 재생목록 {playlists}개를 쓰고, 저장된 설정({settings}개)을 덮어씁니다.',
       backupConfirmEmpty: '이 파일은 라이브러리와 같습니다. 복원해도 쓰이는 내용이 없습니다.',

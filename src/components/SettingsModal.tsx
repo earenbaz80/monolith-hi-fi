@@ -1677,7 +1677,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="inline-flex items-center gap-1 text-[11px] text-[var(--error)]"
                   >
                     <AlertTriangle className="w-3 h-3 shrink-0" />
-                    {t.settings.backupExportFailed}
+                    {libraryBackupStatus.reason === 'write'
+                      ? t.settings.backupExportFailedWrite
+                      : t.settings.backupExportFailed}
                   </p>
                 )}
                 {libraryBackupStatus.kind === 'restored' && (
