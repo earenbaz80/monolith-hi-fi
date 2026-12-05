@@ -1,4 +1,4 @@
-APK de Android, probado en el Samsung Galaxy Z Fold (SM-F971B).
+APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no se probo en el telefono**: lo que hay es la compilacion y la suite del proyecto en verde.
 
 **Exportacion de la biblioteca**
 - El `<a download>` de la exportacion no hacia nada en Android: un WebView sin `DownloadListener` descarta el clic en silencio. Ahora la actividad instala uno y el WebView tiene un gestor de descargas.
@@ -11,4 +11,4 @@ APK de Android, probado en el Samsung Galaxy Z Fold (SM-F971B).
 - APK **release**, firmado con la keystore del proyecto (esquema v2): `adb install -r app-release.apk`.
 - `versionCode 5` / `versionName 1.0.4`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
 - No toca datos, biblioteca ni ajustes guardados: el unico cambio es como sale el archivo de la exportacion.
-- Pendiente de verificacion en el telefono antes de firmar: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas.
+- Sin verificar en el telefono: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas. Se prueba antes de publicar el release.
