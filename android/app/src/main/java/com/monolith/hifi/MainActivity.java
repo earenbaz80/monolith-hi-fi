@@ -32,6 +32,20 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(savedInstanceState);
     AppChromePlugin.applyStatusBar(this, AppChromePlugin.read(this));
     installBackGesture();
+    installDownloads();
+  }
+
+  /**
+   * Download hooks for the WebView. Without a DownloadListener an `<a download>`
+   * click is dropped in silence, which is why the library export did nothing;
+   * a blob URL can only be written by the page, so the bridge behind
+   * window.MonolithDownloads is what receives its bytes.
+   */
+  private void installDownloads() {
+    WebView web = getBridge() != null ? getBridge().getWebView() : null;
+    if (web == null) return;
+    web.addJavascriptInterface(new DownloadBridge(this), DownloadBridge.JS_NAME);
+    WebDownloadListener.install(web, this);
   }
 
   /**

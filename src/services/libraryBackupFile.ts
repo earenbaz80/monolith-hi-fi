@@ -3,6 +3,7 @@ import {
   BackupSettings,
   LibraryBackup,
 } from '../utils/libraryBackup';
+import { nativeDownloadBridge, saveBlobInDownloads } from './nativeDownloads';
 
 /**
  * The IO half of the library backup: reading and writing the preference keys
@@ -42,20 +43,35 @@ export function applyBackupSettings(
   return applied;
 }
 
-/** Downloads the backup as `monolith-library-YYYY-MM-DD.json`. */
-export function downloadLibraryBackup(backup: LibraryBackup, now = new Date()): string | null {
-  if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
-
+/**
+ * Saves the backup as `monolith-library-YYYY-MM-DD.json` and returns its name.
+ *
+ * In the Android shell an `<a download>` on a blob URL does nothing — the
+ * WebView has no downloader for it — so the file goes through the native
+ * DownloadBridge into Downloads, and only the browser path clicks an anchor.
+ * Null means the file was not written.
+ */
+export async function downloadLibraryBackup(
+  backup: LibraryBackup,
+  now = new Date()
+): Promise<string | null> {
   const stamp = [
     now.getFullYear(),
     String(now.getMonth() + 1).padStart(2, '0'),
     String(now.getDate()).padStart(2, '0'),
   ].join('-');
   const fileName = `monolith-library-${stamp}.json`;
+  const json = JSON.stringify(backup, null, 2);
 
   try {
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    if (nativeDownloadBridge()) {
+      await saveBlobInDownloads(new Blob([json], { type: 'application/json' }), fileName);
+      return fileName;
+    }
+
+    if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = fileName;

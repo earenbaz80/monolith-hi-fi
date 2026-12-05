@@ -1185,10 +1185,17 @@ function MonolithApp() {
    * and preferences. The audio stays behind on purpose, so a restore is only
    * complete for tracks whose linked folder can hand them their file back.
    */
-  const handleExportLibraryBackup = useCallback(() => {
-    const backup = buildLibraryBackup({ tracks, playlists, settings: readBackupSettings() });
-    const fileName = downloadLibraryBackup(backup);
-    setLibraryBackupStatus(fileName ? { kind: 'exported', fileName } : { kind: 'error' });
+  const handleExportLibraryBackup = useCallback(async () => {
+    // On Android the file is written by the native bridge, which takes as long
+    // as the JSON is big; the button stays disabled until it is on disk.
+    setLibraryBackupBusy(true);
+    try {
+      const backup = buildLibraryBackup({ tracks, playlists, settings: readBackupSettings() });
+      const fileName = await downloadLibraryBackup(backup);
+      setLibraryBackupStatus(fileName ? { kind: 'exported', fileName } : { kind: 'error' });
+    } finally {
+      setLibraryBackupBusy(false);
+    }
   }, [playlists, tracks]);
 
   /**
@@ -1395,7 +1402,7 @@ function MonolithApp() {
         void handleRemoveLibraryFolder(folderId, options)
       }
       onTriggerImportFiles={() => fileInputRef.current?.click()}
-      onExportLibraryBackup={handleExportLibraryBackup}
+      onExportLibraryBackup={() => void handleExportLibraryBackup()}
       onImportLibraryBackup={(file) => void handleImportLibraryBackup(file)}
       libraryBackupStatus={libraryBackupStatus}
       libraryBackupBusy={libraryBackupBusy}
