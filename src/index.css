@@ -923,6 +923,18 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
     --oled-track: calc(var(--app-vh) - 66px);
   }
 
+  /* The chamber is taller than it is wide here: the classic cover was a square
+     capped by the 239px column inside a 343px row, so 52px of black sat above
+     it and 52 below, before the switches' strip. The cover takes the row and
+     crops the sides (object-fit: cover, the same trade portrait already makes),
+     so it ends on the strip and the strip keeps its place at the panel's foot. */
+  .oled-cover-hero {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+  }
+
   /* And the chamber stops pointing at the track: in this view the lyrics are
      the view, so they take what the glass has left instead of a 198px slice
      with 110px of black over them. */
