@@ -121,9 +121,10 @@ a `588835f`). No queda nada por empujar. El árbol pasó de 266 a 286 archivos e
   headless en cinco ventanas de teléfono y **falla** si no encuentra navegador. Por eso el workflow
   instala `chromium` con `bunx playwright@1.56.1 install --with-deps chromium`.
 - **Capturas**: viven en `screenshots/`, que está en `.gitignore`; no viajan con los commits.
-- **Pendiente**: encima de `588835f` está `f58cee0` (la actualización de esta nota, todavía sin
-  empujar), así que `main` local va un commit adelante de `origin/main`, y en el árbol hay trabajo
-  sin commitear: el chequeo de actualización nativo del APK.
+- **Pendiente**: `main` local está en `c066df9` (esta nota y el chequeo de actualización nativo del
+  APK, ya commiteados) y el árbol está limpio, así que van dos commits adelante de `origin/main`
+  (`588835f`) sin empujar. Falta publicar el feed con el bloque `android` de la 1.0.3 antes de que
+  el chequeo sirva en un APK repartido.
 
 El resto de este documento (clave, `core.sshCommand`, deploy key) sigue vigente tal como se
 configuró el 28-nov, incluido que la clave **de cuenta** sigue sin cargarse: si se agrega en
