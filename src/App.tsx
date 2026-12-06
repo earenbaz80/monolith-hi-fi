@@ -1681,6 +1681,7 @@ function MonolithApp() {
                                 currentTrackId={currentTrack.id}
                                 isPlaying={isPlaying}
                                 downloadingCoverIds={downloadingCoverIds}
+                                coverErrors={coverErrors}
                                 onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
                                 onSelectRecentTrack={(id, resumeAt) =>
                                   playTrackById(id, resumeAt, isPlaying)

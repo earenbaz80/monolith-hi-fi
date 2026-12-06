@@ -59,6 +59,8 @@ interface LibraryPanelProps {
   /** Ids of the favourited tracks, for the quick filter that shows them. */
   favoriteIds: string[];
   downloadingCoverIds: Set<string>;
+  /** Why a cover lookup failed, keyed by track: the row reports it in place. */
+  coverErrors: Record<string, string>;
   onSelectTrack: (trackId: string) => void;
   onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
   onClearRecentHistory: () => void;
@@ -143,6 +145,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   isPlaying,
   favoriteIds,
   downloadingCoverIds,
+  coverErrors,
   onSelectTrack,
   onSelectRecentTrack,
   onClearRecentHistory,
@@ -1138,6 +1141,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               const idx = virtualizeRows ? windowStart + rowIndex : rowIndex;
               const isCurrent = trk.id === currentTrackId;
               const isCoverDownloading = downloadingCoverIds.has(trk.id);
+              const coverError = coverErrors[trk.id];
               const isAssigning = assigningTrackId === trk.id;
 
               return (
@@ -1235,14 +1239,26 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                             text={`${trk.artist} · ${trk.album}`}
                             className="min-w-0"
                           />
-                          {/* Format and duration are readouts, not the row: on a
-                              narrow row they were eating the artist line. */}
-                          <span aria-hidden="true" className="shrink-0 @max-[430px]:hidden">
-                            ·
-                          </span>
-                          <span className="font-mono text-[10px] shrink-0 @max-[430px]:hidden">
-                            {trk.format} {trk.sampleRate}
-                          </span>
+                          {/* The readout slot doubles as the cover failure notice:
+                              same line and same 10px text, so the row keeps its
+                              height and the spinner stopping never goes silent. */}
+                          {coverError ? (
+                            <span
+                              title={coverError}
+                              className="min-w-0 truncate font-mono text-[10px] font-semibold text-[var(--error)]"
+                            >
+                              {coverError}
+                            </span>
+                          ) : (
+                            <>
+                              <span aria-hidden="true" className="shrink-0 @max-[430px]:hidden">
+                                ·
+                              </span>
+                              <span className="font-mono text-[10px] shrink-0 @max-[430px]:hidden">
+                                {trk.format} {trk.sampleRate}
+                              </span>
+                            </>
+                          )}
                           {trk.sourceMissing && (
                             <span
                               title={t.lib.missingBadgeHint}
