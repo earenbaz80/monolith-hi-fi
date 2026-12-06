@@ -31,25 +31,43 @@ binario: por eso el orden de abajo no es negociable.
 1. Crear el release `v1.0.4` (borrador primero) y subir `app-release.apk`; el
    nombre del asset tiene que ser exactamente `app-release.apk`, porque la URL del
    feed no lo elige: `.../releases/download/v1.0.4/app-release.apk`.
-2. Verificar el asset ya subido, no el archivo local:
+2. Verificar el asset ya subido, no el archivo local. Con el release en borrador
+   todavia no sirve el camino anonimo: los assets de un draft piden
+   autenticacion y la URL es `releases/download/untagged-.../app-release.apk`,
+   no la `v1.0.4` del feed, asi que un `curl` sin credenciales y
+   `npm run check:release` fallan con 404 aunque el archivo este bien. Aca se
+   verifica con `gh`, que usa la cuenta del repo:
 
    ```sh
-   curl -fsSL -o /tmp/app-release.apk \
-     https://github.com/earenbaz80/monolith-hi-fi/releases/download/v1.0.4/app-release.apk
-   sha256sum /tmp/app-release.apk   # 7374a00c…41e97
+   gh release view v1.0.4 --json assets \
+     --jq '.assets[] | {name, size, digest}'   # digest: sha256:7374a00c…41e97
+
+   gh release download v1.0.4 --pattern app-release.apk --dir /tmp/rel104
+   sha256sum /tmp/rel104/app-release.apk      # 7374a00c…41e97
+   rm -rf /tmp/rel104
    ```
 
-   O `npm run check:release`, que hace exactamente esto contra el feed del repo y
-   falla con el motivo si el asset no existe o no coincide.
+   Tienen que coincidir el `digest` del release, el `sha256sum` de la descarga y
+   el `android.sha256` de `public/version.json`.
 3. Publicar el release (quitar el borrador).
-4. Recien ahora empujar `main`: el commit lleva `public/version.json` con
+4. Recien con el asset publico, correr el guard contra el feed:
+
+   ```sh
+   npm run check:release
+   ```
+
+   Baja `android.downloadUrl` sin autenticacion, como lo va a hacer el usuario, y
+   falla con el motivo si el asset no existe o no coincide con el sha del feed.
+   Antes de publicar el release este paso no puede pasar: no es un problema del
+   asset.
+5. Recien ahora empujar `main`: el commit lleva `public/version.json` con
    `versionCode 6` y ese sha. Empujar antes deja el feed ofreciendo un asset que
    todavia no esta.
-5. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
+6. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
    `_ts`, pero la copia puede tardar igual.
-6. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
+7. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
    24 h desde el ultimo resultado guardado). Tiene que mostrar la actualizacion,
-   las notas y el sha, y bajar el archivo del punto 2.
+   las notas y el sha, y bajar el asset verificado en el paso 2.
 
 ## Por que el sha tiene que subirse junto
 
