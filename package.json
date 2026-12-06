@@ -19,6 +19,7 @@
     "test:watch": "sh scripts/run-node.sh ./node_modules/vitest/vitest.mjs",
     "check:remote-assets": "sh scripts/run-node.sh scripts/check-remote-assets.cjs",
     "check:layout": "sh scripts/run-node.sh scripts/check-layout.mjs",
+    "check:release": "sh scripts/run-node.sh scripts/check-release.mjs",
     "check:versions": "sh scripts/run-node.sh scripts/check-versions.mjs",
     "version:bump": "sh scripts/run-node.sh scripts/bump-version.mjs",
     "version:tag": "sh scripts/run-node.sh scripts/tag-version.mjs",
