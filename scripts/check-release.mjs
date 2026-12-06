@@ -7,10 +7,11 @@
  * had those bytes: a release left half-published, or re-uploaded without
  * updating the feed, offered an update and delivered a different binary. This
  * script downloads that asset and compares it with public/version.json, so the
- * answer comes before publishing instead of after.
+ * answer comes before the feed goes out instead of after.
  *
- * It is not part of `npm run verify`: a release that has not been published yet
- * would fail the chain on every push. It runs while preparing a release:
+ * It is not part of `npm run verify`: while the release is still a draft its
+ * assets are not public, so the download would fail on every push. It runs once
+ * the draft is published and before the feed is pushed to main:
  *
  *   npm run check:release
  */

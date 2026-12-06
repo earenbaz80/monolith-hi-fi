@@ -1,12 +1,22 @@
 # Publicar el 1.0.4 (pendiente)
 
-Estado al 2026-12-06: el build esta hecho y probado en el telefono, pero **no hay
-release `v1.0.4`**. El feed local (`public/version.json`) ya apunta a
-`releases/download/v1.0.4/app-release.apk` y registra su sha256, asi que la
-referencia es la correcta: lo que falta es que ese asset exista con estos bytes.
+Estado al 2026-12-06: el build esta hecho y probado en el telefono, y el release
+`v1.0.4` existe como **borrador** con `app-release.apk` ya subido y verificado
+(el digest de GitHub y la re-descarga coinciden con el sha del feed). Falta cerrar
+la verificacion de biblioteca en el Fold, publicar el release y recien despues
+empujar `main`, que hoy esta 16 commits adelante de `origin/main`. El tag `v1.0.4`
+todavia no existe y se crea antes de publicar (paso 3), porque el borrador quedo
+anotado contra `main` y publicarlo asi lo crearia en la punta remota, que sigue
+siendo el 1.0.3.
+
+El feed local (`public/version.json`) apunta a
+`releases/download/v1.0.4/app-release.apk` y registra su sha256: mientras el
+borrador no se publique esa URL devuelve 404, porque los assets de un draft no
+son publicos y GitHub los sirve bajo `untagged-...`.
 
 | | |
 |---|---|
+| release | borrador `v1.0.4`, sin tag; asset `app-release.apk` con digest `sha256:7374a00c…41e97` |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
 | bytes | 4 233 652 |
 | sha256 | `7374a00c61f862c4065afcd3635a99e082fe7630413489f298698900d21b9c17` |
@@ -28,9 +38,20 @@ binario: por eso el orden de abajo no es negociable.
 
 ## Pasos
 
-1. Crear el release `v1.0.4` (borrador primero) y subir `app-release.apk`; el
-   nombre del asset tiene que ser exactamente `app-release.apk`, porque la URL del
-   feed no lo elige: `.../releases/download/v1.0.4/app-release.apk`.
+1. El borrador `v1.0.4` ya esta creado y tiene `app-release.apk` subido. Si hay
+   que rehacerlo, se crea como borrador y se sube el APK; el nombre del asset
+   tiene que ser exactamente `app-release.apk`, porque la URL del feed no lo elige:
+   `.../releases/download/v1.0.4/app-release.apk`.
+
+   ```sh
+   gh release create v1.0.4 --draft --title "Monolith Hi-Fi 1.0.4 (Android)" \
+     --notes-file docs/release-notes-1.0.4-android.md --target main \
+     "android/app/build/outputs/apk/release/app-release.apk#app-release.apk"
+   ```
+
+   `--target main` no crea el tag: lo deja anotado contra `main`, y al publicar
+   GitHub lo crea en la punta de `main` **del remoto**, que todavia esta en el
+   1.0.3. Por eso el tag se empuja antes de publicar (paso 3).
 2. Verificar el asset ya subido, no el archivo local. Con el release en borrador
    todavia no sirve el camino anonimo: los assets de un draft piden
    autenticacion y la URL es `releases/download/untagged-.../app-release.apk`,
@@ -49,8 +70,27 @@ binario: por eso el orden de abajo no es negociable.
 
    Tienen que coincidir el `digest` del release, el `sha256sum` de la descarga y
    el `android.sha256` de `public/version.json`.
-3. Publicar el release (quitar el borrador).
-4. Recien con el asset publico, correr el guard contra el feed:
+3. Crear el tag anotado en el commit que se publica y empujarlo:
+
+   ```sh
+   git tag -a v1.0.4 -m "Monolith Hi-Fi 1.0.4" HEAD
+   git push origin refs/tags/v1.0.4
+   ```
+
+   El push sube tambien los commits del tag, pero no mueve `main`: el feed sigue
+   sirviendo el 1.0.3. `version:tag` no sirve en este orden porque exige
+   `HEAD == origin/main` y `main` se empuja recien en el paso 6, asi que el tag se
+   crea a mano en el mismo commit, con el mismo mensaje que usa el script.
+4. Publicar el release sobre ese tag (quitar el borrador):
+
+   ```sh
+   gh release edit v1.0.4 --draft=false --verify-tag
+   ```
+
+   `--verify-tag` aborta si el tag no esta en el remoto, en vez de crear uno nuevo
+   con la punta de `main`. Recien aca el asset pasa a ser publico y la URL del feed
+   deja de dar 404.
+5. Con el asset ya publico, correr el guard contra el feed:
 
    ```sh
    npm run check:release
@@ -60,12 +100,12 @@ binario: por eso el orden de abajo no es negociable.
    falla con el motivo si el asset no existe o no coincide con el sha del feed.
    Antes de publicar el release este paso no puede pasar: no es un problema del
    asset.
-5. Recien ahora empujar `main`: el commit lleva `public/version.json` con
+6. Recien ahora empujar `main`: el commit lleva `public/version.json` con
    `versionCode 6` y ese sha. Empujar antes deja el feed ofreciendo un asset que
    todavia no esta.
-6. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
+7. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
    `_ts`, pero la copia puede tardar igual.
-7. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
+8. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
    24 h desde el ultimo resultado guardado). Tiene que mostrar la actualizacion,
    las notas y el sha, y bajar el asset verificado en el paso 2.
 

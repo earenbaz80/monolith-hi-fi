@@ -236,7 +236,9 @@ try {
 // by hand from the README is where a tag ends up saying the previous version.
 console.log(`\nNotes for ${version} written to public/version.json; give them one read before committing.
 The android block carries versionCode ${build} and the release download URL; sha256 stays
-empty until the APK is signed: add it to public/version.json before pushing the release.
+empty until the APK is signed: add it to public/version.json, publish the APK as a release
+(verify its digest, then take it out of draft) and run check:release before pushing main,
+the copy the feed is served from.
 Then:
 
   bun run verify
