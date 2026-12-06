@@ -74,6 +74,7 @@ const ru: Translations = {
       downloadCover: 'Скачать обложку',
       downloadShort: 'Скачать',
       searchingShort: 'Поиск...',
+      replaceCover: 'Другая обложка',
       swipeHint: 'СВАЙП',
       carouselPrev: 'Предыдущий трек в карусели',
       carouselNext: 'Следующий трек в карусели',
@@ -145,6 +146,7 @@ const ru: Translations = {
       emptyContainerDesc: 'Добавьте треки из медиатеки через «Выбрать треки».',
       organizeLibraryTracks: 'Выбрать треки из медиатеки',
       downloadCoverInternet: 'Скачать обложку из сети',
+      replaceCover: 'Найти другую обложку',
       viewOrSearchLyrics: 'Показать или найти текст',
       organizeInLists: 'Добавить в списки',
       removeFromList: 'Убрать из',
@@ -254,6 +256,7 @@ const ru: Translations = {
     },
     err: {
       coverNotFound: 'Обложка не найдена',
+      coverNotReplaced: 'Другой обложки для этого альбома нет',
     },
     errorBoundary: {
       title: 'Интерфейс остановлен',

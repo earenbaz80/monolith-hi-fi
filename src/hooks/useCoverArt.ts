@@ -29,24 +29,33 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
   /**
    * Applies a resolved cover URL to the target track and to the tracks of the
    * same album that still have none, keeping the bytes for the local ones.
+   *
+   * `replace` is the correction path: the picture on screen is the wrong one, so
+   * the target and every track of the album still showing that same picture get
+   * the new art and the new bytes.
    */
   const applyCover = useCallback(
-    (trackToFetch: Track, coverUrl: string) => {
+    (trackToFetch: Track, coverUrl: string, options?: { replace?: boolean }) => {
+      const replace = options?.replace === true;
       setTracks((prev) =>
         prev.map((trk) => {
+          const sameAlbum =
+            !isGenericAlbum(trackToFetch.album) &&
+            trk.album.toLowerCase() === trackToFetch.album.toLowerCase();
           const matched =
             trk.id === trackToFetch.id ||
-            (!trk.coverUrl &&
-              !isGenericAlbum(trackToFetch.album) &&
-              trk.album.toLowerCase() === trackToFetch.album.toLowerCase());
+            (sameAlbum && (replace ? trk.coverUrl === trackToFetch.coverUrl : !trk.coverUrl));
           if (!matched) return trk;
+          // A blob: URL is this session's picture: revoking it before the swap
+          // drops the object instead of leaking it.
+          if (replace && trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
           if (trk.sourceType === 'file') {
             void updateLocalTrackMetadata(trk.id, {
               coverSource: 'online',
               coverRemoteUrl: coverUrl,
             });
             // Keep the bytes too: the URL alone dies without a connection.
-            void persistCoverBlob(trk.id, coverUrl);
+            void persistCoverBlob(trk.id, coverUrl, { replace });
           }
           return { ...trk, coverUrl, coverSource: 'online' };
         })
@@ -56,10 +65,12 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
   );
 
   const fetchCoverForTrack = useCallback(
-    async (trackToFetch: Track): Promise<boolean> => {
+    async (trackToFetch: Track, options?: { replace?: boolean }): Promise<boolean> => {
+      const replace = options?.replace === true;
       // A blob URL is a cover already read from the library, so its bytes are
-      // stored: downloading it again would only replace the same image.
-      if (trackToFetch.coverUrl?.startsWith('blob:')) return true;
+      // stored: downloading it again would only replace the same image. A
+      // replacement is exactly the case where it must not be kept.
+      if (!replace && trackToFetch.coverUrl?.startsWith('blob:')) return true;
 
       setDownloadingCoverIds((prev) => {
         const next = new Set(prev);
@@ -79,15 +90,26 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
           trackToFetch.title,
           trackToFetch.album
         );
-        if (cached) {
+        if (!replace && cached) {
           applyCover(trackToFetch, cached);
           return true;
+        }
+
+        // A replacement must not hand back the picture being replaced, whether
+        // it came from the cache or straight from the lookup.
+        const excludeUrls: string[] = [];
+        if (replace) {
+          if (trackToFetch.coverUrl && /^https?:/i.test(trackToFetch.coverUrl)) {
+            excludeUrls.push(trackToFetch.coverUrl);
+          }
+          if (cached) excludeUrls.push(cached);
         }
 
         const result = await searchOnlineCoverArt({
           title: trackToFetch.title,
           artist: trackToFetch.artist,
           album: trackToFetch.album,
+          excludeUrls,
         });
 
         if (result?.coverUrl) {
@@ -97,13 +119,13 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
             result.coverUrl,
             trackToFetch.album
           );
-          applyCover(trackToFetch, result.coverUrl);
+          applyCover(trackToFetch, result.coverUrl, { replace });
           return true;
         }
 
         setCoverErrors((prev) => ({
           ...prev,
-          [trackToFetch.id]: t.err.coverNotFound,
+          [trackToFetch.id]: replace ? t.err.coverNotReplaced : t.err.coverNotFound,
         }));
         return false;
       } finally {
@@ -114,7 +136,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
         });
       }
     },
-    [applyCover, t.err.coverNotFound]
+    [applyCover, t.err.coverNotFound, t.err.coverNotReplaced]
   );
 
   const handleDownloadTrackCover = useCallback(
@@ -122,6 +144,19 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
       const target = tracks.find((t) => t.id === trackId);
       if (!target || downloadingCoverIds.has(trackId)) return;
       void fetchCoverForTrack(target);
+    },
+    [downloadingCoverIds, fetchCoverForTrack, tracks]
+  );
+
+  /**
+   * Replaces a cover the listener says is not the artist's or the album's:
+   * ignores what is stored, asks for a different picture and rewrites the bytes.
+   */
+  const handleReplaceTrackCover = useCallback(
+    (trackId: string) => {
+      const target = tracks.find((t) => t.id === trackId);
+      if (!target || downloadingCoverIds.has(trackId)) return;
+      void fetchCoverForTrack(target, { replace: true });
     },
     [downloadingCoverIds, fetchCoverForTrack, tracks]
   );
@@ -145,6 +180,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
     coverErrors,
     fetchCoverForTrack,
     handleDownloadTrackCover,
+    handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
   };
 }

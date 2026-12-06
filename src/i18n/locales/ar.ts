@@ -74,6 +74,7 @@ const ar: Translations = {
       downloadCover: 'تنزيل الغلاف',
       downloadShort: 'تنزيل',
       searchingShort: 'بحث...',
+      replaceCover: 'غلاف آخر',
       swipeHint: 'اسحب',
       carouselPrev: 'السابق في العرض',
       carouselNext: 'التالي في العرض',
@@ -145,6 +146,7 @@ const ar: Translations = {
       emptyContainerDesc: 'أضف مسارات من مكتبتك باستخدام «تنظيم المسارات».',
       organizeLibraryTracks: 'تنظيم مسارات المكتبة',
       downloadCoverInternet: 'تنزيل الغلاف من الإنترنت',
+      replaceCover: 'ابحث عن غلاف آخر',
       viewOrSearchLyrics: 'عرض أو بحث الكلمات',
       organizeInLists: 'إضافة إلى القوائم',
       removeFromList: 'إزالة من',
@@ -254,6 +256,7 @@ const ar: Translations = {
     },
     err: {
       coverNotFound: 'لم يتم العثور على الغلاف',
+      coverNotReplaced: 'لا يوجد غلاف آخر لهذا الألبوم',
     },
     errorBoundary: {
       title: 'توقف العرض',

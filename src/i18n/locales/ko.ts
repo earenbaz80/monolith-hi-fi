@@ -74,6 +74,7 @@ const ko: Translations = {
       downloadCover: '커버 다운로드',
       downloadShort: '다운로드',
       searchingShort: '검색 중...',
+      replaceCover: '다른 커버',
       swipeHint: '밀기',
       carouselPrev: '캐러셀 이전 트랙',
       carouselNext: '캐러셀 다음 트랙',
@@ -145,6 +146,7 @@ const ko: Translations = {
       emptyContainerDesc: '«트랙 구성»을 눌러 라이브러리 곡을 추가하세요.',
       organizeLibraryTracks: '라이브러리 트랙 구성',
       downloadCoverInternet: '인터넷에서 커버 받기',
+      replaceCover: '다른 커버 찾기',
       viewOrSearchLyrics: '가사 보기 또는 검색',
       organizeInLists: '재생목록에 추가',
       removeFromList: '제거:',
@@ -254,6 +256,7 @@ const ko: Translations = {
     },
     err: {
       coverNotFound: '커버를 찾을 수 없음',
+      coverNotReplaced: '이 앨범의 다른 커버를 찾지 못했습니다',
     },
     errorBoundary: {
       title: '인터페이스가 멈췄습니다',

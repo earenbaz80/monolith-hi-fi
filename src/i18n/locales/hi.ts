@@ -74,6 +74,7 @@ const hi: Translations = {
       downloadCover: 'कवर डाउनलोड',
       downloadShort: 'डाउनलोड',
       searchingShort: 'खोज रहे...',
+      replaceCover: 'दूसरा कवर',
       swipeHint: 'स्वाइप',
       carouselPrev: 'कैरोसेल पिछला ट्रैक',
       carouselNext: 'कैरोसेल अगला ट्रैक',
@@ -145,6 +146,7 @@ const hi: Translations = {
       emptyContainerDesc: '«ट्रैक व्यवस्थित करें» से अपनी लाइब्रेरी के गाने जोड़ें।',
       organizeLibraryTracks: 'लाइब्रेरी ट्रैक जोड़ें',
       downloadCoverInternet: 'इंटरनेट से कवर डाउनलोड करें',
+      replaceCover: 'दूसरा कवर खोजें',
       viewOrSearchLyrics: 'बोल देखें या खोजें',
       organizeInLists: 'सूची में जोड़ें',
       removeFromList: 'हटाएं:',
@@ -254,6 +256,7 @@ const hi: Translations = {
     },
     err: {
       coverNotFound: 'कवर नहीं मिला',
+      coverNotReplaced: 'इस एल्बम का दूसरा कवर नहीं मिला',
     },
     errorBoundary: {
       title: 'इंटरफ़ेस रुक गया',

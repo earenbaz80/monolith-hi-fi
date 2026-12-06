@@ -74,6 +74,7 @@ const es: Translations = {
       downloadCover: 'Descargar carátula',
       downloadShort: 'Descargar',
       searchingShort: 'Buscando...',
+      replaceCover: 'Otra carátula',
       swipeHint: 'DESLIZA',
       carouselPrev: 'Pista anterior en carrusel',
       carouselNext: 'Siguiente pista en carrusel',
@@ -145,6 +146,7 @@ const es: Translations = {
       emptyContainerDesc: 'Añade pistas existentes de tu biblioteca o usa «Organizar pistas» para armar esta lista.',
       organizeLibraryTracks: 'Organizar pistas de la biblioteca',
       downloadCoverInternet: 'Descargar carátula de internet',
+      replaceCover: 'Buscar otra carátula',
       viewOrSearchLyrics: 'Ver o buscar letra',
       organizeInLists: 'Organizar en listas',
       removeFromList: 'Quitar de',
@@ -254,6 +256,7 @@ const es: Translations = {
     },
     err: {
       coverNotFound: 'No se encontró carátula',
+      coverNotReplaced: 'No hay otra carátula para este álbum',
     },
     errorBoundary: {
       title: 'La interfaz se detuvo',

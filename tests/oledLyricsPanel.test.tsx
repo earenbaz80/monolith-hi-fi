@@ -50,6 +50,7 @@ function renderPanel(onOpenLyricsApp?: () => void) {
       onSeek={() => {}}
       onToggleLyrics={() => {}}
       onDownloadCover={() => {}}
+      onReplaceCover={() => {}}
       onSearchLyrics={() => {}}
       onOpenLyricsApp={onOpenLyricsApp}
       onSelectTrack={() => {}}
@@ -58,6 +59,71 @@ function renderPanel(onOpenLyricsApp?: () => void) {
     />
   );
 }
+
+/** The deck itself, with the lyrics panel closed: the cover and the strip. */
+function renderDeck(budsBattery?: { left: number | null; right: number | null; caseBattery: number | null }) {
+  return render(
+    <CyberOledScreen
+      track={track}
+      queueTracks={[track]}
+      libraryTracks={[track]}
+      isPlaying={false}
+      currentTime={0}
+      duration={track.duration}
+      gainMode="HIGH"
+      pureDirect={false}
+      analogWarmth={false}
+      autoGain={false}
+      autoGainTrimDb={0}
+      actualSampleRate={48000}
+      requestedSampleRate={48000}
+      outputLabel={null}
+      rateChangePending={false}
+      showLyrics={false}
+      lyricsLoading={false}
+      lyricsError={null}
+      coverLoading={false}
+      coverError={null}
+      onSeek={() => {}}
+      onToggleLyrics={() => {}}
+      onDownloadCover={() => {}}
+      onReplaceCover={() => {}}
+      onSearchLyrics={() => {}}
+      onSelectTrack={() => {}}
+      onStepTrack={() => {}}
+      onOpenAlbum={() => {}}
+      budsBattery={budsBattery ?? null}
+    />
+  );
+}
+
+describe('OLED deck telemetry strip', () => {
+  afterEach(cleanup);
+
+  it('reads both buds in the strip and keeps the full detail in the title', () => {
+    renderDeck({ left: 82, right: 41, caseBattery: 97 });
+    const readout = screen.getByLabelText('L 82% · R 41% · Case 97%');
+    // A single number never said which earbud was low: both must be on the line.
+    expect(readout.textContent).toContain('L 82');
+    expect(readout.textContent).toContain('R 41');
+    expect(readout.textContent).not.toContain('Case');
+  });
+
+  it('keeps the line when only one bud reports, marking the silent one', () => {
+    renderDeck({ left: 78, right: null, caseBattery: 90 });
+    const readout = screen.getByLabelText('L 78% · R —% · Case 90%');
+    expect(readout.textContent).toContain('L 78');
+    expect(readout.textContent).toContain('R —');
+  });
+
+  it('falls back to the case when the buds do not report and stays empty without battery', () => {
+    const { unmount } = renderDeck({ left: null, right: null, caseBattery: 64 });
+    expect(screen.getByLabelText('L —% · R —% · Case 64%').textContent).toContain('Case 64');
+    unmount();
+    renderDeck();
+    expect(screen.queryByLabelText(/Case/)).toBeNull();
+  });
+});
 
 describe('OLED lyrics panel with no lyrics', () => {
   afterEach(cleanup);

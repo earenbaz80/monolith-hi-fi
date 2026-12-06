@@ -10,9 +10,15 @@ import { hasLocalTrackCover, saveLocalTrackCover } from './localLibraryDb';
  *
  * The stored check runs before the fetch: a track that already has bytes keeps
  * them, so asking for its cover again costs a database read, not a download.
+ * `replace` is the opposite case — the picture stored is the wrong one — and
+ * then the new bytes overwrite the old entry.
  */
-export async function persistCoverBlob(trackId: string, remoteUrl: string): Promise<boolean> {
-  if (await hasLocalTrackCover(trackId)) return true;
+export async function persistCoverBlob(
+  trackId: string,
+  remoteUrl: string,
+  options?: { replace?: boolean },
+): Promise<boolean> {
+  if (!options?.replace && (await hasLocalTrackCover(trackId))) return true;
   const blob = await downloadCoverBlob(remoteUrl);
   if (!blob) return false;
   return saveLocalTrackCover(trackId, blob);

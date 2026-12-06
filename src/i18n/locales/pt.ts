@@ -74,6 +74,7 @@ const pt: Translations = {
       downloadCover: 'Baixar capa',
       downloadShort: 'Baixar',
       searchingShort: 'Buscando...',
+      replaceCover: 'Outra capa',
       swipeHint: 'DESLIZE',
       carouselPrev: 'Faixa anterior no carrossel',
       carouselNext: 'Próxima faixa no carrossel',
@@ -145,6 +146,7 @@ const pt: Translations = {
       emptyContainerDesc: 'Adicione faixas existentes da biblioteca usando «Organizar faixas».',
       organizeLibraryTracks: 'Organizar faixas da biblioteca',
       downloadCoverInternet: 'Baixar capa da internet',
+      replaceCover: 'Procurar outra capa',
       viewOrSearchLyrics: 'Ver ou buscar letra',
       organizeInLists: 'Organizar em listas',
       removeFromList: 'Remover de',
@@ -254,6 +256,7 @@ const pt: Translations = {
     },
     err: {
       coverNotFound: 'Capa não encontrada',
+      coverNotReplaced: 'Não há outra capa para este álbum',
     },
     errorBoundary: {
       title: 'A interface parou',

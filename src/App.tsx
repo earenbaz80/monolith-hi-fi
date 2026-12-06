@@ -630,6 +630,7 @@ function MonolithApp() {
     isBatchDownloadingCovers,
     coverErrors,
     handleDownloadTrackCover,
+    handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
     revealLocalCovers,
     lyricsLoadingIds,
@@ -1526,6 +1527,8 @@ function MonolithApp() {
                       onSeek={handleSeek}
                       onToggleLyrics={handleToggleLyrics}
                       onDownloadCover={() => handleDownloadTrackCover(currentTrack.id)}
+                      onReplaceCover={() => handleReplaceTrackCover(currentTrack.id)}
+                      budsBattery={buds.battery}
                       onSearchLyrics={(artist, title) =>
                         void fetchLyricsForTrack(currentTrack, artist, title)
                       }
@@ -1693,6 +1696,7 @@ function MonolithApp() {
                                 onAddLibraryFolder={() => void handleAddLibraryFolder()}
                                 onRemoveTrack={handleRemoveTrack}
                                 onDownloadTrackCover={handleDownloadTrackCover}
+                                onReplaceTrackCover={handleReplaceTrackCover}
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 onRevealCovers={revealLocalCovers}
                                 onPlayNext={handlePlayNext}

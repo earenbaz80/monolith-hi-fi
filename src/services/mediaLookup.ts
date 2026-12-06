@@ -180,11 +180,23 @@ async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response
   }
 }
 
+/** Covers compare by URL without the query string a CDN may append. */
+function coverUrlKey(url: string): string {
+  return url.split('?')[0].toLowerCase();
+}
+
 export async function searchOnlineCoverArt(params: {
   title: string;
   artist?: string;
   album?: string;
+  /**
+   * URLs to skip. Asking again for a cover that turned out to be the wrong one
+   * passes the current picture here so the next candidate, not the same hit,
+   * comes back.
+   */
+  excludeUrls?: string[];
 }): Promise<OnlineCoverResult | null> {
+  const excluded = new Set((params.excludeUrls ?? []).map(coverUrlKey));
   const cleanTitle = sanitizeSearchText(params.title);
   const cleanArtist = isGenericArtist(params.artist)
     ? ''
@@ -219,14 +231,16 @@ export async function searchOnlineCoverArt(params: {
             artistName?: string;
           }>;
         };
-        const hit = data.results?.find((item) => Boolean(item.artworkUrl100));
-        if (hit?.artworkUrl100 && hit.artworkUrl100.startsWith('https://')) {
-          const highRes = hit.artworkUrl100.replace(/100x100bb/i, '600x600bb');
+        for (const item of data.results ?? []) {
+          const artwork = item.artworkUrl100;
+          if (!artwork || !artwork.startsWith('https://')) continue;
+          const highRes = artwork.replace(/100x100bb/i, '600x600bb');
+          if (excluded.has(coverUrlKey(highRes)) || excluded.has(coverUrlKey(artwork))) continue;
           return {
             coverUrl: highRes,
             source: 'iTunes',
-            matchedAlbum: hit.collectionName,
-            matchedArtist: hit.artistName,
+            matchedAlbum: item.collectionName,
+            matchedArtist: item.artistName,
           };
         }
       }
@@ -257,7 +271,7 @@ export async function searchOnlineCoverArt(params: {
             `https://coverartarchive.org/release/${encodeURIComponent(rel.id)}/front-500`,
             6000
           );
-          if (artRes.ok && artRes.url.startsWith('https://')) {
+          if (artRes.ok && artRes.url.startsWith('https://') && !excluded.has(coverUrlKey(artRes.url))) {
             return {
               coverUrl: artRes.url,
               source: 'Cover Art Archive',

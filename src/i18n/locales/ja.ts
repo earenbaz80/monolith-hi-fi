@@ -74,6 +74,7 @@ const ja: Translations = {
       downloadCover: 'カバー取得',
       downloadShort: '取得',
       searchingShort: '検索中...',
+      replaceCover: '別のカバー',
       swipeHint: 'スワイプ',
       carouselPrev: '前のジャケットへ',
       carouselNext: '次のジャケットへ',
@@ -145,6 +146,7 @@ const ja: Translations = {
       emptyContainerDesc: '「曲を整理」からライブラリ内の曲を追加できます。',
       organizeLibraryTracks: 'ライブラリから曲を選ぶ',
       downloadCoverInternet: 'オンラインでカバー取得',
+      replaceCover: '別のカバーを検索',
       viewOrSearchLyrics: '歌詞を表示・検索',
       organizeInLists: 'リストに追加',
       removeFromList: 'リストから外す：',
@@ -254,6 +256,7 @@ const ja: Translations = {
     },
     err: {
       coverNotFound: 'カバーが見つかりません',
+      coverNotReplaced: 'このアルバムの別カバーが見つかりません',
     },
     errorBoundary: {
       title: '画面が停止しました',

@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  BatteryFull,
+  BatteryLow,
+  BatteryMedium,
   Box,
   ChevronDown,
   ChevronLeft,
@@ -12,9 +15,11 @@ import {
   ListMusic,
   Loader2,
   MoonStar,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-react';
+import type { BudsBattery } from '../services/budsProtocol';
 import { GainMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
@@ -83,6 +88,13 @@ interface CyberOledScreenProps {
   onSeek: (seconds: number) => void;
   onToggleLyrics: () => void;
   onDownloadCover: () => void;
+  /** Asks for a different picture when the cover on screen is the wrong one. */
+  onReplaceCover: () => void;
+  /**
+   * Battery of the paired earbuds, when they report it. The telemetry strip is
+   * the one place on the deck that always has room for one more short readout.
+   */
+  budsBattery?: BudsBattery | null;
   onSearchLyrics: (artist: string, title: string) => void;
   /** Opens the configured lyrics app; absent when none is configured. */
   onOpenLyricsApp?: () => void;
@@ -121,6 +133,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   onSeek,
   onToggleLyrics,
   onDownloadCover,
+  onReplaceCover,
+  budsBattery = null,
   onSearchLyrics,
   onOpenLyricsApp,
   onSelectTrack,
@@ -400,6 +414,35 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
   // the readout into a third row, which the carousel then had to pay for. The
   // classic view has no strip to print them in, so it takes the compact pair
   // for the chamber's bottom-right corner: icon only, no labels.
+  /**
+   * One short readout for the earbuds: both buds, because a single number never
+   * says which earbud is the low one. The case is only the fallback for a pair
+   * that reports nothing while sitting in it. The glyph follows the weakest bud.
+   */
+  const budsReadout = (() => {
+    if (!budsBattery) return null;
+    const { left, right, caseBattery } = budsBattery;
+    const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
+    const reported = [left, right].filter((value): value is number => typeof value === 'number');
+    if (reported.length === 0 && typeof caseBattery !== 'number') return null;
+
+    const text =
+      reported.length > 0
+        ? `${t.settings.budsLeft} ${left === null ? '—' : clamp(left)} · ${t.settings.budsRight} ${
+            right === null ? '—' : clamp(right)
+          }`
+        : `${t.settings.budsCase} ${clamp(caseBattery as number)}`;
+    const weakest =
+      reported.length > 0 ? Math.min(...reported.map(clamp)) : clamp(caseBattery as number);
+    const Icon = weakest >= 65 ? BatteryFull : weakest >= 25 ? BatteryMedium : BatteryLow;
+    const detail = [
+      `${t.settings.budsLeft} ${left ?? '—'}%`,
+      `${t.settings.budsRight} ${right ?? '—'}%`,
+      `${t.settings.budsCase} ${caseBattery ?? '—'}%`,
+    ].join(' · ');
+    return { text, Icon, title: detail };
+  })();
+
   const renderOledToggles = (compact = false) => (
     <>
       {cycleDeepOled && (
@@ -953,6 +996,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                         }}
                       >
                         {itemHasCover ? (
+                          <>
                           <img
                             src={item.coverUrl}
                             alt={`${t.oled.coverAlt} ${item.title} — ${item.album}`}
@@ -963,6 +1007,33 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                               deepOledActive ? 'opacity-85' : ''
                             }`}
                           />
+                          {/* A cover already exists: this asks for another one
+                              instead of fetching the first hit again. */}
+                          {isCenter && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onReplaceCover();
+                              }}
+                              disabled={coverLoading}
+                              title={t.oled.replaceCover}
+                              aria-label={t.oled.replaceCover}
+                              className="absolute top-1.5 right-1.5 z-10 p-1.5 rounded-md bg-black/60 border border-white/25 text-white/80 hover:text-white hover:bg-black/80 disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              {coverLoading ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <RefreshCw className="w-3 h-3" />
+                              )}
+                            </button>
+                          )}
+                          {isCenter && coverError && (
+                            <span className="absolute bottom-1 left-1.5 z-10 max-w-[calc(100%-12px)] truncate rounded bg-black/70 px-1.5 py-0.5 text-[8px] text-neutral-300">
+                              {coverError}
+                            </span>
+                          )}
+                          </>
                         ) : (
                           <div
                             className={`w-full h-full flex flex-col items-center justify-center p-2 text-center pb-6 ${
@@ -1119,17 +1190,33 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                   used to head this row; it said nothing the sheet below does
                   not, and the label now owns the whole left end. */}
               <div className="@container shrink-0 flex items-center justify-between gap-[8px] px-[4px] pt-1.5 border-t border-white/10 overflow-hidden">
-                <div className="flex flex-1 items-center min-w-0">
+                <div className="flex flex-1 items-center min-w-0 gap-[6px]">
+                  {budsReadout && (
+                    <span
+                      title={budsReadout.title}
+                      aria-label={budsReadout.title}
+                      className="inline-flex items-center gap-[4px] shrink-0 whitespace-nowrap font-mono text-[9px] tabular-nums text-[var(--signal)]"
+                    >
+                      <budsReadout.Icon className="w-[12px] h-[12px] shrink-0" />
+                      <span className="whitespace-nowrap">{budsReadout.text}</span>
+                    </span>
+                  )}
                   {/* The label is the row's only give: without min-w-0 + truncate
                       it kept its intrinsic width, overflowed and printed its
-                      glyphs on top of the queue counter ("DIRECT BYPAS016"). */}
-                  <span className="min-w-0 truncate font-mono text-[9px] text-[var(--signal)]">
-                    {pureDirect
-                      ? t.oled.directBypass
-                      : analogWarmth
-                        ? t.oled.analogWarmth
-                        : t.oled.tenBandDsp}
-                  </span>
+                      glyphs on top of the queue counter ("DIRECT BYPAS016").
+                      A width breakpoint was the wrong tool for that: the deck on
+                      a Fold is narrower than any threshold worth guessing, so the
+                      label simply steps aside whenever the buds report battery
+                      and the readout takes the row. */}
+                  {!budsReadout && (
+                    <span className="min-w-0 truncate font-mono text-[9px] text-[var(--signal)]">
+                      {pureDirect
+                        ? t.oled.directBypass
+                        : analogWarmth
+                          ? t.oled.analogWarmth
+                          : t.oled.tenBandDsp}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-[8px] shrink-0">

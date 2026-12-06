@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTrackCacheKey,
   isGenericAlbum,
   isGenericArtist,
   sanitizeSearchText,
+  searchOnlineCoverArt,
 } from '../src/services/mediaLookup';
 
 describe('sanitizeSearchText', () => {
@@ -36,5 +38,58 @@ describe('buildTrackCacheKey', () => {
     expect(buildTrackCacheKey('Kenji Sato', 'Tokyo Overcast (Official)')).toBe(
       'kenji sato::tokyo overcast'
     );
+  });
+});
+
+describe('searchOnlineCoverArt', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const artwork = (slug: string) => ({
+    artworkUrl100: `https://itunes.example/${slug}/100x100bb.jpg`,
+    collectionName: 'Album',
+    artistName: 'Artist',
+  });
+
+  const respondWith = (results: unknown[]) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        url: 'https://itunes.example/search',
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ results }),
+      }) as unknown as Response)
+    );
+  };
+
+  it('returns the first candidate when nothing is excluded', async () => {
+    respondWith([artwork('wrong'), artwork('right')]);
+    const result = await searchOnlineCoverArt({ title: 'Song', artist: 'Artist', album: 'Album' });
+    expect(result?.coverUrl).toBe('https://itunes.example/wrong/600x600bb.jpg');
+  });
+
+  it('skips the cover being replaced and answers with the next one', async () => {
+    respondWith([artwork('wrong'), artwork('right')]);
+    const result = await searchOnlineCoverArt({
+      title: 'Song',
+      artist: 'Artist',
+      album: 'Album',
+      excludeUrls: ['https://itunes.example/wrong/600x600bb.jpg'],
+    });
+    expect(result?.coverUrl).toBe('https://itunes.example/right/600x600bb.jpg');
+  });
+
+  it('returns null when every candidate is the excluded one', async () => {
+    respondWith([artwork('wrong')]);
+    await expect(
+      searchOnlineCoverArt({
+        title: 'Song',
+        artist: 'Artist',
+        album: 'Album',
+        excludeUrls: ['https://itunes.example/wrong/600x600bb.jpg'],
+      })
+    ).resolves.toBeNull();
   });
 });

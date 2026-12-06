@@ -74,6 +74,7 @@ const fr: Translations = {
       downloadCover: 'Télécharger pochette',
       downloadShort: 'Télécharger',
       searchingShort: 'Recherche...',
+      replaceCover: 'Autre pochette',
       swipeHint: 'GLISSER',
       carouselPrev: 'Piste précédente',
       carouselNext: 'Piste suivante',
@@ -145,6 +146,7 @@ const fr: Translations = {
       emptyContainerDesc: 'Ajoutez des pistes existantes ou utilisez « Organiser les pistes ».',
       organizeLibraryTracks: 'Organiser les pistes',
       downloadCoverInternet: 'Télécharger la pochette',
+      replaceCover: 'Chercher une autre pochette',
       viewOrSearchLyrics: 'Voir ou chercher les paroles',
       organizeInLists: 'Ajouter aux listes',
       removeFromList: 'Retirer de',
@@ -254,6 +256,7 @@ const fr: Translations = {
     },
     err: {
       coverNotFound: 'Pochette introuvable',
+      coverNotReplaced: 'Aucune autre pochette pour cet album',
     },
     errorBoundary: {
       title: 'L\'interface s\'est arrêtée',

@@ -74,6 +74,7 @@ const de: Translations = {
       downloadCover: 'Cover laden',
       downloadShort: 'Laden',
       searchingShort: 'Suche...',
+      replaceCover: 'Anderes Cover',
       swipeHint: 'WISCHEN',
       carouselPrev: 'Vorheriges Cover im Karussell',
       carouselNext: 'Nächstes Cover im Karussell',
@@ -145,6 +146,7 @@ const de: Translations = {
       emptyContainerDesc: 'Füge Titel aus der Mediathek über „Titel verwalten“ hinzu.',
       organizeLibraryTracks: 'Mediathek-Titel verwalten',
       downloadCoverInternet: 'Cover online laden',
+      replaceCover: 'Anderes Cover suchen',
       viewOrSearchLyrics: 'Liedtext anzeigen oder suchen',
       organizeInLists: 'Zu Listen hinzufügen',
       removeFromList: 'Entfernen aus',
@@ -254,6 +256,7 @@ const de: Translations = {
     },
     err: {
       coverNotFound: 'Kein Cover gefunden',
+      coverNotReplaced: 'Kein anderes Cover für dieses Album gefunden',
     },
     errorBoundary: {
       title: 'Die Oberfläche wurde angehalten',

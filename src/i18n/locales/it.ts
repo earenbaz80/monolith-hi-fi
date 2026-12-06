@@ -74,6 +74,7 @@ const it: Translations = {
       downloadCover: 'Scarica copertina',
       downloadShort: 'Scarica',
       searchingShort: 'Ricerca...',
+      replaceCover: 'Altra copertina',
       swipeHint: 'SCORRI',
       carouselPrev: 'Brano precedente',
       carouselNext: 'Brano successivo',
@@ -145,6 +146,7 @@ const it: Translations = {
       emptyContainerDesc: 'Aggiungi brani dalla libreria con «Organizza brani».',
       organizeLibraryTracks: 'Organizza brani della libreria',
       downloadCoverInternet: 'Scarica copertina online',
+      replaceCover: 'Cerca un\'altra copertina',
       viewOrSearchLyrics: 'Mostra o cerca testo',
       organizeInLists: 'Aggiungi alle playlist',
       removeFromList: 'Rimuovi da',
@@ -254,6 +256,7 @@ const it: Translations = {
     },
     err: {
       coverNotFound: 'Copertina non trovata',
+      coverNotReplaced: 'Nessun\'altra copertina per questo album',
     },
     errorBoundary: {
       title: 'L\'interfaccia si è fermata',

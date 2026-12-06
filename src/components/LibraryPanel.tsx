@@ -17,6 +17,7 @@ import {
   Loader2,
   Pencil,
   Play,
+  RefreshCw,
   Search,
   Plus,
   RotateCcw,
@@ -76,6 +77,8 @@ interface LibraryPanelProps {
   onAddLibraryFolder: () => void;
   onRemoveTrack: (trackId: string) => void;
   onDownloadTrackCover: (trackId: string) => void;
+  /** Looks up a different cover for a track whose art is the wrong one. */
+  onReplaceTrackCover: (trackId: string) => void;
   onOpenTrackLyrics: (trackId: string) => void;
   /** Puts the track right after the one playing. */
   onPlayNext: (trackId: string) => void;
@@ -153,6 +156,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onAddLibraryFolder,
   onRemoveTrack,
   onDownloadTrackCover,
+  onReplaceTrackCover,
   onOpenTrackLyrics,
   onRevealCovers,
   onPlayNext,
@@ -1252,26 +1256,33 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     </button>
 
                     <div className="flex items-center gap-[4px] shrink-0">
-                      {!trk.coverUrl && (
-                        <button
-                          type="button"
-                          onClick={() => onDownloadTrackCover(trk.id)}
-                          disabled={isCoverDownloading}
-                          title={t.lib.downloadCoverInternet}
-                          aria-label={`${t.lib.downloadCoverInternet}: ${trk.title}`}
-                          className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
-                            isCurrent
-                              ? 'text-[var(--signal)] hover:bg-white/10'
-                              : 'text-[var(--signal)] hover:bg-[var(--signal)]/10'
-                          }`}
-                        >
-                          {isCoverDownloading ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <CloudDownload className="w-[14px] h-[14px]" />
-                          )}
-                        </button>
-                      )}
+                      {/* The same button covers both cases: a track without art
+                          fetches one, a track with the wrong art asks for another
+                          and replaces the stored bytes. */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          trk.coverUrl
+                            ? onReplaceTrackCover(trk.id)
+                            : onDownloadTrackCover(trk.id)
+                        }
+                        disabled={isCoverDownloading}
+                        title={trk.coverUrl ? t.lib.replaceCover : t.lib.downloadCoverInternet}
+                        aria-label={`${trk.coverUrl ? t.lib.replaceCover : t.lib.downloadCoverInternet}: ${trk.title}`}
+                        className={`p-[6px] rounded-lg transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'text-[var(--signal)] hover:bg-white/10'
+                            : 'text-[var(--signal)] hover:bg-[var(--signal)]/10'
+                        }`}
+                      >
+                        {isCoverDownloading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : trk.coverUrl ? (
+                          <RefreshCw className="w-[14px] h-[14px]" />
+                        ) : (
+                          <CloudDownload className="w-[14px] h-[14px]" />
+                        )}
+                      </button>
 
                       <button
                         type="button"

@@ -74,6 +74,7 @@ const en: Translations = {
       downloadCover: 'Download cover',
       downloadShort: 'Download',
       searchingShort: 'Searching...',
+      replaceCover: 'Another cover',
       swipeHint: 'SWIPE',
       carouselPrev: 'Previous track in carousel',
       carouselNext: 'Next track in carousel',
@@ -145,6 +146,7 @@ const en: Translations = {
       emptyContainerDesc: 'Add existing tracks from your library or use "Organize tracks" to populate it.',
       organizeLibraryTracks: 'Organize library tracks',
       downloadCoverInternet: 'Download cover online',
+      replaceCover: 'Search another cover',
       viewOrSearchLyrics: 'View or search lyrics',
       organizeInLists: 'Add to playlists',
       removeFromList: 'Remove from',
@@ -254,6 +256,7 @@ const en: Translations = {
     },
     err: {
       coverNotFound: 'Cover art not found',
+      coverNotReplaced: 'No other cover found for this album',
     },
     errorBoundary: {
       title: 'The interface stopped',

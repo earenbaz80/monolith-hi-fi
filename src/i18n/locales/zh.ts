@@ -74,6 +74,7 @@ const zh: Translations = {
       downloadCover: '下载封面',
       downloadShort: '下载',
       searchingShort: '搜索中...',
+      replaceCover: '其他封面',
       swipeHint: '滑动',
       carouselPrev: '轮播上一首',
       carouselNext: '轮播下一首',
@@ -145,6 +146,7 @@ const zh: Translations = {
       emptyContainerDesc: '点击「管理曲目」从曲库中添加歌曲。',
       organizeLibraryTracks: '从曲库选择曲目',
       downloadCoverInternet: '在线下载封面',
+      replaceCover: '搜索其他封面',
       viewOrSearchLyrics: '查看或搜索歌词',
       organizeInLists: '添加到列表',
       removeFromList: '移出',
@@ -254,6 +256,7 @@ const zh: Translations = {
     },
     err: {
       coverNotFound: '未找到封面',
+      coverNotReplaced: '未找到这张专辑的其他封面',
     },
     errorBoundary: {
       title: '界面已停止',

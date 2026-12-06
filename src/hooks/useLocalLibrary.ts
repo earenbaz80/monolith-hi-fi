@@ -295,6 +295,7 @@ export function useLocalLibrary({
     coverErrors,
     fetchCoverForTrack,
     handleDownloadTrackCover,
+    handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
   } = useCoverArt({ tracks, setTracks });
 
@@ -2227,6 +2228,7 @@ export function useLocalLibrary({
     isBatchDownloadingCovers,
     coverErrors,
     handleDownloadTrackCover,
+    handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
     revealLocalCovers,
     lyricsLoadingIds,

@@ -111,6 +111,7 @@ export interface Translations {
     downloadCover: string;
     downloadShort: string;
     searchingShort: string;
+    replaceCover: string;
     swipeHint: string;
     carouselPrev: string;
     carouselNext: string;
@@ -167,6 +168,7 @@ export interface Translations {
     emptyContainerDesc: string;
     organizeLibraryTracks: string;
     downloadCoverInternet: string;
+    replaceCover: string;
     viewOrSearchLyrics: string;
     organizeInLists: string;
     removeFromList: string;
@@ -293,6 +295,7 @@ export interface Translations {
   };
   err: {
     coverNotFound: string;
+    coverNotReplaced: string;
   };
   /**
    * Rendered by the last-resort error boundary, which lives above the language
