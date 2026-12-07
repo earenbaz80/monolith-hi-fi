@@ -180,8 +180,6 @@ interface SettingsModalProps {
   statusBarVisible: boolean;
   onToggleStatusBar: () => void;
   statusBarOptionAvailable: boolean;
-  dockFloatingBevels: boolean;
-  onToggleDockFloatingBevels: () => void;
   oledDepthMode: boolean;
   onToggleOledDepthMode: () => void;
   gainMode: GainMode;
@@ -290,8 +288,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   statusBarVisible,
   onToggleStatusBar,
   statusBarOptionAvailable,
-  dockFloatingBevels,
-  onToggleDockFloatingBevels,
   oledDepthMode,
   onToggleOledDepthMode,
   gainMode,
@@ -796,36 +792,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                       hapticFeedback
-                        ? dir === 'rtl'
-                          ? '-translate-x-5'
-                          : 'translate-x-5'
-                        : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Floating Dock Icons Toggle */}
-              <div className="py-3.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold">{t.settings.dockFloatingLabel}</div>
-                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    {t.settings.dockFloatingDesc}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={dockFloatingBevels}
-                  aria-label={t.settings.dockFloatingLabel}
-                  onClick={onToggleDockFloatingBevels}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-                    dockFloatingBevels ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
-                      dockFloatingBevels
                         ? dir === 'rtl'
                           ? '-translate-x-5'
                           : 'translate-x-5'

@@ -314,8 +314,6 @@ const it: Translations = {
       hapticFeedbackDesc: 'Impulso tattile discreto alla pressione dei comandi',
       statusBarLabel: 'Mostra barra di stato',
       statusBarDesc: 'Mantiene visibili ora, batteria e notifiche del telefono sopra l\'app',
-      dockFloatingLabel: 'Icone dock fluttuanti',
-      dockFloatingDesc: 'Mostra i pulsanti del dock come icone fluttuanti trasparenti con ombra',
       oledDepthLabel: 'Modalità Profondità OLED',
       oledDepthDesc: 'Attiva un effetto a strato fluttuante con ombre più profonde',
       lyricsAppTitle: 'App dei testi',

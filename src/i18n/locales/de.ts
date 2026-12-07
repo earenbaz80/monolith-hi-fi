@@ -314,8 +314,6 @@ const de: Translations = {
       hapticFeedbackDesc: 'Dezenter Tastimpuls beim Tippen auf Bedienelemente',
       statusBarLabel: 'Statusleiste anzeigen',
       statusBarDesc: 'Uhr, Akku und Benachrichtigungen des Telefons bleiben über der App sichtbar',
-      dockFloatingLabel: 'Schwebende Dock-Symbole',
-      dockFloatingDesc: 'Stellt Dock-Buttons als transparente schwebende Symbole mit Tiefenschatten dar',
       oledDepthLabel: 'OLED-Tiefenmodus',
       oledDepthDesc: 'Aktiviert einen schwebenden Ebeneneffekt mit tieferen Schatten',
       lyricsAppTitle: 'Songtext-App',

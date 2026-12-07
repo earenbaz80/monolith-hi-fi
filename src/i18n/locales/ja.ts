@@ -314,8 +314,6 @@ const ja: Translations = {
       hapticFeedbackDesc: '操作ボタン押下時の繊細なクリック感を有効化',
       statusBarLabel: 'ステータスバーを表示',
       statusBarDesc: 'アプリの上に時計・バッテリー・通知を表示します',
-      dockFloatingLabel: 'フローティングドックアイコン',
-      dockFloatingDesc: '下部バーのアイコンをフレームレスの透明なフローティング表示にし、奥行きのある影を付与',
       oledDepthLabel: 'OLED デプスモード',
       oledDepthDesc: 'より深いドロップシャドウと洗練された角丸によるフローティング効果を有効化',
       lyricsAppTitle: '歌詞アプリ',

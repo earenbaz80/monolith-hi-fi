@@ -314,8 +314,6 @@ const pt: Translations = {
       hapticFeedbackDesc: 'Pulso tátil sutil ao pressionar controles da interface',
       statusBarLabel: 'Mostrar barra de estado',
       statusBarDesc: 'Mantém a hora, a bateria e as notificações do telefone visíveis sobre o app',
-      dockFloatingLabel: 'Ícones flutuantes sem borda',
-      dockFloatingDesc: 'Exibe os botões do dock como ícones flutuantes transparentes com sombra',
       oledDepthLabel: 'Modo Profundidade OLED',
       oledDepthDesc: 'Ativa um efeito de camada flutuante com sombras mais profundas',
       lyricsAppTitle: 'App de letras',

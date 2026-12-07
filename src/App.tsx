@@ -122,7 +122,6 @@ const UPDATE_CHECK_STORAGE_KEY = 'monolith-update-check-v1';
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const HAPTIC_FEEDBACK_STORAGE_KEY = 'monolith-haptic-feedback-v1';
 const STATUS_BAR_STORAGE_KEY = 'monolith-status-bar-visible-v1';
-const DOCK_FLOATING_STORAGE_KEY = 'monolith-dock-floating-v1';
 const WAVE_STYLE_STORAGE_KEY = 'monolith-wave-style-v1';
 const OLED_DEPTH_STORAGE_KEY = 'monolith-oled-depth-v1';
 // Shared idle frame: analyser callbacks run every animation frame, so returning a
@@ -947,22 +946,6 @@ function MonolithApp() {
     setFavoriteIds((prev) => toggleFavoriteId(prev, trackId));
   }, []);
 
-  const [dockFloatingBevels, setDockFloatingBevels] = useState<boolean>(() =>
-    loadInitialBooleanSetting(DOCK_FLOATING_STORAGE_KEY, false)
-  );
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(DOCK_FLOATING_STORAGE_KEY, String(dockFloatingBevels));
-    } catch {
-      // ignore storage errors
-    }
-  }, [dockFloatingBevels]);
-
-  const handleToggleDockFloatingBevels = useCallback(() => {
-    setDockFloatingBevels((prev) => !prev);
-  }, []);
-
   const [oledDepthMode, setOledDepthMode] = useState<boolean>(() =>
     loadInitialBooleanSetting(OLED_DEPTH_STORAGE_KEY, false)
   );
@@ -1345,8 +1328,6 @@ function MonolithApp() {
       statusBarVisible={statusBarVisible}
       onToggleStatusBar={handleToggleStatusBar}
       statusBarOptionAvailable={statusBarOptionAvailable}
-      dockFloatingBevels={dockFloatingBevels}
-      onToggleDockFloatingBevels={handleToggleDockFloatingBevels}
       oledDepthMode={oledDepthMode}
       onToggleOledDepthMode={handleToggleOledDepthMode}
       gainMode={gainMode}
@@ -1564,7 +1545,6 @@ function MonolithApp() {
                       sleepTimer={sleepTimer}
                       sleepTimerStartedAt={sleepTimerStartedAt}
                       hapticEnabled={hapticFeedback}
-                      dockFloatingBevels={dockFloatingBevels}
                       updateAvailable={updateStatus === 'available'}
                       onTogglePlay={handleTogglePlay}
                       onPrev={handlePrev}

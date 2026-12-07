@@ -314,8 +314,6 @@ const ar: Translations = {
       hapticFeedbackDesc: 'نبضة لمسية لطيفة عند الضغط على أزرار التحكم',
       statusBarLabel: 'إظهار شريط الحالة',
       statusBarDesc: 'يبقي ساعة الهاتف والبطارية والإشعارات ظاهرة فوق التطبيق',
-      dockFloatingLabel: 'أيقونات الشريط العائمة',
-      dockFloatingDesc: 'عرض أزرار الشريط كأيقونات شفافة عائمة مع ظل عميق',
       oledDepthLabel: 'وضع عمق OLED',
       oledDepthDesc: 'يفعل تأثير الطبقة العائمة مع ظل أعمق وحدود دقيقة',
       lyricsAppTitle: 'تطبيق الكلمات',

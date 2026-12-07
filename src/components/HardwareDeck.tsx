@@ -68,7 +68,6 @@ interface HardwareDeckProps {
   /** Whether the track on screen is in the favourites list. */
   isFavorite: boolean;
   hapticEnabled?: boolean;
-  dockFloatingBevels?: boolean;
   updateAvailable?: boolean;
   /** Earbud state: its glyph and charge ride beside the DSP key. */
   buds?: BudsState;
@@ -119,7 +118,6 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   showLyrics,
   isFavorite,
   hapticEnabled = true,
-  dockFloatingBevels = false,
   updateAvailable = false,
   buds,
   onTogglePlay,
@@ -1241,8 +1239,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         // 402x448 of spectrum painted over the dial, the title and the transport.
         className="deck-dock fixed inset-x-0 bottom-0 z-20 isolate pt-2 border-t border-[#DCDFE6] dark:border-white/10 bg-[#F2F3F5] dark:bg-[#191B22] flex items-center justify-between gap-1">
         {/* The spectrum runs behind the dock: the tallest strip in the deck, so
-            the bars are actually visible, and it sits behind buttons that carry
-            their own backgrounds instead of over a line of text. */}
+            the bars are actually visible, and it sits behind the frameless dock
+            icons, whose drop shadow keeps them legible over the bars. */}
         <div
           aria-hidden="true"
           // `inset-0` starts at the top border, so the tallest bars ended a few
@@ -1279,17 +1277,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           >
             <span
               className={`relative w-[44px] h-[44px] shrink-0 [&>svg]:w-[28px] [&>svg]:h-[28px] rounded-2xl flex items-center justify-center transition-all duration-150 ${
-                dockFloatingBevels
-                  ? item.active
-                    ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
-                    : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
-                  : item.active
-                    ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] text-[var(--signal-ink)] shadow-[0_12px_24px_rgba(var(--signal-rgb),0.55),inset_0_1px_0_rgba(255,255,255,0.32)]'
-                    // Inactive keys are the deck's own light keycaps: the dark
-                    // chip read as a black frame pasted on the light board. The
-                    // shadow needs a contact line -- a 12% mix over the arm's
-                    // own 242 substrate never read as a lifted cap.
-                    : 'border border-black/10 bg-gradient-to-b from-white to-[#EAECEF] text-[#3A3F4A] shadow-[0_1px_1px_rgba(17,19,23,0.22),0_4px_8px_rgba(17,19,23,0.20),0_10px_18px_rgba(17,19,23,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] group-hover:from-[#F7F8FA] group-hover:to-[#E3E6EB] dark:border-white/10 dark:from-[#2C303B] dark:to-[#1B1E26] dark:text-white dark:shadow-[0_1px_1px_rgba(0,0,0,0.7),0_5px_12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] dark:group-hover:from-[#323744] dark:group-hover:to-[#1E212A]'
+                item.active
+                  ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
               }`}
             >
               {item.icon}

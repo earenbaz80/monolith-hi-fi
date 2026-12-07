@@ -314,8 +314,6 @@ const en: Translations = {
       hapticFeedbackDesc: 'Subtle tactile pulse when pressing interface controls',
       statusBarLabel: 'Show status bar',
       statusBarDesc: 'Keeps the phone\'s clock, battery and notifications visible over the app',
-      dockFloatingLabel: 'Floating Dock Icons',
-      dockFloatingDesc: 'Render dock buttons as transparent floating icons with depth shadow',
       oledDepthLabel: 'OLED Depth Mode',
       oledDepthDesc: 'Enables a floating layer effect with deeper drop shadows and refined border radii',
       lyricsAppTitle: 'Lyrics app',

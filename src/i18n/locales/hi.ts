@@ -314,8 +314,6 @@ const hi: Translations = {
       hapticFeedbackDesc: 'नियंत्रण दबाने पर सूक्ष्म स्पर्श प्रतिक्रिया सक्रिय करें',
       statusBarLabel: 'स्टेटस बार दिखाएं',
       statusBarDesc: 'ऐप के ऊपर फ़ोन की घड़ी, बैटरी और सूचनाएं दिखाता रहता है',
-      dockFloatingLabel: 'फ़्लोटिंग डॉक आइकन',
-      dockFloatingDesc: 'डॉक बटन को गहराई की छाया के साथ पारदर्शी फ़्लोटिंग आइकन के रूप में प्रदर्शित करें',
       oledDepthLabel: 'OLED गहराई मोड',
       oledDepthDesc: 'गहरी छाया और परिष्कृत सीमाओं के साथ फ़्लोटिंग लेयर प्रभाव सक्षम करें',
       lyricsAppTitle: 'गीत ऐप',

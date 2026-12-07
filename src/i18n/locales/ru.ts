@@ -314,8 +314,6 @@ const ru: Translations = {
       hapticFeedbackDesc: 'Лёгкий тактильный импульс при нажатии элементов управления',
       statusBarLabel: 'Показывать строку состояния',
       statusBarDesc: 'Оставляет часы, заряд и уведомления телефона видимыми поверх приложения',
-      dockFloatingLabel: 'Плавающие иконки дока',
-      dockFloatingDesc: 'Отображать кнопки дока как прозрачные парящие иконки с тенью глубины',
       oledDepthLabel: 'Режим OLED Depth',
       oledDepthDesc: 'Включает эффект парящего слоя с более глубокими тенями',
       lyricsAppTitle: 'Приложение текстов',

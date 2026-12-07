@@ -357,8 +357,6 @@ export interface Translations {
     hapticFeedbackDesc: string;
     statusBarLabel: string;
     statusBarDesc: string;
-    dockFloatingLabel: string;
-    dockFloatingDesc: string;
     oledDepthLabel: string;
     oledDepthDesc: string;
     lyricsAppTitle: string;
