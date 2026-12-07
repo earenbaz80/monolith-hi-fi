@@ -16,4 +16,4 @@ APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no
 - `versionCode 6` / `versionName 1.0.4`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
 - No toca datos, biblioteca ni ajustes guardados.
 - Sin verificar en el telefono: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas, y la lectura de bateria con los buds conectados. Se prueba antes de publicar el release.
-- sha256: `7374a00c61f862c4065afcd3635a99e082fe7630413489f298698900d21b9c17`
+- sha256: `a0857cfe9cf51ef6a676b157efc2a221062e7f306bad9c9e035df397c1ff7afe`
