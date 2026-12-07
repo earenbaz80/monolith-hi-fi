@@ -1559,6 +1559,7 @@ function MonolithApp() {
                       isDark={isDark}
                       showLyrics={showLyrics}
                       isFavorite={favoriteIds.includes(currentTrack.id)}
+                      buds={buds}
                       onToggleFavorite={() => handleToggleFavorite(currentTrack.id)}
                       sleepTimer={sleepTimer}
                       sleepTimerStartedAt={sleepTimerStartedAt}

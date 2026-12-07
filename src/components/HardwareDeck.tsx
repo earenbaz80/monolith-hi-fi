@@ -26,6 +26,7 @@ import { formatTime } from '../utils/formatTime';
 import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
+import type { BudsState } from '../hooks/useBuds';
 
 /** How long the Lyrics key stays down before the lyrics app opens. */
 const LYRICS_APP_PRESS_MS = 520;
@@ -68,6 +69,8 @@ interface HardwareDeckProps {
   hapticEnabled?: boolean;
   dockFloatingBevels?: boolean;
   updateAvailable?: boolean;
+  /** Earbud state: its glyph and charge ride beside the DSP key. */
+  buds?: BudsState;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -117,6 +120,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   hapticEnabled = true,
   dockFloatingBevels = false,
   updateAvailable = false,
+  buds,
   onTogglePlay,
   onPrev,
   onNext,
@@ -137,6 +141,27 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   sleepTimerStartedAt,
 }) => {
   const { t } = useI18n();
+  // Earbuds beside the DSP key: the glyph is there whenever the shell can open
+  // the socket, and the charge only while a pair reports it. The strip spells
+  // both buds out, so one number here is the weaker of the two.
+  const budsConnected = buds?.supported === true && buds.status === 'connected';
+  const budsBattery = buds?.battery ?? null;
+  const budsPercent = (() => {
+    if (!budsConnected || !budsBattery) return null;
+    const reported = [budsBattery.left, budsBattery.right].filter(
+      (value): value is number => typeof value === 'number'
+    );
+    const weakest = reported.length > 0 ? Math.min(...reported) : budsBattery.caseBattery;
+    if (typeof weakest !== 'number') return null;
+    return Math.round(Math.max(0, Math.min(100, weakest)));
+  })();
+  const budsTitle = budsBattery
+    ? [
+        `${t.settings.budsLeft} ${budsBattery.left ?? '—'}%`,
+        `${t.settings.budsRight} ${budsBattery.right ?? '—'}%`,
+        `${t.settings.budsCase} ${budsBattery.caseBattery ?? '—'}%`,
+      ].join(' · ')
+    : t.settings.budsLabel;
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
@@ -965,6 +990,42 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 </div>
               </div>
             </button>
+
+            {/* Earbuds: the glyph sits beside the DSP key whenever the shell can
+                open the socket, and the charge appears once a pair reports it.
+                The strip spells both buds out; this one number is the weaker. */}
+            {buds?.supported && (
+              <span
+                role="img"
+                aria-label={budsTitle}
+                title={budsTitle}
+                className="shrink-0 inline-flex items-center gap-1"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                    budsConnected
+                      ? 'text-[var(--signal)]'
+                      : 'text-neutral-400 dark:text-neutral-500'
+                  }`}
+                >
+                  <circle cx="8.2" cy="9" r="3.6" />
+                  <path d="M8.2 12.6v4.6" />
+                  <circle cx="15.8" cy="9" r="3.6" />
+                  <path d="M15.8 12.6v4.6" />
+                </svg>
+                {budsPercent !== null && (
+                  <span className="font-mono text-[10px] font-semibold leading-none tabular-nums text-[#111317] dark:text-white">
+                    {budsPercent}%
+                  </span>
+                )}
+              </span>
+            )}
 
             <button
               type="button"
