@@ -9,7 +9,8 @@ import { projectRoot } from './versionFixture';
 
 /**
  * check-draft is the pre-publication guard: it compares the draft's asset digest
- * with the feed's sha256 and the feed's notes with the release-note doc.
+ * and size with the feed, the feed's notes with the release-note doc, and the
+ * draft's body with that same doc.
  *
  * The release usually comes from `gh`; the cases that do not test that call pass
  * CHECK_DRAFT_ASSETS (a JSON file) and the two that do put a stub `gh` on PATH.
@@ -41,6 +42,8 @@ type DraftOptions = {
   assetSize?: number | null;
   doc?: string;
   notes?: string | null;
+  /** Body GitHub reports for the release; null omits the field. */
+  body?: string | null;
   url?: string;
   withAsset?: boolean;
   withDoc?: boolean;
@@ -55,6 +58,7 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
     assetSize = size,
     doc = DOC,
     notes = flattened(doc),
+    body = doc,
     url = `${REPO}/v1.0.4/app-release.apk`,
     withAsset = true,
     withDoc = true,
@@ -85,6 +89,7 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
     JSON.stringify({
       isDraft: true,
       tagName: 'v1.0.4',
+      body: body ?? undefined,
       assets: withAsset
         ? [{ name: 'app-release.apk', size: assetSize ?? undefined, digest: digest ?? undefined }]
         : [],
@@ -217,6 +222,29 @@ describe('check-draft', () => {
 
     expect(status).toBe(1);
     expect(stderr).toContain('el feed no trae un size valido');
+  });
+
+  it('fails when the draft body is not the doc', () => {
+    const { root, assets } = draftFixture({ body: 'Notas del build anterior.' });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el cuerpo del borrador no es docs/release-notes-1.0.4-android.md');
+    expect(stderr).toContain('refrescalo con: gh release edit v1.0.4 --notes-file');
+    expect(stderr).not.toContain('el asset del borrador NO coincide');
+  });
+
+  it('ignores trailing whitespace when comparing the body', () => {
+    const { root, assets } = draftFixture({ doc: `${DOC}\n`, body: DOC });
+    expect(runDraft(root, assets).status).toBe(0);
+  });
+
+  it('fails when the draft has no body', () => {
+    const { root, assets } = draftFixture({ body: null });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el borrador no trae cuerpo');
   });
 
   it('fails when the draft has no asset with the name the feed URL asks for', () => {

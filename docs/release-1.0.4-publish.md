@@ -19,8 +19,8 @@ son publicos y GitHub los sirve bajo `untagged-...`.
 |---|---|
 | release | borrador `v1.0.4`, sin tag; el asset subido es todavia el build anterior (`sha256:13311aaf…e7c15`, 4 234 916 bytes) |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
-| bytes | 4 235 136 |
-| sha256 | `91aba430ce626d660a99019ed8e354a770b2599b4554ac7ac051f8203fc95e33` |
+| bytes | 4 171 364 |
+| sha256 | `443a5afdea654d94c512604c113eac814d1723f1b8f2660f3d5ea9eebbeeb3c1` |
 | versionCode / versionName | 6 / 1.0.4 |
 | firma | `507dd1376ba6240eba9abf5bb7a2008af23509105241342557d3984635af46fb` |
 
@@ -69,10 +69,10 @@ binario: por eso el orden de abajo no es negociable.
 
    ```sh
    gh release view v1.0.4 --json assets \
-     --jq '.assets[] | {name, size, digest}'   # digest: sha256:91aba430…95e33
+     --jq '.assets[] | {name, size, digest}'   # digest: sha256:443a5afd…eb3c1
 
    gh release download v1.0.4 --pattern app-release.apk --dir /tmp/rel104
-   sha256sum /tmp/rel104/app-release.apk      # 91aba430…95e33
+   sha256sum /tmp/rel104/app-release.apk      # 443a5afd…eb3c1
    rm -rf /tmp/rel104
    ```
 
@@ -80,10 +80,10 @@ binario: por eso el orden de abajo no es negociable.
    el `android.sha256` de `public/version.json`.
 
    Lo mismo se pide de una vez, sin bajar el asset: `npm run check:draft` lee el
-   borrador con `gh`, compara su `digest` con el sha del feed, su tamano con
-   `android.size` y las notas del feed con el aplanado exacto de
-   `docs/release-notes-1.0.4-android.md`, y falla si alguna de las tres no
-   coincide.
+   borrador con `gh` y compara su `digest` con el sha del feed, su tamano con
+   `android.size`, las notas del feed con el aplanado exacto de
+   `docs/release-notes-1.0.4-android.md` y el cuerpo del borrador con ese mismo doc
+   tal cual. Falla con el motivo si alguna de las cuatro no coincide.
 3. Refrescar el cuerpo del borrador desde el doc. El doc ya tiene la vineta del
    fix de Verbinden y el sha nuevo, pero el borrador se creo con las notas
    viejas. `gh release edit` reescribe el cuerpo sin tocar el asset ni publicar:

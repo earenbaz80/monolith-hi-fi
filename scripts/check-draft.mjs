@@ -8,7 +8,9 @@
  *   1. the digest GitHub stored for the uploaded asset has to be the sha256 in
  *      public/version.json, and its size the android.size there;
  *   2. the feed's `notes` have to be the exact flattening of
- *      docs/release-notes-<version>-android.md.
+ *      docs/release-notes-<version>-android.md, and
+ *   3. the draft's body has to be that same doc, unabridged (trailing whitespace
+ *      is ignored: GitHub does not promise to keep it).
  *
  * Either one drifts without noise. Rebuilding the APK and forgetting to
  * re-upload leaves the draft with the old bytes; editing one sentence of the
@@ -140,7 +142,7 @@ if (process.env.CHECK_DRAFT_ASSETS) {
   releaseText = readFileSync(process.env.CHECK_DRAFT_ASSETS, 'utf8');
 } else {
   try {
-    releaseText = execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,tagName,assets'], {
+    releaseText = execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,tagName,body,assets'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -202,4 +204,28 @@ if (size !== expectedSize) {
   );
 }
 
-console.log('OK: el borrador coincide con el feed (digest, tamano y notas)');
+// --- body: the draft page has to show the same doc --------------------------
+
+if (typeof release?.body !== 'string') {
+  fail(
+    'el borrador no trae cuerpo: no hay nada que comparar con el doc',
+    `el release ${tag} tiene que mostrar ${notesDoc}`,
+  );
+}
+
+const bodyText = release.body.trimEnd();
+const docText = doc.trimEnd();
+console.log(`cuerpo    ${bodyText.length} caracteres, ${notesDoc} tiene ${docText.length}`);
+
+if (bodyText !== docText) {
+  const diff = firstDifference(docText, bodyText);
+  fail(
+    `el cuerpo del borrador no es ${notesDoc}`,
+    `primer diferencia en el caracter ${diff.index} (doc ${docText.length}, borrador ${bodyText.length})`,
+    `doc       ...${JSON.stringify(diff.expected)}`,
+    `borrador  ...${JSON.stringify(diff.actual)}`,
+    `refrescalo con: gh release edit ${tag} --notes-file ${notesDoc}`,
+  );
+}
+
+console.log('OK: el borrador coincide con el feed (digest, tamano, notas y cuerpo)');
