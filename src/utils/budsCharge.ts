@@ -26,6 +26,8 @@ export interface BudsCharge {
 
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
 
+const percent = (value: number | null) => (value === null ? '—%' : `${clamp(value)}%`);
+
 /**
  * Both buds print, because a single number never says which one is the low one.
  * The case stands in only when neither earbud reports, and a bud that reports
@@ -58,4 +60,22 @@ export function formatBudsCharge(
       rightValue === null ? '—' : rightValue
     }`,
   };
+}
+
+/**
+ * The long readout behind the glyph's `aria-label` and `title`. Unlike the row it
+ * always spells the case out, even when the buds answer: it is the place where
+ * all three numbers live. A slot that did not report keeps its dash.
+ */
+export function formatBudsDetail(
+  battery: BudsBattery | null | undefined,
+  labels: BudsChargeLabels,
+  fallback: string
+): string {
+  if (!battery) return fallback;
+  return [
+    `${labels.left} ${percent(battery.left)}`,
+    `${labels.right} ${percent(battery.right)}`,
+    `${labels.case} ${percent(battery.caseBattery)}`,
+  ].join(' · ');
 }

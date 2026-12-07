@@ -27,7 +27,7 @@ import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
 import type { BudsState } from '../hooks/useBuds';
-import { formatBudsCharge } from '../utils/budsCharge';
+import { formatBudsCharge, formatBudsDetail } from '../utils/budsCharge';
 
 /** How long the Lyrics key stays down before the lyrics app opens. */
 const LYRICS_APP_PRESS_MS = 520;
@@ -148,20 +148,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   // stands in when neither earbud reports.
   const budsConnected = buds?.supported === true && buds.status === 'connected';
   const budsBattery = buds?.battery ?? null;
-  const budsCharge = budsConnected
-    ? formatBudsCharge(budsBattery, {
-        left: t.settings.budsLeft,
-        right: t.settings.budsRight,
-        case: t.settings.budsCase,
-      })
-    : null;
-  const budsTitle = budsBattery
-    ? [
-        `${t.settings.budsLeft} ${budsBattery.left ?? '—'}%`,
-        `${t.settings.budsRight} ${budsBattery.right ?? '—'}%`,
-        `${t.settings.budsCase} ${budsBattery.caseBattery ?? '—'}%`,
-      ].join(' · ')
-    : t.settings.budsLabel;
+  const budsLabels = {
+    left: t.settings.budsLeft,
+    right: t.settings.budsRight,
+    case: t.settings.budsCase,
+  };
+  const budsCharge = budsConnected ? formatBudsCharge(budsBattery, budsLabels) : null;
+  const budsTitle = formatBudsDetail(budsBattery, budsLabels, t.settings.budsLabel);
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();

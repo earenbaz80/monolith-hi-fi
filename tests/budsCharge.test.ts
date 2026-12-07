@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BUDS_CHARGE_BREAKPOINT_PX, formatBudsCharge } from '../src/utils/budsCharge';
+import {
+  BUDS_CHARGE_BREAKPOINT_PX,
+  formatBudsCharge,
+  formatBudsDetail,
+} from '../src/utils/budsCharge';
 
 const LABELS = { left: 'L', right: 'R', case: 'Case' };
 
@@ -68,5 +72,30 @@ describe('formatBudsCharge', () => {
     const px = BUDS_CHARGE_BREAKPOINT_PX;
     expect(source).toContain(`min-[${px}px]:inline`);
     expect(source).toContain(`max-[${px}px]:hidden`);
+  });
+});
+
+describe('formatBudsDetail', () => {
+  it('spells out both buds and the case', () => {
+    expect(formatBudsDetail({ left: 100, right: 87, caseBattery: 93 }, LABELS, 'Earbuds')).toBe(
+      'L 100% · R 87% · Case 93%'
+    );
+  });
+
+  it('keeps the slot and the dash when something did not report', () => {
+    expect(formatBudsDetail({ left: 80, right: null, caseBattery: null }, LABELS, 'Earbuds')).toBe(
+      'L 80% · R —% · Case —%'
+    );
+  });
+
+  it('names the pair when no battery arrived at all', () => {
+    expect(formatBudsDetail(null, LABELS, 'Earbuds')).toBe('Earbuds');
+    expect(formatBudsDetail(undefined, LABELS, 'Earbuds')).toBe('Earbuds');
+  });
+
+  it('clamps like the row does, so both readouts agree', () => {
+    expect(formatBudsDetail({ left: 140, right: 47.6, caseBattery: -3 }, LABELS, 'Earbuds')).toBe(
+      'L 100% · R 48% · Case 0%'
+    );
   });
 });
