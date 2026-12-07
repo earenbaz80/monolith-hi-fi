@@ -1,13 +1,14 @@
 # Publicar el 1.0.4 (pendiente)
 
-Estado al 2026-12-06: el build esta hecho y probado en el telefono, y el release
-`v1.0.4` existe como **borrador** con `app-release.apk` ya subido y verificado
-(el digest de GitHub y la re-descarga coinciden con el sha del feed). Falta cerrar
-la verificacion de biblioteca en el Fold, publicar el release y recien despues
-empujar `main`, que va varios commits adelante de `origin/main`. El tag `v1.0.4`
-todavia no existe y se crea antes de publicar (paso 3), porque el borrador quedo
-anotado contra `main` y publicarlo asi lo crearia en la punta remota, que sigue
-siendo el 1.0.3.
+Estado al 2026-12-07: el build esta hecho e instalado en el telefono, y
+`public/version.json` ya registra su sha256 y su tamano. El release `v1.0.4`
+existe como **borrador**, pero el `app-release.apk` que tiene subido es el build
+anterior: hay que re-subir el APK nuevo (paso 1) antes de verificar el digest.
+Falta cerrar la verificacion de biblioteca en el Fold, publicar el release y
+recien despues empujar `main`, que va varios commits adelante de `origin/main`.
+El tag `v1.0.4` todavia no existe y se crea antes de publicar (paso 4), porque el
+borrador quedo anotado contra `main` y publicarlo asi lo crearia en la punta
+remota, que sigue siendo el 1.0.3.
 
 El feed local (`public/version.json`) apunta a
 `releases/download/v1.0.4/app-release.apk` y registra su sha256: mientras el
@@ -16,10 +17,10 @@ son publicos y GitHub los sirve bajo `untagged-...`.
 
 | | |
 |---|---|
-| release | borrador `v1.0.4`, sin tag; asset `app-release.apk` con digest `sha256:13311aaf…e7c15` |
+| release | borrador `v1.0.4`, sin tag; el asset subido es todavia el build anterior (`sha256:13311aaf…e7c15`, 4 234 916 bytes) |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
-| bytes | 4 234 916 |
-| sha256 | `13311aaf6b23d08a0e63626e286d59f49d0699c49246610fcfaefac107ae7c15` |
+| bytes | 4 235 136 |
+| sha256 | `91aba430ce626d660a99019ed8e354a770b2599b4554ac7ac051f8203fc95e33` |
 | versionCode / versionName | 6 / 1.0.4 |
 | firma | `507dd1376ba6240eba9abf5bb7a2008af23509105241342557d3984635af46fb` |
 
@@ -35,13 +36,20 @@ binario: por eso el orden de abajo no es negociable.
       restaurada y exportacion completa revisada en Descargas.
 - [ ] `npm run verify` y `npm run check:versions` en verde sobre el commit que se
       va a publicar.
+- [ ] El cuerpo del borrador esta regenerado desde el doc (paso 3): la vineta de
+      Verbinden y el sha nuevo no estan en el texto con el que se creo.
 
 ## Pasos
 
-1. El borrador `v1.0.4` ya esta creado y tiene `app-release.apk` subido. Si hay
-   que rehacerlo, se crea como borrador y se sube el APK; el nombre del asset
-   tiene que ser exactamente `app-release.apk`, porque la URL del feed no lo elige:
+1. El borrador `v1.0.4` ya esta creado, pero tiene subido el APK anterior: hay
+   que reemplazarlo por este build antes de verificar el digest. Si hay que
+   rehacerlo, se crea como borrador y se sube el APK; el nombre del asset tiene
+   que ser exactamente `app-release.apk`, porque la URL del feed no lo elige:
    `.../releases/download/v1.0.4/app-release.apk`.
+
+   ```sh
+   gh release upload v1.0.4 android/app/build/outputs/apk/release/app-release.apk#app-release.apk --clobber
+   ```
 
    ```sh
    gh release create v1.0.4 --draft --title "Monolith Hi-Fi 1.0.4 (Android)" \
@@ -51,7 +59,7 @@ binario: por eso el orden de abajo no es negociable.
 
    `--target main` no crea el tag: lo deja anotado contra `main`, y al publicar
    GitHub lo crea en la punta de `main` **del remoto**, que todavia esta en el
-   1.0.3. Por eso el tag se empuja antes de publicar (paso 3).
+   1.0.3. Por eso el tag se empuja antes de publicar (paso 4).
 2. Verificar el asset ya subido, no el archivo local. Con el release en borrador
    todavia no sirve el camino anonimo: los assets de un draft piden
    autenticacion y la URL es `releases/download/untagged-.../app-release.apk`,
@@ -61,16 +69,36 @@ binario: por eso el orden de abajo no es negociable.
 
    ```sh
    gh release view v1.0.4 --json assets \
-     --jq '.assets[] | {name, size, digest}'   # digest: sha256:13311aaf…e7c15
+     --jq '.assets[] | {name, size, digest}'   # digest: sha256:91aba430…95e33
 
    gh release download v1.0.4 --pattern app-release.apk --dir /tmp/rel104
-   sha256sum /tmp/rel104/app-release.apk      # 13311aaf…e7c15
+   sha256sum /tmp/rel104/app-release.apk      # 91aba430…95e33
    rm -rf /tmp/rel104
    ```
 
    Tienen que coincidir el `digest` del release, el `sha256sum` de la descarga y
    el `android.sha256` de `public/version.json`.
-3. Crear el tag anotado en el commit que se publica y empujarlo:
+
+   Lo mismo se pide de una vez, sin bajar el asset: `npm run check:draft` lee el
+   borrador con `gh`, compara su `digest` con el sha del feed y las notas del feed
+   con el aplanado exacto de `docs/release-notes-1.0.4-android.md`, y falla si
+   alguna de las dos no coincide.
+3. Refrescar el cuerpo del borrador desde el doc. El doc ya tiene la vineta del
+   fix de Verbinden y el sha nuevo, pero el borrador se creo con las notas
+   viejas. `gh release edit` reescribe el cuerpo sin tocar el asset ni publicar:
+   el release sigue siendo borrador.
+
+   ```sh
+   gh release edit v1.0.4 --notes-file docs/release-notes-1.0.4-android.md
+   ```
+
+   Sin este paso, la pagina del release muestra el sha anterior y ninguna mencion
+   al fix, aunque el feed y el APK ya sean los nuevos. El cuerpo se sube tal cual
+   el doc, sin aplanar: las lineas en blanco y las vinetas son las del archivo.
+
+   Para confirmarlo, `gh release view v1.0.4 --json body --jq .body` tiene que
+   coincidir con `cat docs/release-notes-1.0.4-android.md`.
+4. Crear el tag anotado en el commit que se publica y empujarlo:
 
    ```sh
    npm run version:tag
@@ -80,12 +108,12 @@ binario: por eso el orden de abajo no es negociable.
    `version:tag` toma la version de las fuentes (cinco archivos, y falla si no
    coinciden), exige el arbol limpio y exige que `HEAD` no este detras ni haya
    divergido de `origin/main`; ir adelante es lo esperado en este orden, porque
-   `main` se empuja recien en el paso 6. Antes de comparar refresca
+   `main` se empuja recien en el paso 7. Antes de comparar refresca
    `origin/main`, y se niega si el tag ya existe en local o en `origin`.
 
    El push del tag sube tambien los commits alcanzables, pero no mueve `main`: el
    feed sigue sirviendo el 1.0.3.
-4. Publicar el release sobre ese tag (quitar el borrador):
+5. Publicar el release sobre ese tag (quitar el borrador):
 
    ```sh
    gh release edit v1.0.4 --draft=false --verify-tag
@@ -94,7 +122,7 @@ binario: por eso el orden de abajo no es negociable.
    `--verify-tag` aborta si el tag no esta en el remoto, en vez de crear uno nuevo
    con la punta de `main`. Recien aca el asset pasa a ser publico y la URL del feed
    deja de dar 404.
-5. Con el asset ya publico, correr el guard contra el feed:
+6. Con el asset ya publico, correr el guard contra el feed:
 
    ```sh
    npm run check:release
@@ -105,12 +133,12 @@ binario: por eso el orden de abajo no es negociable.
    1.0.4 con la URL del 1.0.3, o con la `untagged-...` de un borrador), si el
    asset no existe o si no coincide con el sha del feed. Antes de publicar el
    release este paso no puede pasar: no es un problema del asset.
-6. Recien ahora empujar `main`: el commit lleva `public/version.json` con
+7. Recien ahora empujar `main`: el commit lleva `public/version.json` con
    `versionCode 6` y ese sha. Empujar antes deja el feed ofreciendo un asset que
    todavia no esta.
-7. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
+8. Esperar unos minutos: `raw.githubusercontent.com` cachea. El chequeo agrega un
    `_ts`, pero la copia puede tardar igual.
-8. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
+9. En el telefono: Ajustes → Acerca de → **Jetzt prüfen** (el auto-chequeo espera
    24 h desde el ultimo resultado guardado). Tiene que mostrar la actualizacion,
    las notas y el sha, y bajar el asset verificado en el paso 2.
 
