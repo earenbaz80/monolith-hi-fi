@@ -16,10 +16,10 @@ son publicos y GitHub los sirve bajo `untagged-...`.
 
 | | |
 |---|---|
-| release | borrador `v1.0.4`, sin tag; asset `app-release.apk` con digest `sha256:7374a00c…41e97` |
+| release | borrador `v1.0.4`, sin tag; asset `app-release.apk` con digest `sha256:13311aaf…e7c15` |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
-| bytes | 4 233 652 |
-| sha256 | `7374a00c61f862c4065afcd3635a99e082fe7630413489f298698900d21b9c17` |
+| bytes | 4 234 916 |
+| sha256 | `13311aaf6b23d08a0e63626e286d59f49d0699c49246610fcfaefac107ae7c15` |
 | versionCode / versionName | 6 / 1.0.4 |
 | firma | `507dd1376ba6240eba9abf5bb7a2008af23509105241342557d3984635af46fb` |
 
@@ -61,10 +61,10 @@ binario: por eso el orden de abajo no es negociable.
 
    ```sh
    gh release view v1.0.4 --json assets \
-     --jq '.assets[] | {name, size, digest}'   # digest: sha256:7374a00c…41e97
+     --jq '.assets[] | {name, size, digest}'   # digest: sha256:13311aaf…e7c15
 
    gh release download v1.0.4 --pattern app-release.apk --dir /tmp/rel104
-   sha256sum /tmp/rel104/app-release.apk      # 7374a00c…41e97
+   sha256sum /tmp/rel104/app-release.apk      # 13311aaf…e7c15
    rm -rf /tmp/rel104
    ```
 
