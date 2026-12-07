@@ -22,6 +22,7 @@ import {
   onBudsFrame,
   sendBudsBytes,
 } from '../services/nativeBudsSpp';
+import { budsRetryDelay } from '../utils/budsRetry';
 
 /**
  * MANAGER_INFO (`0x88`): what a Samsung phone announces itself as. The buds
@@ -77,6 +78,8 @@ export function useBuds(): BudsState {
   const attemptingRef = useRef(false);
   /** A key the user pressed outranks the launch attempt: no silent reconnect. */
   const autoPausedRef = useRef(false);
+  /** Misses in a row: the retries back off from a minute to a quarter of an hour. */
+  const retryFailuresRef = useRef(0);
   /** SDK byte for the handshake, and when it was last sent after a status. */
   const sdkRef = useRef(34);
   const managerInfoAtRef = useRef(0);
@@ -145,6 +148,9 @@ export function useBuds(): BudsState {
       // The launch attempt says nothing until there is something to connect to:
       // a pending socket with no buds in range is not news for the deck.
       if (!auto) setStatus('connecting');
+      // Counted here, and not by the caller, because every way out of this
+      // function (early returns, thrown socket, plain success) meets in finally.
+      let connected = false;
       try {
         if (!auto) {
           const granted = await ensureBudsPermission();
@@ -186,6 +192,7 @@ export function useBuds(): BudsState {
         setDeviceName(target.name);
         setCapabilities(findBudsCapabilities(target.name));
         setStatus('connected');
+        connected = true;
       } catch (cause) {
         if (!mountedRef.current) return;
         // Buds off or out of range are the normal case at launch: leave the card
@@ -194,40 +201,52 @@ export function useBuds(): BudsState {
         if (!auto) setError(cause instanceof Error ? cause.message : String(cause));
       } finally {
         attemptingRef.current = false;
+        retryFailuresRef.current = connected ? 0 : retryFailuresRef.current + 1;
       }
     },
     [attachListeners, supported]
   );
 
   // Paired Buds are the normal case on this phone, so the strip should carry
-  // their battery without a trip to Settings. The attempt waits for the shell to
-  // settle and stays silent when there is nothing to reach.
-  // Paired Buds are the normal case on this phone, so the strip should carry
   // their battery without a trip to Settings. The socket is tried on launch,
-  // again the moment the deck comes back from the background, and every minute
-  // while it stays idle: buds that leave the case after launch are the common
-  // case, and a key the user pressed (connect or disconnect) silences all of it.
+  // again the moment the deck comes back from the background, and then on a
+  // timer while it stays idle: buds that leave the case after launch are the
+  // common case. With the buds off every miss costs a socket, so the wait
+  // doubles per miss (see budsRetryDelay) instead of knocking once a minute;
+  // a key the user pressed (connect or disconnect) silences all of it.
   useEffect(() => {
     if (!supported) return;
     const LAUNCH_MS = 900;
-    const RETRY_MS = 60_000;
     let cancelled = false;
     let timer: number | null = null;
 
-    const attempt = () => {
-      if (cancelled || autoPausedRef.current) return;
-      if (statusRef.current !== 'idle' || document.visibilityState !== 'visible') return;
-      void connect({ auto: true }).catch(() => undefined);
-    };
-
-    const schedule = (delay: number) => {
+    // Both are declarations, not consts: they call each other, and hoisting
+    // keeps that mutual reference readable.
+    function schedule(delay: number) {
       if (cancelled) return;
       timer = window.setTimeout(() => {
         timer = null;
         attempt();
-        schedule(RETRY_MS);
       }, delay);
-    };
+    }
+
+    // Every path out of an attempt schedules the next one, so the chain never
+    // dies: a skipped attempt keeps the rhythm, a failed one backs off, and a
+    // connected pair puts the wait back to a minute.
+    function attempt() {
+      if (cancelled) return;
+      const skip =
+        autoPausedRef.current ||
+        statusRef.current !== 'idle' ||
+        document.visibilityState !== 'visible';
+      if (skip) {
+        schedule(budsRetryDelay(retryFailuresRef.current));
+        return;
+      }
+      void connect({ auto: true })
+        .catch(() => undefined)
+        .then(() => schedule(budsRetryDelay(retryFailuresRef.current)));
+    }
 
     // Back from the background is the other moment the buds may have appeared:
     // try now instead of waiting for the next tick.
@@ -236,7 +255,6 @@ export function useBuds(): BudsState {
       if (timer !== null) window.clearTimeout(timer);
       timer = null;
       attempt();
-      schedule(RETRY_MS);
     };
 
     schedule(LAUNCH_MS);
