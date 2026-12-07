@@ -60,7 +60,9 @@ export function BudsCard({ buds }: BudsCardProps) {
         <button
           type="button"
           onClick={() => void (connected ? buds.disconnect() : buds.connect())}
-          disabled={connecting}
+          // Only the key's own attempt disables it: while the launch attempt is
+          // on the socket the press still counts, and the hook queues it.
+          disabled={buds.manualAttempt}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 shrink-0 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-[var(--signal)]/15 hover:text-[var(--signal)] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-default"
         >
           {connecting && <Loader2 className="w-3 h-3 animate-spin" />}

@@ -50,6 +50,8 @@ export interface BudsState {
   /** `auto` is the launch attempt: it never prompts and never reports an error. */
   connect: (options?: { auto?: boolean }) => Promise<void>;
   disconnect: () => Promise<void>;
+  /** True while the attempt on the socket is the one the key started. */
+  manualAttempt: boolean;
 }
 
 /**
@@ -67,6 +69,8 @@ export function useBuds(): BudsState {
   const [battery, setBattery] = useState<BudsBattery | null>(null);
   const [noiseMode, setNoiseMode] = useState<NoiseMode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The key's attempt is on the socket: the card may keep its button disabled. */
+  const [manualAttempt, setManualAttempt] = useState(false);
 
   const decoderRef = useRef<BudsFrameDecoder | null>(null);
   const listenersRef = useRef<PluginListenerHandle[]>([]);
@@ -74,8 +78,15 @@ export function useBuds(): BudsState {
   /** The status the retry timers read: keying an effect on it would restart them. */
   const statusRef = useRef<BudsStatus>(status);
   statusRef.current = status;
-  /** One attempt at a time: the retries and the card share the socket. */
-  const attemptingRef = useRef(false);
+  /**
+   * The attempt holding the socket. There is only one: the retries and the card
+   * share the connection, and a press that finds it busy waits for it (below).
+   */
+  const inflightRef = useRef<Promise<void> | null>(null);
+  /** Whether the attempt on the socket is the launch one or the key's. */
+  const inflightKindRef = useRef<'auto' | 'manual' | null>(null);
+  /** A press that arrived while the socket was busy, so it runs right after. */
+  const queuedManualRef = useRef<Promise<void> | null>(null);
   /** A key the user pressed outranks the launch attempt: no silent reconnect. */
   const autoPausedRef = useRef(false);
   /** Misses in a row: the retries back off from a minute to a quarter of an hour. */
@@ -137,13 +148,10 @@ export function useBuds(): BudsState {
     };
   }, [supported]);
 
-  const connect = useCallback(
-    async (options?: { auto?: boolean }) => {
-      if (!supported) return;
-      const auto = options?.auto === true;
-      if (attemptingRef.current) return;
-      attemptingRef.current = true;
-      if (!auto) autoPausedRef.current = false;
+  // One attempt: permission, device list, socket and handshake. `auto` is the
+  // launch retry, which never prompts and never reports an error.
+  const runAttempt = useCallback(
+    async (auto: boolean) => {
       setError(null);
       // The launch attempt says nothing until there is something to connect to:
       // a pending socket with no buds in range is not news for the deck.
@@ -192,6 +200,9 @@ export function useBuds(): BudsState {
         setDeviceName(target.name);
         setCapabilities(findBudsCapabilities(target.name));
         setStatus('connected');
+        // A press queued behind this attempt reads the ref before React renders:
+        // it must see the buds are up instead of reopening the socket.
+        statusRef.current = 'connected';
         connected = true;
       } catch (cause) {
         if (!mountedRef.current) return;
@@ -200,11 +211,78 @@ export function useBuds(): BudsState {
         setStatus(auto ? 'idle' : 'error');
         if (!auto) setError(cause instanceof Error ? cause.message : String(cause));
       } finally {
-        attemptingRef.current = false;
         retryFailuresRef.current = connected ? 0 : retryFailuresRef.current + 1;
       }
     },
-    [attachListeners, supported]
+    [attachListeners]
+  );
+
+  /** Puts one attempt on the socket; freeing it is what lets the next one in. */
+  const startAttempt = useCallback(
+    (auto: boolean): Promise<void> => {
+      inflightKindRef.current = auto ? 'auto' : 'manual';
+      setManualAttempt(!auto);
+      const attempt = runAttempt(auto);
+      inflightRef.current = attempt;
+      void attempt
+        .finally(() => {
+          if (inflightRef.current !== attempt) return;
+          inflightRef.current = null;
+          inflightKindRef.current = null;
+          if (!auto) setManualAttempt(false);
+        })
+        .catch(() => undefined);
+      return attempt;
+    },
+    [runAttempt]
+  );
+
+  const connect = useCallback(
+    async (options?: { auto?: boolean }) => {
+      if (!supported) return;
+      const auto = options?.auto === true;
+      if (auto) {
+        // The timer never stacks on a busy socket, and a key the user pressed
+        // keeps it quiet (the retry effect reads `autoPausedRef` as well).
+        if (autoPausedRef.current || inflightRef.current) return;
+        await startAttempt(true);
+        return;
+      }
+      // A press is a command: it resumes the retries and outranks the launch
+      // attempt that may already be on the socket.
+      autoPausedRef.current = false;
+      // The key already has its attempt: a second press is not a second socket.
+      if (inflightKindRef.current === 'manual') return;
+      if (inflightRef.current) {
+        // The socket takes one attempt at a time and the native handshake cannot
+        // be aborted midway, so the press queues behind the launch attempt
+        // instead of being dropped. `Trennen` while it waits leaves
+        // `autoPausedRef` set, and the queued press gives up then.
+        setStatus('connecting');
+        if (!queuedManualRef.current) {
+          const queued = (async () => {
+            while (inflightRef.current) {
+              const current = inflightRef.current;
+              try {
+                await current;
+              } catch {
+                // The attempt already reported its own failure.
+              }
+            }
+            queuedManualRef.current = null;
+            // `Trennen` while it waited, or a launch attempt that connected after
+            // all: the press is already met, so it does not reopen the socket.
+            if (autoPausedRef.current || statusRef.current === 'connected') return;
+            await startAttempt(false);
+          })();
+          queuedManualRef.current = queued;
+        }
+        await queuedManualRef.current;
+        return;
+      }
+      await startAttempt(false);
+    },
+    [startAttempt, supported]
   );
 
   // Paired Buds are the normal case on this phone, so the strip should carry
@@ -267,7 +345,8 @@ export function useBuds(): BudsState {
   }, [connect, supported]);
 
   const disconnect = useCallback(async () => {
-    // Explicit request: the retries stop until the user connects again.
+    // Explicit request: the retries stop until the user connects again, and a
+    // press still waiting behind a launch attempt does not fire after this.
     autoPausedRef.current = true;
     await disconnectBuds().catch(() => undefined);
     setStatus('idle');
@@ -286,5 +365,6 @@ export function useBuds(): BudsState {
     error,
     connect,
     disconnect,
+    manualAttempt,
   };
 }
