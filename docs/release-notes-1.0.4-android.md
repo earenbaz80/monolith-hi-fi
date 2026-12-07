@@ -15,5 +15,6 @@ APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no
 - El APK de este release se firma con la keystore del proyecto (esquema v2), la misma de la 1.0.3: `adb install -r app-release.apk`.
 - `versionCode 6` / `versionName 1.0.4`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
 - No toca datos, biblioteca ni ajustes guardados.
-- Sin verificar en el telefono: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas, y la lectura de bateria con los buds conectados. Se prueba antes de publicar el release.
+- La lectura de bateria de los buds esta verificada en el Fold con los Buds 3 Pro conectados: 100 % · 100 % · 95 % (izquierdo, derecho, estuche). El deck la muestra en la franja (`L 100 · R 100`) y en el recuadro junto a la tecla DSP.
+- Sin verificar en el telefono: la exportacion completa con una biblioteca de 13 mil pistas, para confirmar que el archivo queda entero en Descargas. Se prueba antes de publicar el release.
 - sha256: `3aefc480fc76074657779488d93adaa9ac78d22083e64b43b7fbfebf57ca82c3`
