@@ -1112,7 +1112,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
           }`}
         >
-          <Shuffle className="w-5 h-5 relative z-10" />
+          <Shuffle className="w-[26px] h-[26px] relative z-10" />
         </button>
 
         <button
@@ -1122,7 +1122,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           aria-keyshortcuts="p Shift+ArrowLeft"
           className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
         >
-          <SkipBack className="w-7 h-7 fill-current relative z-10" />
+          <SkipBack className="w-[38px] h-[38px] fill-current relative z-10" />
         </button>
 
         <button
@@ -1139,9 +1139,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
-            <Pause className="w-[46px] h-[46px] stroke-[2.2] relative z-10" />
+            <Pause className="w-[62px] h-[62px] stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-[46px] h-[46px] ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-[62px] h-[62px] ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
@@ -1152,7 +1152,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           aria-keyshortcuts="n Shift+ArrowRight"
           className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
         >
-          <SkipForward className="w-7 h-7 fill-current relative z-10" />
+          <SkipForward className="w-[38px] h-[38px] fill-current relative z-10" />
         </button>
 
         <button
@@ -1168,9 +1168,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           }`}
         >
           {repeat === 'one' ? (
-            <Repeat1 className="w-5 h-5 relative z-10" />
+            <Repeat1 className="w-[26px] h-[26px] relative z-10" />
           ) : (
-            <Repeat className="w-5 h-5 relative z-10" />
+            <Repeat className="w-[26px] h-[26px] relative z-10" />
           )}
         </button>
 
