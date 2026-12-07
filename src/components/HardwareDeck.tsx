@@ -1001,23 +1001,33 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 title={budsTitle}
                 className="shrink-0 inline-flex items-center gap-1"
               >
+                {/* Two buds, filled and splayed: the outlined pair read as
+                    scissors at 14px, and touching heads merged into one blob. */}
                 <svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                  className={`w-4 h-4 shrink-0 transition-colors ${
                     budsConnected
                       ? 'text-[var(--signal)]'
                       : 'text-neutral-400 dark:text-neutral-500'
                   }`}
                 >
-                  <circle cx="8.2" cy="9" r="3.6" />
-                  <path d="M8.2 12.6v4.6" />
-                  <circle cx="15.8" cy="9" r="3.6" />
-                  <path d="M15.8 12.6v4.6" />
+                  <circle cx="7.4" cy="8" r="4" fill="currentColor" />
+                  <path
+                    d="M7.8 11.4 9 18.2"
+                    stroke="currentColor"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  <circle cx="16.6" cy="8" r="4" fill="currentColor" />
+                  <path
+                    d="M16.2 11.4 15 18.2"
+                    stroke="currentColor"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
                 </svg>
                 {budsPercent !== null && (
                   <span className="font-mono text-[10px] font-semibold leading-none tabular-nums text-[#111317] dark:text-white">
