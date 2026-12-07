@@ -4,7 +4,7 @@ Estado al 2026-12-06: el build esta hecho y probado en el telefono, y el release
 `v1.0.4` existe como **borrador** con `app-release.apk` ya subido y verificado
 (el digest de GitHub y la re-descarga coinciden con el sha del feed). Falta cerrar
 la verificacion de biblioteca en el Fold, publicar el release y recien despues
-empujar `main`, que hoy esta 16 commits adelante de `origin/main`. El tag `v1.0.4`
+empujar `main`, que va varios commits adelante de `origin/main`. El tag `v1.0.4`
 todavia no existe y se crea antes de publicar (paso 3), porque el borrador quedo
 anotado contra `main` y publicarlo asi lo crearia en la punta remota, que sigue
 siendo el 1.0.3.
