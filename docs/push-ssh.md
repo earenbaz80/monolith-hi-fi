@@ -132,8 +132,13 @@ archivos (286 al cerrar el 1.0.2).
 - **Notas**: el cuerpo del release es `docs/release-notes-1.0.3-android.md`, commiteado en `fcf9aae`
   y usado tal cual en el release publicado; el feed corto que lee la app vive en
   `public/version.json`.
-- **Orden de publicación**: firmar → sha256 en el feed y en las notas → empujar `main` (el feed
-  remoto lee de ahí) → `version:tag`, que exige `HEAD == origin/main`, y empujar el tag.
+- **Orden de publicación** (el que se usó con el 1.0.3): firmar → sha256 en el feed y en las notas →
+  empujar `main` (el feed remoto lee de ahí) → `version:tag` y empujar el tag. El 1.0.4 invirtió el
+  orden: el tag va antes de publicar el release, porque el borrador quedó anotado contra `main` y
+  publicarlo así lo creaba en la punta remota, y `main` se empuja al final, después de
+  `check:release`. `version:tag` ya no exige `HEAD == origin/main`: rechaza estar detrás o haber
+  divergido y acepta ir adelante, que es justo este caso. Detalle en
+  `docs/release-1.0.4-publish.md`.
 - **CI**: el `verify` del workflow incluye `build` y `check:layout`, que levanta la app en Chromium
   headless en cinco ventanas de teléfono y **falla** si no encuentra navegador. Por eso el workflow
   instala `chromium` con `bunx playwright@1.56.1 install --with-deps chromium`.
