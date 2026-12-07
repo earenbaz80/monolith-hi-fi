@@ -73,14 +73,18 @@ binario: por eso el orden de abajo no es negociable.
 3. Crear el tag anotado en el commit que se publica y empujarlo:
 
    ```sh
-   git tag -a v1.0.4 -m "Monolith Hi-Fi 1.0.4" HEAD
+   npm run version:tag
    git push origin refs/tags/v1.0.4
    ```
 
-   El push sube tambien los commits del tag, pero no mueve `main`: el feed sigue
-   sirviendo el 1.0.3. `version:tag` no sirve en este orden porque exige
-   `HEAD == origin/main` y `main` se empuja recien en el paso 6, asi que el tag se
-   crea a mano en el mismo commit, con el mismo mensaje que usa el script.
+   `version:tag` toma la version de las fuentes (cinco archivos, y falla si no
+   coinciden), exige el arbol limpio y exige que `HEAD` no este detras ni haya
+   divergido de `origin/main`; ir adelante es lo esperado en este orden, porque
+   `main` se empuja recien en el paso 6. Antes de comparar refresca
+   `origin/main`, y se niega si el tag ya existe en local o en `origin`.
+
+   El push del tag sube tambien los commits alcanzables, pero no mueve `main`: el
+   feed sigue sirviendo el 1.0.3.
 4. Publicar el release sobre ese tag (quitar el borrador):
 
    ```sh

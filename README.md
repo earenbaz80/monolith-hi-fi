@@ -197,17 +197,19 @@ bun run verify                        # check de versiones + tests + assets
 bun run cap:sync                      # build y copia a android/ e ios/
 git add package.json public/version.json src/config/appInfo.ts android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
 git commit -m "chore(release): 1.0.2"
-git push origin main                  # el tag exige HEAD == origin/main
-bun run version:tag                   # crea el tag anotado v1.0.2, sin empujarlo
+bun run version:tag                   # tag anotado v1.0.2 en HEAD, sin empujarlo
 git push origin refs/tags/v1.0.2
+git push origin main                  # recién después de publicar el release y pasar check:release
 ```
 
 `version:tag` arma el tag a partir de la versión que ya dicen las fuentes, así que no se puede
 escribir un número que no coincida. Antes de crear nada exige tres cosas: que `check:versions` pase
 (las cinco fuentes coinciden y son válidas), que el árbol esté limpio (un tag describe un commit, no
-el estado de la máquina) y que `HEAD` sea exactamente `origin/main` (un tag sobre un commit sin
-publicar no lo ve nadie y no se puede corregir sin reescribir historia). Si el tag ya existe, se
-niega en vez de moverlo. El push queda a mano, como último paso.
+el estado de la máquina) y que `HEAD` no esté detrás ni haya divergido de `origin/main` (un tag sobre
+un commit que el remoto no tiene en su historia no lo ve nadie y no se puede corregir sin reescribir
+historia; uno divergente taguearía un árbol que no es el publicado). Estar adelante es lo normal: el
+release se publica antes de empujar `main`, que es la copia desde la que se sirve el feed. Si el tag
+ya existe, en local o en `origin`, se niega en vez de moverlo. El push queda a mano, como último paso.
 
 Con `--offline` no refresca `origin/main` antes de comparar; sirve para trabajar sin red, a costa de
 comparar contra la referencia local.
