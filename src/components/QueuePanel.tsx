@@ -120,7 +120,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
         className={`w-full flex flex-col overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] border border-black/10 dark:border-white/10 ${
           paneMode
             ? 'h-full max-h-none rounded-none border-0'
-            : 'max-h-[80dvh] rounded-t-2xl shadow-[0_24px_60px_rgba(0,0,0,0.45)]'
+            : 'max-h-[80dvh] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.45)]'
         }`}
       >
         <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-black/10 dark:border-white/10 shrink-0">

@@ -443,7 +443,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
     return { text, Icon, title: detail };
   })();
 
-  const renderOledToggles = (compact = false) => (
+  const renderOledToggles = () => (
     <>
       {cycleDeepOled && (
         <button
@@ -452,18 +452,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           title={deepOledTitle}
           aria-label={deepOledTitle}
           aria-pressed={deepOledActive}
-          className={`inline-flex items-center gap-[4px] px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:-top-[14px] after:h-11 after:w-11 after:-translate-x-1/2 ${
-            deepOledActive
-              ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
-              : deepOledPreference === 'off'
-                ? 'bg-black/40 border-white/10 text-neutral-500 hover:text-neutral-300'
-                : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
+          className={`inline-flex items-center justify-center w-6 h-6 font-mono text-[10px] font-semibold transition-colors cursor-pointer shrink-0 relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
+            deepOledActive ? 'text-[var(--signal)]' : 'text-neutral-500 hover:text-neutral-200'
           }`}
         >
           <MoonStar className="w-[12px] h-[12px] shrink-0" />
-          {/* Icon only when the telemetry row is narrow: the label and the
-              counter have to fit beside it. */}
-          {!compact && <span className="@max-[420px]:hidden">OLED</span>}
         </button>
       )}
 
@@ -474,10 +467,8 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           aria-pressed={albumOpen}
           aria-label={albumOpen ? t.oled.backToCover : t.oled.albumTracks}
           title={albumOpen ? t.oled.backToCover : t.oled.albumTracks}
-          className={`inline-flex items-center gap-[4px] px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
-            albumOpen
-              ? 'bg-[var(--signal)]/20 border-[var(--signal)]/70 text-[var(--signal)]'
-              : 'bg-white/10 border-white/15 text-neutral-300 hover:bg-white/15'
+          className={`inline-flex items-center justify-center w-6 h-6 font-mono text-[10px] font-semibold transition-colors cursor-pointer shrink-0 relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
+            albumOpen ? 'text-[var(--signal)]' : 'text-neutral-500 hover:text-neutral-200'
           }`}
         >
           <ListMusic className="w-[12px] h-[12px] shrink-0" />
@@ -490,16 +481,11 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
           onClick={() => setCarousel3D((prev) => !prev)}
           aria-pressed={carousel3D}
           aria-label={carousel3D ? t.oled.carouselDisable : t.oled.carouselEnable}
-          className={`inline-flex items-center gap-[4px] px-[8px] py-[4px] rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap border relative after:absolute after:content-[''] after:left-1/2 after:top-0 after:h-11 after:w-11 after:-translate-x-1/2 ${
-            carousel3D
-              ? deepOledActive
-                ? 'bg-[var(--signal)]/80 border-[var(--signal)] text-white'
-                : 'bg-[var(--signal)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_0_12px_rgba(var(--signal-rgb),0.45)]'
-              : 'bg-white/10 border-white/15 text-neutral-200 hover:bg-white/15'
+          className={`inline-flex items-center justify-center w-6 h-6 font-mono text-[10px] font-semibold transition-colors cursor-pointer shrink-0 relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 ${
+            carousel3D ? 'text-[var(--signal)]' : 'text-neutral-500 hover:text-neutral-200'
           }`}
         >
           <Box className="w-[12px] h-[12px] shrink-0" />
-          {!compact && <span className="@max-[420px]:hidden">3D</span>}
         </button>
       )}
     </>
@@ -933,7 +919,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
                 <button
                   type="button"
                   onClick={resumeLyricsFollow}
-                  className="absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[9px] font-mono font-semibold tracking-wider text-[var(--signal)] shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
+                  className="absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[9px] font-mono font-semibold tracking-wider text-[var(--signal)] shadow-[0_6px_16px_rgba(0,0,0,0.7)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
                 >
                   <ChevronDown className="w-3 h-3" />
                   <span>{t.oled.followLive}</span>
@@ -1396,7 +1382,7 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
               edge: no padding under them, the cover takes everything above. */}
           {!showLyrics && !carousel3D && !albumOpen && (
             <div className="oled-classic-strip shrink-0 flex items-center justify-end px-[4px] border-t border-white/10 overflow-hidden">
-              <div className="flex items-center gap-[6px]">{renderOledToggles(true)}</div>
+              <div className="flex items-center gap-[6px]">{renderOledToggles()}</div>
             </div>
           )}
 

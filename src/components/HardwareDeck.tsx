@@ -1022,7 +1022,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
           aria-label={t.deck.shuffle}
           aria-pressed={shuffle}
-          className={`haptic-btn w-[44px] h-[44px] rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
           } ${
             shuffle
@@ -1077,7 +1077,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           type="button"
           onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
           aria-label={`${t.deck.repeatAria}: ${repeat}`}
-          className={`haptic-btn w-[44px] h-[44px] rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
           } ${
             repeat !== 'off'

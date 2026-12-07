@@ -282,7 +282,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           <button
             type="button"
             onClick={resumeLyricsFollow}
-            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[10px] font-semibold tracking-wide text-[var(--signal)] shadow-[0_8px_20px_rgba(0,0,0,0.55)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
+            className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0D12]/95 border border-[var(--signal)]/60 text-[10px] font-semibold tracking-wide text-[var(--signal)] shadow-[0_8px_20px_rgba(0,0,0,0.55)] hover:bg-[var(--signal)] hover:text-[var(--signal-ink)] transition-colors cursor-pointer"
           >
             <ChevronDown className="w-3.5 h-3.5" />
             <span>{t.oled.followLive}</span>

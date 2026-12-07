@@ -756,12 +756,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={statusBarVisible}
                     aria-label={t.settings.statusBarLabel}
                     onClick={onToggleStatusBar}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                       statusBarVisible ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                         statusBarVisible
                           ? dir === 'rtl'
                             ? '-translate-x-5'
@@ -787,12 +787,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={hapticFeedback}
                   aria-label={t.settings.hapticFeedbackLabel}
                   onClick={onToggleHapticFeedback}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     hapticFeedback ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                       hapticFeedback
                         ? dir === 'rtl'
                           ? '-translate-x-5'
@@ -817,12 +817,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={dockFloatingBevels}
                   aria-label={t.settings.dockFloatingLabel}
                   onClick={onToggleDockFloatingBevels}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     dockFloatingBevels ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                       dockFloatingBevels
                         ? dir === 'rtl'
                           ? '-translate-x-5'
@@ -847,12 +847,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={oledDepthMode}
                   aria-label={t.settings.oledDepthLabel}
                   onClick={onToggleOledDepthMode}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     oledDepthMode ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                       oledDepthMode
                         ? dir === 'rtl'
                           ? '-translate-x-5'
@@ -1017,12 +1017,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   aria-checked={autoGain}
                   aria-label={t.deck.autoGainAria}
                   onClick={onToggleAutoGain}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                     autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                       autoGain
                         ? dir === 'rtl'
                           ? '-translate-x-5'
@@ -1859,12 +1859,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={includeSubfolders}
                     aria-label={t.settings.includeSubfolders}
                     onClick={onToggleIncludeSubfolders}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                       includeSubfolders ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                         includeSubfolders
                           ? dir === 'rtl'
                             ? '-translate-x-5'
@@ -1888,12 +1888,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoScanFolders}
                     aria-label={t.settings.autoScanLabel}
                     onClick={onToggleAutoScanFolders}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                       autoScanFolders ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                         autoScanFolders
                           ? dir === 'rtl'
                             ? '-translate-x-5'
@@ -1917,12 +1917,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoFetchMetadata}
                     aria-label={t.settings.autoMetaLabel}
                     onClick={onToggleAutoFetchMetadata}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                       autoFetchMetadata ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                         autoFetchMetadata
                           ? dir === 'rtl'
                             ? '-translate-x-5'
@@ -2010,12 +2010,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     aria-checked={autoCheckEnabled}
                     aria-label={t.about.autoCheckLabel}
                     onClick={onToggleAutoCheck}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                       autoCheckEnabled ? 'bg-[var(--signal)]' : 'bg-neutral-300 dark:bg-neutral-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow transition-transform ${
                         autoCheckEnabled
                           ? dir === 'rtl'
                             ? '-translate-x-5'
