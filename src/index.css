@@ -1128,3 +1128,35 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   }
 }
 
+
+/* The phone is read at arm's length: at dpr 2.6 a 9px mono label is 24 physical
+   pixels, the size of a footnote rather than of a key. On the narrow layout
+   every step at the bottom of the scale gains 1px, which is where the small
+   text lives (7px DSP header, 9px mode names, 10px readouts, 11px rows); the
+   two-pane layouts keep the original scale, where those labels have room. */
+@media (max-width: 520px) {
+  .text-\[6px\] {
+    font-size: 7px;
+  }
+  .text-\[7px\] {
+    font-size: 8px;
+  }
+  .text-\[8\.5px\] {
+    font-size: 9.5px;
+  }
+  .text-\[8px\] {
+    font-size: 9px;
+  }
+  .text-\[9px\] {
+    font-size: 10px;
+  }
+  .text-\[9\.5px\] {
+    font-size: 10.5px;
+  }
+  .text-\[10px\] {
+    font-size: 11px;
+  }
+  .text-\[11px\] {
+    font-size: 12px;
+  }
+}

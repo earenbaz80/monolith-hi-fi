@@ -1036,12 +1036,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     fill="none"
                   />
                 </svg>
-                {/* Both numbers need ~119px of a row that is 230px wide on the
-                    338px window, where the keys already take 188: below 440
+                {/* Both numbers need ~130px of a row that is 230px wide on the
+                    338px window, where the keys already take 195: below 460
                     the glyph stays as the connection light and the strip keeps
                     printing the charge. */}
                 {budsCharge !== null && (
-                  <span className="max-[440px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                  <span className="max-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
                     {budsCharge}
                   </span>
                 )}
