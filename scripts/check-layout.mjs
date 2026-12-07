@@ -15,6 +15,10 @@
  * three-button navigation bar, whose 48px strip is simulated the same way the
  * app publishes it (`data-nav-bar` + `--app-inset-bottom`).
  *
+ * The corner treatment is checked here too, but in the sheet instead of the DOM:
+ * the bevel only exists above Chrome 139, and the fallback that squares the
+ * boxes when it is missing lives in a block nothing would notice disappearing.
+ *
  * Chromium is the one Playwright already caches. When there is none the check
  * fails instead of skipping: a guard that skips in CI is a guard that never
  * runs, and the last two defects here were selector leaks it could have caught.
@@ -323,7 +327,57 @@ function expectInsideBox(label, inner, outer) {
   );
 }
 
+/**
+ * The bevel that cuts the corners only exists from Chrome 139; below that the
+ * radii come back as soft corners, so src/index.css squares every box through
+ * `@supports not (corner-shape: bevel)`. Losing that block is silent in the
+ * browser -- the app just looks softly rounded on an old WebView -- and it can
+ * go away with a Tailwind change or a radius added to the scale and not to the
+ * fallback. So the compiled sheet is read here, next to the measurements.
+ */
+function checkCornerFallback() {
+  const assetsDir = path.join(distDir, 'assets');
+  const sheets = existsSync(assetsDir)
+    ? readdirSync(assetsDir).filter((name) => name.endsWith('.css'))
+    : [];
+  const css = sheets.map((name) => readFileSync(path.join(assetsDir, name), 'utf8')).join('\n');
+
+  const marker = /@supports not \(\s*corner-shape:\s*bevel\s*\)/.exec(css);
+  check(
+    '@supports not (corner-shape: bevel) sigue en el CSS compilado',
+    marker !== null,
+    sheets.length === 0 ? 'no hay hoja de estilos en dist/assets' : `${sheets.length} hoja(s) revisada(s)`
+  );
+  if (!marker) return;
+
+  // The block is a couple of rules long and sits at the end of the sheet: a
+  // slice reads it without parsing the braces it nests.
+  const block = css.slice(marker.index, marker.index + 800);
+  const zeroed = new Set(
+    [...block.matchAll(/--radius-([a-z0-9]+):0(?![.\d])/g)].map((match) => `--radius-${match[1]}`)
+  );
+  const used = new Set(
+    [...css.matchAll(/border-radius:var\((--radius-[a-z0-9]+)\)/g)].map((match) => match[1])
+  );
+  const uncovered = [...used].filter((name) => !zeroed.has(name));
+
+  check(
+    'el fallback pone en 0 cada radio que usan las utilidades',
+    used.size > 0 && uncovered.length === 0,
+    used.size === 0
+      ? 'ninguna utilidad usa var(--radius-*): el fallback ya no alcanza a nadie'
+      : `sin 0 en el fallback: ${uncovered.join(', ')}`
+  );
+  check(
+    'el selector de pestañas también cae a recto',
+    /\[role=tablist\]\{border-radius:0\}/.test(block),
+    'es el único corte fuera de la escala y quedaría redondeado'
+  );
+}
+
 async function run() {
+  checkCornerFallback();
+
   const chrome = findChrome();
   if (!chrome) {
     console.error('check-layout: no Chromium found. Set CHROME_PATH, or install one with');
