@@ -70,8 +70,13 @@ export function useBuds(): BudsState {
   const decoderRef = useRef<BudsFrameDecoder | null>(null);
   const listenersRef = useRef<PluginListenerHandle[]>([]);
   const mountedRef = useRef(true);
-  /** The launch attempt runs once, even if `connect` changes identity. */
-  const autoTriedRef = useRef(false);
+  /** The status the retry timers read: keying an effect on it would restart them. */
+  const statusRef = useRef<BudsStatus>(status);
+  statusRef.current = status;
+  /** One attempt at a time: the retries and the card share the socket. */
+  const attemptingRef = useRef(false);
+  /** A key the user pressed outranks the launch attempt: no silent reconnect. */
+  const autoPausedRef = useRef(false);
   /** SDK byte for the handshake, and when it was last sent after a status. */
   const sdkRef = useRef(34);
   const managerInfoAtRef = useRef(0);
@@ -133,6 +138,9 @@ export function useBuds(): BudsState {
     async (options?: { auto?: boolean }) => {
       if (!supported) return;
       const auto = options?.auto === true;
+      if (attemptingRef.current) return;
+      attemptingRef.current = true;
+      if (!auto) autoPausedRef.current = false;
       setError(null);
       // The launch attempt says nothing until there is something to connect to:
       // a pending socket with no buds in range is not news for the deck.
@@ -184,6 +192,8 @@ export function useBuds(): BudsState {
         // on its connect button instead of printing an error nobody asked for.
         setStatus(auto ? 'idle' : 'error');
         if (!auto) setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        attemptingRef.current = false;
       }
     },
     [attachListeners, supported]
@@ -192,17 +202,55 @@ export function useBuds(): BudsState {
   // Paired Buds are the normal case on this phone, so the strip should carry
   // their battery without a trip to Settings. The attempt waits for the shell to
   // settle and stays silent when there is nothing to reach.
+  // Paired Buds are the normal case on this phone, so the strip should carry
+  // their battery without a trip to Settings. The socket is tried on launch,
+  // again the moment the deck comes back from the background, and every minute
+  // while it stays idle: buds that leave the case after launch are the common
+  // case, and a key the user pressed (connect or disconnect) silences all of it.
   useEffect(() => {
-    if (!supported || autoTriedRef.current) return;
-    const timer = setTimeout(() => {
-      if (!mountedRef.current) return;
-      autoTriedRef.current = true;
-      void connect({ auto: true });
-    }, 900);
-    return () => clearTimeout(timer);
+    if (!supported) return;
+    const LAUNCH_MS = 900;
+    const RETRY_MS = 60_000;
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const attempt = () => {
+      if (cancelled || autoPausedRef.current) return;
+      if (statusRef.current !== 'idle' || document.visibilityState !== 'visible') return;
+      void connect({ auto: true }).catch(() => undefined);
+    };
+
+    const schedule = (delay: number) => {
+      if (cancelled) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        attempt();
+        schedule(RETRY_MS);
+      }, delay);
+    };
+
+    // Back from the background is the other moment the buds may have appeared:
+    // try now instead of waiting for the next tick.
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+      attempt();
+      schedule(RETRY_MS);
+    };
+
+    schedule(LAUNCH_MS);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [connect, supported]);
 
   const disconnect = useCallback(async () => {
+    // Explicit request: the retries stop until the user connects again.
+    autoPausedRef.current = true;
     await disconnectBuds().catch(() => undefined);
     setStatus('idle');
     setBattery(null);
