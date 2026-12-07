@@ -981,7 +981,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <div className="font-mono text-[7px] text-neutral-500 dark:text-neutral-400 leading-none">
                   {t.deck.dsp}
                 </div>
-                <div className="font-mono text-[9px] font-semibold text-[#111317] dark:text-white truncate leading-none">
+                <div className="font-mono text-[9px] font-semibold text-[#111317] dark:text-white truncate leading-none max-[460px]:hidden">
                   {pureDirect
                     ? t.deck.dspDirect
                     : analogWarmth
@@ -1030,10 +1030,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                   />
                 </svg>
                 {/* Both numbers spelled out need ~130px; the 338px window leaves
-                    ~19px in a 230px row, so there the letters and the percent
-                    signs go and the pair prints as 100·100. What pays for it: the
-                    DSP key drops its glyph and `Text` its word, both icon-only
-                    above the same breakpoint. */}
+                    ~19px in a 232px row, so there the percent signs go and the
+                    pair prints as L100·R100. What pays for it: the DSP key drops
+                    its glyph and its mode word (it keeps `DSP`) and `Text` drops
+                    its word, so the cover screen never shows a bare pair. */}
                 {budsCharge !== null && (
                   <>
                     <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">

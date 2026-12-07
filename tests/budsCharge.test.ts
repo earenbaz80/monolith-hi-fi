@@ -8,25 +8,25 @@ describe('formatBudsCharge', () => {
   it('prints both buds, spelled out and compact', () => {
     expect(formatBudsCharge({ left: 100, right: 87, caseBattery: 93 }, LABELS)).toEqual({
       full: 'L 100% · R 87%',
-      short: '100·87',
+      short: 'L100·R87',
     });
   });
 
   it('keeps a dash for the bud that did not report', () => {
     expect(formatBudsCharge({ left: 80, right: null, caseBattery: null }, LABELS)).toEqual({
       full: 'L 80% · R —',
-      short: '80·—',
+      short: 'L80·R—',
     });
     expect(formatBudsCharge({ left: null, right: 5, caseBattery: null }, LABELS)).toEqual({
       full: 'L — · R 5%',
-      short: '—·5',
+      short: 'L—·R5',
     });
   });
 
   it('falls back to the case only when neither earbud reports', () => {
     expect(formatBudsCharge({ left: null, right: null, caseBattery: 93 }, LABELS)).toEqual({
       full: 'Case 93%',
-      short: '93%',
+      short: 'Case 93%',
     });
     expect(formatBudsCharge({ left: 42, right: null, caseBattery: 93 }, LABELS)?.full).toBe(
       'L 42% · R —'
@@ -42,13 +42,13 @@ describe('formatBudsCharge', () => {
   it('clamps a byte that overshoots and rounds a fraction', () => {
     expect(formatBudsCharge({ left: 140, right: -3, caseBattery: null }, LABELS)).toEqual({
       full: 'L 100% · R 0%',
-      short: '100·0',
+      short: 'L100·R0',
     });
     expect(formatBudsCharge({ left: 47.6, right: 47.4, caseBattery: null }, LABELS)?.short).toBe(
-      '48·47'
+      'L48·R47'
     );
     expect(formatBudsCharge({ left: null, right: null, caseBattery: 99.5 }, LABELS)?.short).toBe(
-      '100%'
+      'Case 100%'
     );
   });
 

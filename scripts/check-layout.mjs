@@ -603,7 +603,11 @@ async function run() {
         check('sin scroll', data.screen.scroll <= data.screen.client + 1, `${data.screen.scroll} en ${data.screen.client}`);
       }
 
-      expectWithin('transporte 76 de alto', data.transport.height, 76, 4);
+      // Two heights, because the keys have two: on the wide deck the play is
+      // 100 with the -my-2 that makes it float, so the row is 84; under 460
+      // the keys keep their old 92 and the row stays at 76.
+      const transportHeight = testCase.width < 460 ? 76 : 84;
+      expectWithin(`transporte ${transportHeight} de alto`, data.transport.height, transportHeight, 4);
       expectWithin('seek 28 de alto', data.seek.height, 28, 4);
       expectWithin('dock 78 de alto', data.dock.height, 78, 6);
       expectInside('transporte dentro del vidrio', data.transport.bottom, data.vh);

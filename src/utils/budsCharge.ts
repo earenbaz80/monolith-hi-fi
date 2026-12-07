@@ -19,7 +19,8 @@ export interface BudsChargeLabels {
 export interface BudsCharge {
   /** `L 100% · R 100%`: what the wide deck prints beside the glyph. */
   full: string;
-  /** `100·100`: what fits in the row on the cover screen. */
+  /** `L100·R100`: what fits in the row on the cover screen. Keeps the letters
+   *  and the dot: a bare `100·100` read as two numbers with no meaning. */
   short: string;
 }
 
@@ -41,8 +42,10 @@ export function formatBudsCharge(
 
   if (!hasLeft && !hasRight) {
     if (typeof caseBattery !== 'number') return null;
-    const value = `${clamp(caseBattery)}%`;
-    return { full: `${labels.case} ${value}`, short: value };
+    // The case is rare (both buds inside it) and there is room for its name:
+    // a lone number would be as unreadable as the pair without letters.
+    const text = `${labels.case} ${clamp(caseBattery)}%`;
+    return { full: text, short: text };
   }
 
   const leftValue = hasLeft ? clamp(left as number) : null;
@@ -51,6 +54,8 @@ export function formatBudsCharge(
     full: `${labels.left} ${leftValue === null ? '—' : `${leftValue}%`} · ${labels.right} ${
       rightValue === null ? '—' : `${rightValue}%`
     }`,
-    short: `${leftValue === null ? '—' : leftValue}·${rightValue === null ? '—' : rightValue}`,
+    short: `${labels.left}${leftValue === null ? '—' : leftValue}·${labels.right}${
+      rightValue === null ? '—' : rightValue
+    }`,
   };
 }
