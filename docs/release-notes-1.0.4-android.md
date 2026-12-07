@@ -12,6 +12,9 @@ APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build esta instala
 - La franja de telemetria del deck muestra la carga de los buds, izquierdo y derecho (el estuche solo si ninguno reporta), y suelta la etiqueta del DSP cuando hay ese dato.
 - Tocar **Verbinden** mientras corre el intento automatico ya no se descarta: la pulsacion queda encolada y toma el socket apenas termina el intento en vuelo, sin abrir uno nuevo si ese intento conecto. **Trennen** cancela la pulsacion encolada y apaga los reintentos.
 
+**Dock**
+- Los iconos del dock usan glifos de 32 px dentro de la misma caja de 44 px, con una sombra en dos capas (una corta pegada al glifo y otra amplia sobre el fondo) para que se lean sobre la tira de espectro. La barra de progreso del deck pasa de 6 a 8 px.
+
 **Notas**
 - El APK de este release se firma con la keystore del proyecto (esquema v2), la misma de la 1.0.3: `adb install -r app-release.apk`.
 - `versionCode 6` / `versionName 1.0.4`, misma firma que el release anterior: se instala encima sin desinstalar y conserva biblioteca y ajustes.
