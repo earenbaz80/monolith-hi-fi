@@ -1097,13 +1097,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       </div>
 
       {/* Full-Width Centered Primary Transport Controls Row. */}
-      <div className="deck-transport relative flex items-center justify-center gap-1 px-2 mb-1.5">
+      {/* The play key hangs over its neighbours: the wider boxes on the phone
+          pay for it with the two margins below, so the DSP row above and the
+          seek row below keep their distance. */}
+      <div className="deck-transport relative flex items-center justify-center gap-1 px-2 mb-1.5 min-[460px]:mb-0.5">
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
           aria-label={t.deck.shuffle}
           aria-pressed={shuffle}
-          className={`haptic-btn w-[44px] h-[44px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] min-[460px]:w-[50px] min-[460px]:h-[50px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
           } ${
             shuffle
@@ -1111,7 +1114,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
           }`}
         >
-          <Shuffle className="w-[26px] h-[26px] relative z-10" />
+          <Shuffle className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
         </button>
 
         <button
@@ -1119,9 +1122,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} w-[60px] min-[460px]:w-[68px] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
         >
-          <SkipBack className="w-[38px] h-[38px] fill-current relative z-10" />
+          <SkipBack className="w-[38px] h-[38px] min-[460px]:w-[40px] min-[460px]:h-[40px] fill-current relative z-10" />
         </button>
 
         <button
@@ -1135,12 +1138,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           // square comes from aspect-ratio, not a second size utility, so a
           // narrow phone that shrinks the row leaves the key round instead of
           // squashing it into an ellipse.
-          className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] min-[460px]:w-[100px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
-            <Pause className="w-[62px] h-[62px] stroke-[2.2] relative z-10" />
+            <Pause className="w-[62px] h-[62px] min-[460px]:w-[68px] min-[460px]:h-[68px] stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-[62px] h-[62px] ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-[62px] h-[62px] min-[460px]:w-[68px] min-[460px]:h-[68px] ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
@@ -1149,16 +1152,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`${TRANSPORT_KEY} w-[60px] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} w-[60px] min-[460px]:w-[68px] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
         >
-          <SkipForward className="w-[38px] h-[38px] fill-current relative z-10" />
+          <SkipForward className="w-[38px] h-[38px] min-[460px]:w-[40px] min-[460px]:h-[40px] fill-current relative z-10" />
         </button>
 
         <button
           type="button"
           onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
           aria-label={`${t.deck.repeatAria}: ${repeat}`}
-          className={`haptic-btn w-[44px] h-[44px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn w-[44px] h-[44px] min-[460px]:w-[50px] min-[460px]:h-[50px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
           } ${
             repeat !== 'off'
@@ -1167,9 +1170,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           }`}
         >
           {repeat === 'one' ? (
-            <Repeat1 className="w-[26px] h-[26px] relative z-10" />
+            <Repeat1 className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
           ) : (
-            <Repeat className="w-[26px] h-[26px] relative z-10" />
+            <Repeat className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
           )}
         </button>
 
@@ -1179,7 +1182,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           playhead on top. The clock rides the ends of this 28px row: pinned over
           the transport it used to print on top of shuffle and repeat as soon as
           the card narrowed, and a row of its own would cost the carousel air. */}
-      <div className="deck-seek px-4 mb-2 flex items-center gap-2">
+      <div className="deck-seek px-4 mb-2 min-[460px]:mb-1 flex items-center gap-2">
         <span
           aria-hidden="true"
           className="shrink-0 font-mono text-[9.5px] font-medium tabular-nums tracking-tight text-neutral-600 dark:text-neutral-400"
