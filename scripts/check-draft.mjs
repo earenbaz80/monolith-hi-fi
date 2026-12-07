@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+/**
+ * Fails when the draft release and the feed that describes it disagree.
+ *
+ * check-release.mjs downloads the published asset, and by then the feed is
+ * already on `main`. This guard runs one step earlier, against the draft:
+ *
+ *   1. the digest GitHub stored for the uploaded asset has to be the sha256 in
+ *      public/version.json, and
+ *   2. the feed's `notes` have to be the exact flattening of
+ *      docs/release-notes-<version>-android.md.
+ *
+ * Either one drifts without noise. Rebuilding the APK and forgetting to
+ * re-upload leaves the draft with the old bytes; editing one sentence of the
+ * notes updates one copy and not the other. Both end up in front of the user as
+ * an update that promises something else than it delivers.
+ *
+ * The flattening is the one the feed already carries: every non-empty line of
+ * the doc, trimmed, joined by one space. The comparison is strict, so a changed
+ * word, a dropped bullet or an extra blank line fails here instead of shipping.
+ *
+ * Reads only: never edits the feed and never touches the release. The release is
+ * read with `gh`, which the account already uses for the draft. The tests point
+ * CHECK_DRAFT_ROOT at a fixture tree and CHECK_DRAFT_ASSETS at the release JSON,
+ * so they exercise the same comparison without a network or a logged-in gh.
+ *
+ * Usage: npm run check:draft
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// CHECK_DRAFT_ROOT lets the tests point the guard at a fixture tree; without it
+// the check reads this repository.
+const ROOT = process.env.CHECK_DRAFT_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * The feed's notes format: the doc's lines without the blank ones, trimmed and
+ * joined by a single space. Exported so the test can state the rule directly.
+ */
+export function flattenReleaseNotes(markdown) {
+  return markdown
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join(' ');
+}
+
+/** Where the two strings stop agreeing, with a little context on each side. */
+export function firstDifference(expected, actual) {
+  const limit = Math.min(expected.length, actual.length);
+  let index = 0;
+  while (index < limit && expected[index] === actual[index]) index += 1;
+  const from = Math.max(0, index - 40);
+  const snippet = (text) => text.slice(from, index + 40);
+  return { index, expected: snippet(expected), actual: snippet(actual) };
+}
+
+function fail(...lines) {
+  for (const line of lines) console.error(line);
+  process.exit(1);
+}
+
+const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'version.json'), 'utf8'));
+const version = String(feed?.version ?? '')
+  .replace(/^v/i, '')
+  .trim();
+if (!version) {
+  fail('el feed no trae version: sin eso no se sabe que borrador ni que doc mirar');
+}
+
+// --- notes: version.json has to be the doc, flattened ----------------------
+
+const notesDoc = join('docs', `release-notes-${version}-android.md`);
+let doc;
+try {
+  doc = readFileSync(join(ROOT, notesDoc), 'utf8');
+} catch (error) {
+  fail(
+    `no se puede leer ${notesDoc} (${error.code || error.message})`,
+    'las notas del feed tienen que salir de ese doc: sin el no hay nada que comparar',
+  );
+}
+
+const flattened = flattenReleaseNotes(doc);
+const notes = typeof feed.notes === 'string' ? feed.notes : null;
+if (notes === null) {
+  fail('el feed no trae notes: el panel de actualizacion no mostraria nada');
+}
+
+console.log(`feed      ${feed.version ?? '?'} (versionCode ${feed?.android?.versionCode ?? '?'})`);
+console.log(`notas     ${flattened.length} caracteres desde ${relative(ROOT, join(ROOT, notesDoc))}`);
+
+if (flattened !== notes) {
+  const diff = firstDifference(flattened, notes);
+  fail(
+    `las notas del feed no son el aplanado exacto de ${notesDoc}`,
+    `primer diferencia en el caracter ${diff.index} (doc ${flattened.length}, feed ${notes.length})`,
+    `doc   ...${JSON.stringify(diff.expected)}`,
+    `feed  ...${JSON.stringify(diff.actual)}`,
+    'regenera notes desde el doc antes de publicar (mismo texto, misma puntuacion)',
+  );
+}
+
+// --- digest: the draft's asset has to be the bytes the feed promises --------
+
+const url = feed?.android?.downloadUrl;
+if (typeof url !== 'string' || !/^https:\/\//.test(url)) {
+  fail('el feed no trae un downloadUrl https valido');
+}
+let assetName;
+try {
+  assetName = new URL(url).pathname.split('/').pop() ?? '';
+} catch {
+  fail('el feed no trae un downloadUrl https valido');
+}
+if (!assetName) {
+  fail(`la URL del feed no nombra un asset: ${url}`);
+}
+
+const expected = String(feed?.android?.sha256 ?? '').toLowerCase();
+if (!/^[a-f0-9]{64}$/.test(expected)) {
+  fail('el feed no trae un sha256 valido: no hay nada que comparar');
+}
+
+const tag = `v${version}`;
+let release;
+if (process.env.CHECK_DRAFT_ASSETS) {
+  release = JSON.parse(readFileSync(process.env.CHECK_DRAFT_ASSETS, 'utf8'));
+} else {
+  try {
+    release = JSON.parse(
+      execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,tagName,assets'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
+  } catch (error) {
+    const detail = error?.stderr ? String(error.stderr).trim() : error.message;
+    fail(`no se pudo leer el release ${tag} con gh: ${detail}`);
+  }
+}
+
+const assets = Array.isArray(release?.assets) ? release.assets : [];
+const asset = assets.find((entry) => entry?.name === assetName);
+if (!asset) {
+  fail(
+    `el borrador ${tag} no tiene el asset ${assetName}`,
+    `assets subidos: ${assets.map((entry) => entry?.name).join(', ') || 'ninguno'}`,
+    'subi el APK con el nombre que pide la URL del feed antes de publicar',
+  );
+}
+
+const digest = String(asset.digest ?? '')
+  .replace(/^sha256:/i, '')
+  .toLowerCase();
+if (!/^[a-f0-9]{64}$/.test(digest)) {
+  fail(
+    `el borrador ${tag} no trae un digest sha256 para ${assetName}: ${asset.digest ?? '(sin digest)'}`,
+    'sin digest no se puede probar que el asset sea el que el feed describe',
+  );
+}
+
+console.log(`asset     ${assetName} (${asset.size ?? '?'} bytes, ${release?.isDraft ? 'borrador' : 'publicado'})`);
+console.log(`esperado  ${expected}`);
+console.log(`borrador  ${digest}`);
+
+if (digest !== expected) {
+  fail(
+    `el asset del borrador NO coincide con el feed (${assetName})`,
+    `esperado  ${expected}`,
+    `borrador  ${digest}`,
+    'el feed ofrece una actualizacion y el borrador tiene otro binario: ' +
+      'subi este build o corregi el sha antes de publicar',
+  );
+}
+
+console.log('OK: el borrador coincide con el feed (digest y notas)');
