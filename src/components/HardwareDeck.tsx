@@ -154,13 +154,22 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
     const hasLeft = typeof left === 'number';
     const hasRight = typeof right === 'number';
     if (!hasLeft && !hasRight) {
-      return typeof caseBattery === 'number'
-        ? `${t.settings.budsCase} ${clamp(caseBattery)}%`
-        : null;
+      if (typeof caseBattery !== 'number') return null;
+      return {
+        full: `${t.settings.budsCase} ${clamp(caseBattery)}%`,
+        short: `${clamp(caseBattery)}%`,
+      };
     }
-    return `${t.settings.budsLeft} ${hasLeft ? `${clamp(left as number)}%` : '—'} · ${
-      t.settings.budsRight
-    } ${hasRight ? `${clamp(right as number)}%` : '—'}`;
+    const leftValue = hasLeft ? clamp(left as number) : null;
+    const rightValue = hasRight ? clamp(right as number) : null;
+    return {
+      full: `${t.settings.budsLeft} ${leftValue === null ? '—' : `${leftValue}%`} · ${
+        t.settings.budsRight
+      } ${rightValue === null ? '—' : `${rightValue}%`}`,
+      // The narrow deck has ~19px of row left: the letters and the signs go,
+      // the two numbers stay, in the order the buds are worn.
+      short: `${leftValue === null ? '—' : leftValue}·${rightValue === null ? '—' : rightValue}`,
+    };
   })();
   const budsTitle = budsBattery
     ? [
@@ -963,7 +972,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             >
               <svg
                 viewBox="0 0 48 48"
-                className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
+                className={`w-4 h-4 shrink-0 transition-colors duration-200 max-[460px]:hidden ${
                   pureDirect
                     ? 'text-[var(--signal)]'
                     : analogWarmth
@@ -1036,14 +1045,20 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     fill="none"
                   />
                 </svg>
-                {/* Both numbers need ~130px of a row that is 230px wide on the
-                    338px window, where the keys already take 195: below 460
-                    the glyph stays as the connection light and the strip keeps
-                    printing the charge. */}
+                {/* Both numbers spelled out need ~130px; the 338px window leaves
+                    ~19px in a 230px row, so there the letters and the percent
+                    signs go and the pair prints as 100·100. What pays for it: the
+                    DSP key drops its glyph and `Text` its word, both icon-only
+                    above the same breakpoint. */}
                 {budsCharge !== null && (
-                  <span className="max-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
-                    {budsCharge}
-                  </span>
+                  <>
+                    <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                      {budsCharge.full}
+                    </span>
+                    <span className="min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                      {budsCharge.short}
+                    </span>
+                  </>
                 )}
               </span>
             )}
@@ -1066,7 +1081,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               }`}
             >
               <FileText className={`w-3.5 h-3.5 shrink-0 ${showLyrics ? 'text-white' : 'text-[var(--signal)]'}`} />
-              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap max-[460px]:hidden">
                 {t.deck.lyricsBtn}
               </span>
             </button>
