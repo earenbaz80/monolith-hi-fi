@@ -918,14 +918,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 
           {/* Biometric DSP + Dark Mode Tactile Keys with Deep Physical Elevation */}
           <div className="flex items-center gap-2">
-            {/* The key keeps a 44px height; on a 338px deck the icon and its
-                padding are what the mode name pays for, so they shrink first:
-                "DIRECTO" no longer comes out as "DIREC…". */}
+            {/* The plate hugs the icon and the mode name: as a flex-1 it took
+                every free pixel of the row (261px of nothing around two words)
+                and read as a slab. The keys beside it keep the right edge. */}
             <button
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`flex items-center gap-1 px-1.5 py-1 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_1px_1px_rgba(17,19,23,0.22),0_4px_8px_rgba(17,19,23,0.20),0_10px_18px_rgba(17,19,23,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_1px_1px_rgba(0,0,0,0.7),0_5px_12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[36px] flex-1 min-w-0 ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#262A34] dark:to-[#1C1F27] border border-black/10 dark:border-white/10 hover:border-[var(--signal)]/60 shadow-[0_1px_1px_rgba(17,19,23,0.22),0_4px_8px_rgba(17,19,23,0.20),0_10px_18px_rgba(17,19,23,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_1px_1px_rgba(0,0,0,0.7),0_5px_12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer min-h-[36px] shrink-0 ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
@@ -977,7 +977,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
               title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
-              className={`flex items-center justify-center gap-1 px-2 h-9 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+              className={`ml-auto flex items-center justify-center gap-1 px-2 h-9 rounded-none relative after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 border transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics
                   ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)] border-[var(--signal)] text-[var(--signal-ink)] shadow-[0_6px_14px_rgba(var(--signal-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.28)]'
                   : 'bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#2D323E] dark:to-[#1C1F28] border-transparent text-white shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] hover:from-[#2E323C] hover:to-[#1B1E24]'
