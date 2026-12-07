@@ -1,0 +1,56 @@
+import type { BudsBattery } from '../services/budsProtocol';
+
+/**
+ * Where the deck row swaps the spelled-out charge for the compact pair.
+ *
+ * The cut itself lives in the row's class names (`max-[460px]:hidden` for the
+ * full readout, `min-[460px]:inline` for the pair) because Tailwind needs the
+ * value as a literal; this constant is what the tests and the comments agree on.
+ */
+export const BUDS_CHARGE_BREAKPOINT_PX = 460;
+
+/** Column labels, passed in so this module never touches the i18n context. */
+export interface BudsChargeLabels {
+  left: string;
+  right: string;
+  case: string;
+}
+
+export interface BudsCharge {
+  /** `L 100% · R 100%`: what the wide deck prints beside the glyph. */
+  full: string;
+  /** `100·100`: what fits in the row on the cover screen. */
+  short: string;
+}
+
+const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
+
+/**
+ * Both buds print, because a single number never says which one is the low one.
+ * The case stands in only when neither earbud reports, and a bud that reports
+ * nothing prints an em dash in its place instead of disappearing.
+ */
+export function formatBudsCharge(
+  battery: BudsBattery | null | undefined,
+  labels: BudsChargeLabels
+): BudsCharge | null {
+  if (!battery) return null;
+  const { left, right, caseBattery } = battery;
+  const hasLeft = typeof left === 'number';
+  const hasRight = typeof right === 'number';
+
+  if (!hasLeft && !hasRight) {
+    if (typeof caseBattery !== 'number') return null;
+    const value = `${clamp(caseBattery)}%`;
+    return { full: `${labels.case} ${value}`, short: value };
+  }
+
+  const leftValue = hasLeft ? clamp(left as number) : null;
+  const rightValue = hasRight ? clamp(right as number) : null;
+  return {
+    full: `${labels.left} ${leftValue === null ? '—' : `${leftValue}%`} · ${labels.right} ${
+      rightValue === null ? '—' : `${rightValue}%`
+    }`,
+    short: `${leftValue === null ? '—' : leftValue}·${rightValue === null ? '—' : rightValue}`,
+  };
+}

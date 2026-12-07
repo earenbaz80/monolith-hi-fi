@@ -27,6 +27,7 @@ import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
 import type { BudsState } from '../hooks/useBuds';
+import { formatBudsCharge } from '../utils/budsCharge';
 
 /** How long the Lyrics key stays down before the lyrics app opens. */
 const LYRICS_APP_PRESS_MS = 520;
@@ -147,30 +148,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   // stands in when neither earbud reports.
   const budsConnected = buds?.supported === true && buds.status === 'connected';
   const budsBattery = buds?.battery ?? null;
-  const budsCharge = (() => {
-    if (!budsConnected || !budsBattery) return null;
-    const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
-    const { left, right, caseBattery } = budsBattery;
-    const hasLeft = typeof left === 'number';
-    const hasRight = typeof right === 'number';
-    if (!hasLeft && !hasRight) {
-      if (typeof caseBattery !== 'number') return null;
-      return {
-        full: `${t.settings.budsCase} ${clamp(caseBattery)}%`,
-        short: `${clamp(caseBattery)}%`,
-      };
-    }
-    const leftValue = hasLeft ? clamp(left as number) : null;
-    const rightValue = hasRight ? clamp(right as number) : null;
-    return {
-      full: `${t.settings.budsLeft} ${leftValue === null ? '—' : `${leftValue}%`} · ${
-        t.settings.budsRight
-      } ${rightValue === null ? '—' : `${rightValue}%`}`,
-      // The narrow deck has ~19px of row left: the letters and the signs go,
-      // the two numbers stay, in the order the buds are worn.
-      short: `${leftValue === null ? '—' : leftValue}·${rightValue === null ? '—' : rightValue}`,
-    };
-  })();
+  const budsCharge = budsConnected
+    ? formatBudsCharge(budsBattery, {
+        left: t.settings.budsLeft,
+        right: t.settings.budsRight,
+        case: t.settings.budsCase,
+      })
+    : null;
   const budsTitle = budsBattery
     ? [
         `${t.settings.budsLeft} ${budsBattery.left ?? '—'}%`,
