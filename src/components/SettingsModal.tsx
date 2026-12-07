@@ -617,7 +617,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+                  className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[38px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
                     selected
                       ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                       : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
@@ -894,7 +894,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={() => setDeepOledPreference?.(pref)}
                         aria-pressed={active}
-                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
                           active
                             ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
@@ -1237,7 +1237,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={() => onSelectGainMode(mode)}
                         aria-pressed={active}
-                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`py-2 rounded-lg font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
                           active
                             ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
@@ -1268,7 +1268,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={() => onSelectDspProfile(profile.id)}
                         aria-pressed={active}
-                        className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
                           active
                             ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
