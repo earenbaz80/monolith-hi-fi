@@ -1,4 +1,4 @@
-APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build **todavia no se probo en el telefono**: lo que hay es la compilacion y la suite del proyecto en verde.
+APK de Android para el Samsung Galaxy Z Fold (SM-F971B). Este build esta instalado y probado en el telefono: los buds 3 Pro (100 % · 100 % · 95 %), la conexion automatica desde el arranque y la fila del DSP con el glifo y la carga, en la pantalla grande y en la tapa. La suite del proyecto sigue en verde.
 
 **Exportacion de la biblioteca**
 - El `<a download>` de la exportacion no hacia nada en Android: el WebView no tiene descargador propio y el clic se descartaba en silencio. Ahora el archivo no depende del ancla: la actividad inyecta un puente nativo y la pagina le escribe los bytes por ahi.
