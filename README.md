@@ -253,6 +253,10 @@ apps de Android e iOS.
 - iOS solo se compila en macOS; Android necesita JDK/SDK en el `PATH`.
 - Las carátulas de demostración pesan ~900 KB cada una; si el repositorio crece, conviene
   recomprimirlas a WebP.
+- Las esquinas cortadas del UI dependen de `corner-shape` (Chrome 139): el WebView del teléfono y
+  Electron lo tienen. En un motor anterior los recuadros caen a esquinas rectas —nunca redondeadas—
+  por el bloque `@supports not` de `src/index.css`, así que el corte se pierde pero el diseño no
+  cambia de lenguaje.
 
 ## Privacidad
 

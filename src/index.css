@@ -57,8 +57,10 @@
    *
    * Supported from Chrome 139; the packaged WebView is 158 and Electron 45 is
    * past it, so every target gets the cut. An older engine ignores the line and
-   * keeps the (smaller) radius, which degrades to a soft corner, not to a
-   * missing edge.
+   * would paint the radii back as soft corners, which this design does not have:
+   * the @supports block at the end squares every box instead, so the cut is
+   * lost but nothing looks rounded, and borders, shadows and circles are
+   * untouched.
    *
    * Circles have no corner to cut: LEDs, the wheel, the play key stay round.
    */
@@ -72,6 +74,30 @@
   [class*="rounded-r-full"],
   [class*="rounded-l-full"] {
     corner-shape: round;
+  }
+}
+
+/*
+ * Fallback for an engine without corner-shape (Chrome < 139, which is what an
+ * Android WebView that never updated looks like): the scale would come back as
+ * soft corners, and this chassis has none. Dropping it to 0 leaves every box
+ * square, so the cut is lost but nothing reads as rounded and borders, shadows
+ * and circles survive. The tab strip is the one cut that does not go through
+ * the scale, so it is reset here too.
+ */
+@supports not (corner-shape: bevel) {
+  :root {
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    --radius-2xl: 0;
+    --radius-3xl: 0;
+    --radius-4xl: 0;
+  }
+
+  [role='tablist'] {
+    border-radius: 0;
   }
 }
 
@@ -602,7 +628,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
 .oled-depth-active button:not(.haptic-btn):not(.dock-item):not([role="switch"]):not([aria-pressed]),
 .oled-depth-active section > div {
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(255, 77, 0, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.24) !important;
-  border-radius: 6px 0 6px 0 !important;
+  border-radius: var(--radius-xl) !important;
 }
 
 
@@ -718,7 +744,7 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   justify-content: center;
   gap: 3px;
   height: 13px;
-  border-radius: 4px 0 4px 0;
+  border-radius: var(--radius-md);
   background: rgba(8, 9, 12, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
