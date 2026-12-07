@@ -2,10 +2,10 @@
 
 Estado al 2026-12-07: el build esta hecho e instalado en el telefono, y
 `public/version.json` ya registra su sha256 y su tamano. El release `v1.0.4`
-existe como **borrador**, pero el `app-release.apk` que tiene subido es el build
-anterior: hay que re-subir el APK nuevo (paso 1) antes de verificar el digest.
-Falta cerrar la verificacion de biblioteca en el Fold, publicar el release y
-recien despues empujar `main`, que va varios commits adelante de `origin/main`.
+existe como **borrador** con este APK subido y el cuerpo regenerado desde el doc:
+`npm run check:draft` pasa. Falta cerrar la verificacion de biblioteca en el
+Fold, publicar el release y recien despues empujar `main`, que va varios commits
+adelante de `origin/main`.
 El tag `v1.0.4` todavia no existe y se crea antes de publicar (paso 4), porque el
 borrador quedo anotado contra `main` y publicarlo asi lo crearia en la punta
 remota, que sigue siendo el 1.0.3.
@@ -17,7 +17,7 @@ son publicos y GitHub los sirve bajo `untagged-...`.
 
 | | |
 |---|---|
-| release | borrador `v1.0.4`, sin tag; el asset subido es todavia el build anterior (`sha256:13311aaf…e7c15`, 4 234 916 bytes) |
+| release | borrador `v1.0.4`, sin tag; `app-release.apk` ya subido y verificado contra el feed (`sha256:443a5afd…eb3c1`, 4 171 364 bytes) |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
 | bytes | 4 171 364 |
 | sha256 | `443a5afdea654d94c512604c113eac814d1723f1b8f2660f3d5ea9eebbeeb3c1` |
@@ -36,15 +36,16 @@ binario: por eso el orden de abajo no es negociable.
       restaurada y exportacion completa revisada en Descargas.
 - [ ] `npm run verify` y `npm run check:versions` en verde sobre el commit que se
       va a publicar.
-- [ ] El cuerpo del borrador esta regenerado desde el doc (paso 3): la vineta de
-      Verbinden y el sha nuevo no estan en el texto con el que se creo.
+- [x] El cuerpo del borrador esta regenerado desde el doc (paso 3): ya tiene la
+      vineta de Verbinden, la seccion **Dock** y el sha nuevo. `npm run check:draft`
+      lo confirma junto con el digest, el tamano y las notas del feed.
 
 ## Pasos
 
-1. El borrador `v1.0.4` ya esta creado, pero tiene subido el APK anterior: hay
-   que reemplazarlo por este build antes de verificar el digest. Si hay que
-   rehacerlo, se crea como borrador y se sube el APK; el nombre del asset tiene
-   que ser exactamente `app-release.apk`, porque la URL del feed no lo elige:
+1. El borrador `v1.0.4` ya esta creado y tiene subido este build. Si se
+   recompila, se reemplaza con `--clobber`; si hay que rehacerlo desde cero, se
+   crea como borrador y se sube el APK. El nombre del asset tiene que ser
+   exactamente `app-release.apk`, porque la URL del feed no lo elige:
    `.../releases/download/v1.0.4/app-release.apk`.
 
    ```sh
@@ -84,21 +85,22 @@ binario: por eso el orden de abajo no es negociable.
    `android.size`, las notas del feed con el aplanado exacto de
    `docs/release-notes-1.0.4-android.md` y el cuerpo del borrador con ese mismo doc
    tal cual. Falla con el motivo si alguna de las cuatro no coincide.
-3. Refrescar el cuerpo del borrador desde el doc. El doc ya tiene la vineta del
-   fix de Verbinden y el sha nuevo, pero el borrador se creo con las notas
-   viejas. `gh release edit` reescribe el cuerpo sin tocar el asset ni publicar:
-   el release sigue siendo borrador.
+3. Refrescar el cuerpo del borrador desde el doc cada vez que el doc cambie
+   despues de crear el borrador (hoy ya esta regenerado). `gh release edit`
+   reescribe el cuerpo sin tocar el asset ni publicar: el release sigue siendo
+   borrador.
 
    ```sh
    gh release edit v1.0.4 --notes-file docs/release-notes-1.0.4-android.md
    ```
 
-   Sin este paso, la pagina del release muestra el sha anterior y ninguna mencion
-   al fix, aunque el feed y el APK ya sean los nuevos. El cuerpo se sube tal cual
-   el doc, sin aplanar: las lineas en blanco y las vinetas son las del archivo.
+   Sin este paso, la pagina del release queda con el texto anterior aunque el
+   feed y el APK ya sean los nuevos. El cuerpo se sube tal cual el doc, sin
+   aplanar: las lineas en blanco y las vinetas son las del archivo.
 
-   Para confirmarlo, `gh release view v1.0.4 --json body --jq .body` tiene que
-   coincidir con `cat docs/release-notes-1.0.4-android.md`.
+   Para confirmarlo, `npm run check:draft`: compara el cuerpo del borrador con el
+   doc y, de paso, el digest, el tamano y las notas del feed. Si alguna no
+   coincide, dice cual y desde que caracter.
 4. Crear el tag anotado en el commit que se publica y empujarlo:
 
    ```sh
