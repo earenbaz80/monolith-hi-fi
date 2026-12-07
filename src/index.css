@@ -78,12 +78,24 @@
 }
 
 /*
+ * A recess that holds cut keys (the settings tab strip and the segmented
+ * switches): 9px is the 4px gutter plus the key's 5px cut, so the two chamfers
+ * run parallel and the recess reads as one piece around them. Any other value
+ * leaves a wedge of the recess showing in the corner, which is what a plain
+ * rounded-xl did before. It is a class and not a utility because the fallback
+ * below has to be able to square it with the rest.
+ */
+.chamfer-slot {
+  border-radius: 9px 0 9px 0;
+}
+
+/*
  * Fallback for an engine without corner-shape (Chrome < 139, which is what an
  * Android WebView that never updated looks like): the scale would come back as
  * soft corners, and this chassis has none. Dropping it to 0 leaves every box
  * square, so the cut is lost but nothing reads as rounded and borders, shadows
- * and circles survive. The tab strip is the one cut that does not go through
- * the scale, so it is reset here too.
+ * and circles survive. The recesses are the cuts that do not go through the
+ * scale, so they are reset here too.
  */
 @supports not (corner-shape: bevel) {
   :root {
@@ -96,7 +108,7 @@
     --radius-4xl: 0;
   }
 
-  [role='tablist'] {
+  .chamfer-slot {
     border-radius: 0;
   }
 }

@@ -369,9 +369,9 @@ function checkCornerFallback() {
       : `sin 0 en el fallback: ${uncovered.join(', ')}`
   );
   check(
-    'el selector de pestañas también cae a recto',
-    /\[role=tablist\]\{border-radius:0\}/.test(block),
-    'es el único corte fuera de la escala y quedaría redondeado'
+    'los recuadros que alojan teclas cortadas también caen a recto',
+    /\.chamfer-slot\{border-radius:0\}/.test(block),
+    'son los cortes fuera de la escala y quedarían redondeados'
   );
 }
 
