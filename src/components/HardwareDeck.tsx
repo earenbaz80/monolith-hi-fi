@@ -1185,7 +1185,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
         <div className="relative flex-1 min-w-0 flex items-center h-7 rounded-full focus-within:ring-2 focus-within:ring-[var(--signal)]">
           <div
             aria-hidden="true"
-            className="w-full h-[6px] overflow-hidden rounded-full"
+            className="w-full h-[8px] overflow-hidden rounded-full"
             style={{
               backgroundImage: `repeating-linear-gradient(90deg, ${railInk} 0px, ${railInk} 3px, transparent 3px, transparent 6px)`,
             }}
@@ -1276,10 +1276,10 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             }`}
           >
             <span
-              className={`relative w-[44px] h-[44px] shrink-0 [&>svg]:w-[28px] [&>svg]:h-[28px] rounded-2xl flex items-center justify-center transition-all duration-150 ${
+              className={`relative w-[44px] h-[44px] shrink-0 [&>svg]:w-[32px] [&>svg]:h-[32px] rounded-2xl flex items-center justify-center transition-all duration-150 ${
                 item.active
-                  ? 'text-[var(--signal)] drop-shadow-[0_14px_24px_rgba(var(--signal-rgb),0.95)] scale-110'
-                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white drop-shadow-[0_12px_22px_rgba(0,0,0,0.75)] group-hover:scale-105'
+                  ? 'text-[var(--signal)] [filter:drop-shadow(0_3px_3px_rgba(0,0,0,0.6))_drop-shadow(0_16px_26px_rgba(var(--signal-rgb),0.95))] scale-110'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white [filter:drop-shadow(0_3px_3px_rgba(0,0,0,0.65))_drop-shadow(0_14px_24px_rgba(0,0,0,0.8))] group-hover:scale-105'
               }`}
             >
               {item.icon}
