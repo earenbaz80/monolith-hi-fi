@@ -46,7 +46,8 @@ export interface BudsState {
   /** Last noise mode the buds reported; the control itself is not wired yet. */
   noiseMode: NoiseMode | null;
   error: string | null;
-  connect: () => Promise<void>;
+  /** `auto` is the launch attempt: it never prompts and never reports an error. */
+  connect: (options?: { auto?: boolean }) => Promise<void>;
   disconnect: () => Promise<void>;
 }
 
@@ -69,6 +70,8 @@ export function useBuds(): BudsState {
   const decoderRef = useRef<BudsFrameDecoder | null>(null);
   const listenersRef = useRef<PluginListenerHandle[]>([]);
   const mountedRef = useRef(true);
+  /** The launch attempt runs once, even if `connect` changes identity. */
+  const autoTriedRef = useRef(false);
   /** SDK byte for the handshake, and when it was last sent after a status. */
   const sdkRef = useRef(34);
   const managerInfoAtRef = useRef(0);
@@ -126,50 +129,78 @@ export function useBuds(): BudsState {
     };
   }, [supported]);
 
-  const connect = useCallback(async () => {
-    if (!supported) return;
-    setError(null);
-    setStatus('connecting');
-    try {
-      const granted = await ensureBudsPermission();
-      if (!granted) {
-        setStatus('error');
-        setError('permission');
-        return;
+  const connect = useCallback(
+    async (options?: { auto?: boolean }) => {
+      if (!supported) return;
+      const auto = options?.auto === true;
+      setError(null);
+      // The launch attempt says nothing until there is something to connect to:
+      // a pending socket with no buds in range is not news for the deck.
+      if (!auto) setStatus('connecting');
+      try {
+        if (!auto) {
+          const granted = await ensureBudsPermission();
+          if (!granted) {
+            setStatus('error');
+            setError('permission');
+            return;
+          }
+        }
+        // `listDevices` rejects when BLUETOOTH_CONNECT is missing, so listing is
+        // also the permission probe: the launch path never opens a system dialog.
+        const devices = await listBudsDevices().catch(async () => {
+          if (auto) return [];
+          // The permission the user just granted may not be visible to the native
+          // side on the very next call, so one retry settles the race.
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          return listBudsDevices();
+        });
+        if (!mountedRef.current) return;
+        // The buds are bonded twice: an LE entry and the dual one that carries
+        // RFCOMM. Only the latter can open the socket.
+        const matching = devices
+          .filter((device) => findBudsCapabilities(device.name))
+          .sort((a, b) => Number(a.type === 1) - Number(b.type === 1));
+        if (matching.length === 0) {
+          setStatus(auto ? 'idle' : 'error');
+          if (!auto) setError('not-paired');
+          return;
+        }
+        const target = matching[0];
+        if (auto) setStatus('connecting');
+        decoderRef.current?.reset();
+        await attachListeners();
+        const connection = await connectBuds(target.address);
+        sdkRef.current = connection?.sdkInt ?? 34;
+        managerInfoAtRef.current = Date.now();
+        await sendManagerInfo(sdkRef.current).catch(() => undefined);
+        if (!mountedRef.current) return;
+        setDeviceName(target.name);
+        setCapabilities(findBudsCapabilities(target.name));
+        setStatus('connected');
+      } catch (cause) {
+        if (!mountedRef.current) return;
+        // Buds off or out of range are the normal case at launch: leave the card
+        // on its connect button instead of printing an error nobody asked for.
+        setStatus(auto ? 'idle' : 'error');
+        if (!auto) setError(cause instanceof Error ? cause.message : String(cause));
       }
-      // The permission the user just granted may not be visible to the native
-      // side on the very next call, so one retry settles the race.
-      const devices = await listBudsDevices().catch(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        return listBudsDevices();
-      });
-      // The buds are bonded twice: an LE entry and the dual one that carries
-      // RFCOMM. Only the latter can open the socket.
-      const matching = devices
-        .filter((device) => findBudsCapabilities(device.name))
-        .sort((a, b) => Number(a.type === 1) - Number(b.type === 1));
-      if (matching.length === 0) {
-        setStatus('error');
-        setError('not-paired');
-        return;
-      }
-      const target = matching[0];
-      decoderRef.current?.reset();
-      await attachListeners();
-      const connection = await connectBuds(target.address);
-      sdkRef.current = connection?.sdkInt ?? 34;
-      managerInfoAtRef.current = Date.now();
-      await sendManagerInfo(sdkRef.current).catch(() => undefined);
+    },
+    [attachListeners, supported]
+  );
+
+  // Paired Buds are the normal case on this phone, so the strip should carry
+  // their battery without a trip to Settings. The attempt waits for the shell to
+  // settle and stays silent when there is nothing to reach.
+  useEffect(() => {
+    if (!supported || autoTriedRef.current) return;
+    const timer = setTimeout(() => {
       if (!mountedRef.current) return;
-      setDeviceName(target.name);
-      setCapabilities(findBudsCapabilities(target.name));
-      setStatus('connected');
-    } catch (cause) {
-      if (!mountedRef.current) return;
-      setStatus('error');
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  }, [attachListeners, supported]);
+      autoTriedRef.current = true;
+      void connect({ auto: true });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [connect, supported]);
 
   const disconnect = useCallback(async () => {
     await disconnectBuds().catch(() => undefined);
