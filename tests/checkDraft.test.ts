@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,9 +9,11 @@ import { projectRoot } from './versionFixture';
 
 /**
  * check-draft is the pre-publication guard: it compares the draft's asset digest
- * with the feed's sha256 and the feed's notes with the release-note doc. The
- * release comes from a JSON fixture (CHECK_DRAFT_ASSETS), so these cases cover
- * each mismatch without gh or a network.
+ * with the feed's sha256 and the feed's notes with the release-note doc.
+ *
+ * The release usually comes from `gh`; the cases that do not test that call pass
+ * CHECK_DRAFT_ASSETS (a JSON file) and the two that do put a stub `gh` on PATH.
+ * Either way the script is the real one, run as a child process.
  */
 const SHA = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -21,6 +23,7 @@ const DOC = ['Titulo de la version.', '', '**Seccion**', '- Una vineta.', '- Otr
 
 const roots: string[] = [];
 
+/** The rule the feed follows, stated here instead of imported from the script. */
 const flattened = (doc: string) =>
   doc
     .split(/\r?\n/)
@@ -29,20 +32,32 @@ const flattened = (doc: string) =>
     .join(' ');
 
 type DraftOptions = {
+  version?: string | null;
   sha?: string;
   digest?: string | null;
+  /** android.size in the feed; null omits the field. */
+  size?: number | null;
+  /** size GitHub reports for the asset; null omits the field. */
+  assetSize?: number | null;
   doc?: string;
   notes?: string | null;
+  url?: string;
   withAsset?: boolean;
+  withDoc?: boolean;
 };
 
 function draftFixture(options: DraftOptions = {}): { root: string; assets: string } {
   const {
+    version = '1.0.4',
     sha = SHA,
     digest = `sha256:${sha}`,
+    size = 4_234_916,
+    assetSize = size,
     doc = DOC,
-    notes = flattened(DOC),
+    notes = flattened(doc),
+    url = `${REPO}/v1.0.4/app-release.apk`,
     withAsset = true,
+    withDoc = true,
   } = options;
   const root = mkdtempSync(join(tmpdir(), 'draft-fixture-'));
   roots.push(root);
@@ -53,16 +68,16 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
     join(root, 'public/version.json'),
     `${JSON.stringify(
       {
-        version: '1.0.4',
+        ...(version === null ? {} : { version }),
         releaseDate: '2026-12-07',
         notes,
-        android: { versionCode: 6, downloadUrl: `${REPO}/v1.0.4/app-release.apk`, sha256: sha },
+        android: { versionCode: 6, downloadUrl: url, sha256: sha, ...(size === null ? {} : { size }) },
       },
       null,
       2,
     )}\n`,
   );
-  writeFileSync(join(root, 'docs/release-notes-1.0.4-android.md'), doc);
+  if (withDoc) writeFileSync(join(root, 'docs/release-notes-1.0.4-android.md'), doc);
 
   const assets = join(root, 'release.json');
   writeFileSync(
@@ -71,7 +86,7 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
       isDraft: true,
       tagName: 'v1.0.4',
       assets: withAsset
-        ? [{ name: 'app-release.apk', size: 4_234_916, digest: digest ?? undefined }]
+        ? [{ name: 'app-release.apk', size: assetSize ?? undefined, digest: digest ?? undefined }]
         : [],
     }),
   );
@@ -79,12 +94,26 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
   return { root, assets };
 }
 
-function runDraft(root: string, assets: string): { status: number | null; stdout: string; stderr: string } {
+/** A stub `gh` that answers the `release view` call the script makes. */
+function fakeGh(root: string, body: string): string {
+  const bin = join(root, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'gh'), body);
+  chmodSync(join(bin, 'gh'), 0o755);
+  return bin;
+}
+
+function runDraft(
+  root: string,
+  assets: string | null = null,
+  pathPrefix?: string,
+): { status: number | null; stdout: string; stderr: string } {
   const env = { ...process.env };
   delete env.CHECK_DRAFT_ROOT;
   delete env.CHECK_DRAFT_ASSETS;
   env.CHECK_DRAFT_ROOT = root;
-  env.CHECK_DRAFT_ASSETS = assets;
+  if (assets) env.CHECK_DRAFT_ASSETS = assets;
+  if (pathPrefix) env.PATH = `${pathPrefix}:${env.PATH ?? ''}`;
 
   const result = spawnSync(process.execPath, [join(projectRoot, 'scripts', 'check-draft.mjs')], {
     cwd: projectRoot,
@@ -109,12 +138,23 @@ describe('check-draft', () => {
 
   it('accepts the digest without the sha256: prefix GitHub adds', () => {
     const { root, assets } = draftFixture({ digest: SHA });
-    const { status } = runDraft(root, assets);
-
-    expect(status).toBe(0);
+    expect(runDraft(root, assets).status).toBe(0);
   });
 
-  it('fails when the draft asset has a different digest than the feed', () => {
+  it('normalizes an uppercase SHA256: prefix and uppercase hex', () => {
+    const { root, assets } = draftFixture({ digest: `SHA256:${SHA.toUpperCase()}` });
+    expect(runDraft(root, assets).status).toBe(0);
+  });
+
+  it('strips a leading v from the feed version before naming the tag and doc', () => {
+    const { root, assets } = draftFixture({ version: 'v1.0.4' });
+    const { status, stdout } = runDraft(root, assets);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('docs/release-notes-1.0.4-android.md');
+  });
+
+  it('fails on the digest, not on the notes, when the draft has other bytes', () => {
     const { root, assets } = draftFixture({ digest: `sha256:${OTHER}` });
     const { status, stderr } = runDraft(root, assets);
 
@@ -122,6 +162,61 @@ describe('check-draft', () => {
     expect(stderr).toContain('el asset del borrador NO coincide con el feed');
     expect(stderr).toContain(SHA);
     expect(stderr).toContain(OTHER);
+    expect(stderr).not.toContain('las notas del feed');
+  });
+
+  it('fails on the notes before it even reads the release', () => {
+    const { root, assets } = draftFixture({ notes: flattened(DOC).replace('Otra', 'La otra') });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('las notas del feed no son el aplanado exacto');
+    expect(stderr).not.toContain('el asset del borrador');
+  });
+
+  it('points at the exact character where the notes stop matching', () => {
+    const { root, assets } = draftFixture({ notes: `${flattened(DOC)} extra` });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    // The feed has extra text after a complete doc: the first difference is its end.
+    expect(stderr).toContain(`primer diferencia en el caracter ${flattened(DOC).length}`);
+  });
+
+  it('flattens blank lines, CRLF and edge whitespace exactly like the feed', () => {
+    const doc = 'Primera linea.\r\n\r\n  **Seccion**  \r\n- Una vineta.\r\n\r\n- Otra vineta.\r\n';
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+    const { status, stdout } = runDraft(root, assets);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('OK: el borrador coincide con el feed');
+  });
+
+  it('fails on the size, not on the digest, when the bytes are the same but the feed size is other', () => {
+    const { root, assets } = draftFixture({ assetSize: 4_171_364 });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el tamano del asset del borrador es otro que el del feed');
+    expect(stderr).toContain('4234916');
+    expect(stderr).toContain('4171364');
+    expect(stderr).not.toContain('el asset del borrador NO coincide');
+  });
+
+  it('fails when the asset reports no size', () => {
+    const { root, assets } = draftFixture({ assetSize: null });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('(sin tamano)');
+  });
+
+  it('fails when the feed has no size to compare', () => {
+    const { root, assets } = draftFixture({ size: null });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el feed no trae un size valido');
   });
 
   it('fails when the draft has no asset with the name the feed URL asks for', () => {
@@ -140,22 +235,22 @@ describe('check-draft', () => {
     expect(stderr).toContain('no trae un digest sha256');
   });
 
-  it('fails when the feed notes are not the exact flattening of the doc', () => {
-    const { root, assets } = draftFixture({ notes: flattened(DOC).replace('Otra', 'La otra') });
+  it('fails when the release file is not JSON', () => {
+    const { root } = draftFixture();
+    const broken = join(root, 'release-broken.json');
+    writeFileSync(broken, '{ not json');
+    const { status, stderr } = runDraft(root, broken);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el release v1.0.4 no es JSON valido');
+  });
+
+  it('fails when the notes doc for the feed version is missing', () => {
+    const { root, assets } = draftFixture({ withDoc: false });
     const { status, stderr } = runDraft(root, assets);
 
     expect(status).toBe(1);
-    expect(stderr).toContain('las notas del feed no son el aplanado exacto');
-    expect(stderr).toContain('primer diferencia en el caracter');
-  });
-
-  it('flattens blank lines, CRLF and edge whitespace exactly like the feed', () => {
-    const doc = 'Primera linea.\r\n\r\n  **Seccion**  \r\n- Una vineta.\r\n\r\n- Otra vineta.\r\n';
-    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
-    const { status, stdout } = runDraft(root, assets);
-
-    expect(status).toBe(0);
-    expect(stdout).toContain('OK: el borrador coincide con el feed');
+    expect(stderr).toContain('no se puede leer docs/release-notes-1.0.4-android.md');
   });
 
   it('fails when the feed has no notes to compare', () => {
@@ -164,5 +259,48 @@ describe('check-draft', () => {
 
     expect(status).toBe(1);
     expect(stderr).toContain('el feed no trae notes');
+  });
+
+  it.each([
+    { name: 'sin version', options: { version: null }, message: 'el feed no trae version' },
+    { name: 'con sha256 invalido', options: { sha: 'nope' }, message: 'no trae un sha256 valido' },
+    {
+      name: 'con downloadUrl no https',
+      options: { url: 'http://example.com/app-release.apk' },
+      message: 'no trae un downloadUrl https valido',
+    },
+    {
+      name: 'con downloadUrl sin nombre de asset',
+      options: { url: `${REPO}/v1.0.4/` },
+      message: 'no nombra un asset',
+    },
+  ] as { name: string; options: DraftOptions; message: string }[])(
+    'falla $name con el motivo correcto',
+    ({ options, message }) => {
+      const { root, assets } = draftFixture(options);
+      const { status, stderr } = runDraft(root, assets);
+
+      expect(status).toBe(1);
+      expect(stderr).toContain(message);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')('reads the release through gh when no fixture is given', () => {
+    const { root, assets } = draftFixture();
+    const bin = fakeGh(root, `#!/bin/sh\ncat "${assets}"\n`);
+    const { status, stdout } = runDraft(root, null, bin);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('OK: el borrador coincide con el feed');
+  });
+
+  it.skipIf(process.platform === 'win32')('reports what gh said when the release cannot be read', () => {
+    const { root } = draftFixture();
+    const bin = fakeGh(root, '#!/bin/sh\necho "HTTP 404: Not Found" >&2\nexit 1\n');
+    const { status, stderr } = runDraft(root, null, bin);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('no se pudo leer el release v1.0.4 con gh');
+    expect(stderr).toContain('HTTP 404');
   });
 });

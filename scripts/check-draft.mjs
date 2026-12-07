@@ -6,7 +6,7 @@
  * already on `main`. This guard runs one step earlier, against the draft:
  *
  *   1. the digest GitHub stored for the uploaded asset has to be the sha256 in
- *      public/version.json, and
+ *      public/version.json, and its size the android.size there;
  *   2. the feed's `notes` have to be the exact flattening of
  *      docs/release-notes-<version>-android.md.
  *
@@ -22,13 +22,14 @@
  * Reads only: never edits the feed and never touches the release. The release is
  * read with `gh`, which the account already uses for the draft. The tests point
  * CHECK_DRAFT_ROOT at a fixture tree and CHECK_DRAFT_ASSETS at the release JSON,
- * so they exercise the same comparison without a network or a logged-in gh.
+ * so they exercise the same comparison without a network or a logged-in gh; the
+ * gh path itself is covered with a stub `gh` on PATH.
  *
  * Usage: npm run check:draft
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // CHECK_DRAFT_ROOT lets the tests point the guard at a fixture tree; without it
@@ -62,7 +63,12 @@ function fail(...lines) {
   process.exit(1);
 }
 
-const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'version.json'), 'utf8'));
+let feed;
+try {
+  feed = JSON.parse(readFileSync(join(ROOT, 'public', 'version.json'), 'utf8'));
+} catch (error) {
+  fail(`no se puede leer public/version.json (${error.code || error.message})`);
+}
 const version = String(feed?.version ?? '')
   .replace(/^v/i, '')
   .trim();
@@ -90,7 +96,7 @@ if (notes === null) {
 }
 
 console.log(`feed      ${feed.version ?? '?'} (versionCode ${feed?.android?.versionCode ?? '?'})`);
-console.log(`notas     ${flattened.length} caracteres desde ${relative(ROOT, join(ROOT, notesDoc))}`);
+console.log(`notas     ${flattened.length} caracteres desde ${notesDoc}`);
 
 if (flattened !== notes) {
   const diff = firstDifference(flattened, notes);
@@ -106,12 +112,11 @@ if (flattened !== notes) {
 // --- digest: the draft's asset has to be the bytes the feed promises --------
 
 const url = feed?.android?.downloadUrl;
-if (typeof url !== 'string' || !/^https:\/\//.test(url)) {
-  fail('el feed no trae un downloadUrl https valido');
-}
 let assetName;
 try {
-  assetName = new URL(url).pathname.split('/').pop() ?? '';
+  const parsed = new URL(typeof url === 'string' ? url : '');
+  if (parsed.protocol !== 'https:') throw new Error('not https');
+  assetName = parsed.pathname.split('/').pop();
 } catch {
   fail('el feed no trae un downloadUrl https valido');
 }
@@ -124,22 +129,32 @@ if (!/^[a-f0-9]{64}$/.test(expected)) {
   fail('el feed no trae un sha256 valido: no hay nada que comparar');
 }
 
+const expectedSize = feed?.android?.size;
+if (!Number.isInteger(expectedSize) || expectedSize <= 0) {
+  fail('el feed no trae un size valido: no hay nada que comparar');
+}
+
 const tag = `v${version}`;
-let release;
+let releaseText;
 if (process.env.CHECK_DRAFT_ASSETS) {
-  release = JSON.parse(readFileSync(process.env.CHECK_DRAFT_ASSETS, 'utf8'));
+  releaseText = readFileSync(process.env.CHECK_DRAFT_ASSETS, 'utf8');
 } else {
   try {
-    release = JSON.parse(
-      execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,tagName,assets'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }),
-    );
+    releaseText = execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,tagName,assets'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
   } catch (error) {
     const detail = error?.stderr ? String(error.stderr).trim() : error.message;
     fail(`no se pudo leer el release ${tag} con gh: ${detail}`);
   }
+}
+
+let release;
+try {
+  release = JSON.parse(releaseText);
+} catch (error) {
+  fail(`el release ${tag} no es JSON valido (${error.message})`);
 }
 
 const assets = Array.isArray(release?.assets) ? release.assets : [];
@@ -153,6 +168,7 @@ if (!asset) {
 }
 
 const digest = String(asset.digest ?? '')
+  .trim()
   .replace(/^sha256:/i, '')
   .toLowerCase();
 if (!/^[a-f0-9]{64}$/.test(digest)) {
@@ -162,9 +178,10 @@ if (!/^[a-f0-9]{64}$/.test(digest)) {
   );
 }
 
-console.log(`asset     ${assetName} (${asset.size ?? '?'} bytes, ${release?.isDraft ? 'borrador' : 'publicado'})`);
-console.log(`esperado  ${expected}`);
-console.log(`borrador  ${digest}`);
+const size = Number.isInteger(asset.size) ? asset.size : null;
+console.log(`asset     ${assetName} (${release?.isDraft ? 'borrador' : 'publicado'})`);
+console.log(`esperado  ${expected} / ${expectedSize} bytes`);
+console.log(`borrador  ${digest} / ${size ?? '(sin tamano)'} bytes`);
 
 if (digest !== expected) {
   fail(
@@ -176,4 +193,13 @@ if (digest !== expected) {
   );
 }
 
-console.log('OK: el borrador coincide con el feed (digest y notas)');
+if (size !== expectedSize) {
+  fail(
+    `el tamano del asset del borrador es otro que el del feed (${assetName})`,
+    `esperado  ${expectedSize} bytes`,
+    `borrador  ${size ?? '(sin tamano)'} bytes`,
+    'subi el build que el feed describe o corregi android.size antes de publicar',
+  );
+}
+
+console.log('OK: el borrador coincide con el feed (digest, tamano y notas)');

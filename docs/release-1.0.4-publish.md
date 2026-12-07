@@ -80,9 +80,10 @@ binario: por eso el orden de abajo no es negociable.
    el `android.sha256` de `public/version.json`.
 
    Lo mismo se pide de una vez, sin bajar el asset: `npm run check:draft` lee el
-   borrador con `gh`, compara su `digest` con el sha del feed y las notas del feed
-   con el aplanado exacto de `docs/release-notes-1.0.4-android.md`, y falla si
-   alguna de las dos no coincide.
+   borrador con `gh`, compara su `digest` con el sha del feed, su tamano con
+   `android.size` y las notas del feed con el aplanado exacto de
+   `docs/release-notes-1.0.4-android.md`, y falla si alguna de las tres no
+   coincide.
 3. Refrescar el cuerpo del borrador desde el doc. El doc ya tiene la vineta del
    fix de Verbinden y el sha nuevo, pero el borrador se creo con las notas
    viejas. `gh release edit` reescribe el cuerpo sin tocar el asset ni publicar:
