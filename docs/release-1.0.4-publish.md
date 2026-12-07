@@ -34,8 +34,8 @@ binario: por eso el orden de abajo no es negociable.
 
 - [ ] La verificacion en el Fold esta cerrada: biblioteca de 13 591 pistas
       restaurada y exportacion completa revisada en Descargas.
-- [ ] `npm run verify` y `npm run check:versions` en verde sobre el commit que se
-      va a publicar.
+- [x] `npm run verify` y `npm run check:versions` en verde sobre `a99f4b0`, el
+      commit de este estado.
 - [x] El cuerpo del borrador esta regenerado desde el doc (paso 3): ya tiene la
       vineta de Verbinden, la seccion **Dock** y el sha nuevo. `npm run check:draft`
       lo confirma junto con el digest, el tamano y las notas del feed.
