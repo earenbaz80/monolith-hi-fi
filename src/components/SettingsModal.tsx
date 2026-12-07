@@ -1253,11 +1253,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* DSP Profile */}
               <div className="py-3.5 last:pb-0 space-y-2">
                 <div className="text-xs font-semibold">{t.settings.dspModeLabel}</div>
-                {/* The three labels are long words, not short keys: a full-width
-                    third each left STANDARD alone at 129px for eight letters.
-                    The group hugs its labels instead and leaves the rest of the
-                    row to the section title. */}
-                <div className="flex w-fit gap-1.5 p-1 chamfer-slot bg-[#E2E5EC] dark:bg-[#23262F]">
+                <div className="grid grid-cols-3 gap-1.5 p-1 chamfer-slot bg-[#E2E5EC] dark:bg-[#23262F]">
                   {(
                     [
                       { id: 'standard' as const, label: t.deck.dspStandard },
@@ -1272,7 +1268,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={() => onSelectDspProfile(profile.id)}
                         aria-pressed={active}
-                        className={`px-3 py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
+                        className={`py-2 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal)] ${
                           active
                             ? 'bg-[#090A0C] dark:bg-[var(--signal)] text-white dark:text-[var(--signal-ink)] shadow-sm'
                             : 'text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
