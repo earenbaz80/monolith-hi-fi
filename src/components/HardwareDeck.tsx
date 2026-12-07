@@ -142,18 +142,25 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
 }) => {
   const { t } = useI18n();
   // Earbuds beside the DSP key: the glyph is there whenever the shell can open
-  // the socket, and the charge only while a pair reports it. The strip spells
-  // both buds out, so one number here is the weaker of the two.
+  // the socket, and the charge only while a pair reports it. Both buds print,
+  // because a single number never says which one is the low one; the case only
+  // stands in when neither earbud reports.
   const budsConnected = buds?.supported === true && buds.status === 'connected';
   const budsBattery = buds?.battery ?? null;
-  const budsPercent = (() => {
+  const budsCharge = (() => {
     if (!budsConnected || !budsBattery) return null;
-    const reported = [budsBattery.left, budsBattery.right].filter(
-      (value): value is number => typeof value === 'number'
-    );
-    const weakest = reported.length > 0 ? Math.min(...reported) : budsBattery.caseBattery;
-    if (typeof weakest !== 'number') return null;
-    return Math.round(Math.max(0, Math.min(100, weakest)));
+    const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
+    const { left, right, caseBattery } = budsBattery;
+    const hasLeft = typeof left === 'number';
+    const hasRight = typeof right === 'number';
+    if (!hasLeft && !hasRight) {
+      return typeof caseBattery === 'number'
+        ? `${t.settings.budsCase} ${clamp(caseBattery)}%`
+        : null;
+    }
+    return `${t.settings.budsLeft} ${hasLeft ? `${clamp(left as number)}%` : '—'} · ${
+      t.settings.budsRight
+    } ${hasRight ? `${clamp(right as number)}%` : '—'}`;
   })();
   const budsTitle = budsBattery
     ? [
@@ -1029,9 +1036,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     fill="none"
                   />
                 </svg>
-                {budsPercent !== null && (
-                  <span className="font-mono text-[10px] font-semibold leading-none tabular-nums text-[#111317] dark:text-white">
-                    {budsPercent}%
+                {/* Both numbers need ~119px of a row that is 230px wide on the
+                    338px window, where the keys already take 188: below 440
+                    the glyph stays as the connection light and the strip keeps
+                    printing the charge. */}
+                {budsCharge !== null && (
+                  <span className="max-[440px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                    {budsCharge}
                   </span>
                 )}
               </span>
