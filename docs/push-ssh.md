@@ -87,6 +87,8 @@ son válidas, pero la privada de la otra máquina no sirve para autenticar esta.
 
 ## Estado
 
+Este estado es el del 1.0.3 al 5-dic; el del 1.0.4 vive en `docs/release-1.0.4-publish.md`.
+
 Al 5-dic-2026 el último push dejó `origin/main` en `cb6c21f`: son **115 commits** encima del push
 anterior (`c24690c`) —106 al cerrar el release 1.0.2 y 9 más entre el chequeo de actualización del
 APK, el release 1.0.3 y los ajustes de este documento—. Encima de eso quedan **dos commits de docs

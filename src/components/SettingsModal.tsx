@@ -577,11 +577,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          {/* Segmented Section Tabs inside Settings */}
+          {/* Segmented Section Tabs inside Settings. The 9px cut is the 4px
+              inset plus the tab's 5px one: the two chamfers stay parallel along
+              the diagonal, so the gutter reads as one piece instead of a wedge
+              of container showing through the corner. */}
           <div
             role="tablist"
             aria-label={t.settings.title}
-            className="mt-3.5 grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#E2E5EC] dark:bg-[#23262F]"
+            className="mt-3.5 grid grid-cols-2 gap-1 p-1 rounded-[9px_0_9px_0] bg-[#E2E5EC] dark:bg-[#23262F]"
           >
             {(
               [

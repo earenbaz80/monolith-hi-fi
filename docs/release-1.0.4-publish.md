@@ -101,9 +101,10 @@ binario: por eso el orden de abajo no es negociable.
    ```
 
    Baja `android.downloadUrl` sin autenticacion, como lo va a hacer el usuario, y
-   falla con el motivo si el asset no existe o no coincide con el sha del feed.
-   Antes de publicar el release este paso no puede pasar: no es un problema del
-   asset.
+   falla con el motivo si la URL no apunta al tag de la version del feed (un feed
+   1.0.4 con la URL del 1.0.3, o con la `untagged-...` de un borrador), si el
+   asset no existe o si no coincide con el sha del feed. Antes de publicar el
+   release este paso no puede pasar: no es un problema del asset.
 6. Recien ahora empujar `main`: el commit lleva `public/version.json` con
    `versionCode 6` y ese sha. Empujar antes deja el feed ofreciendo un asset que
    todavia no esta.
