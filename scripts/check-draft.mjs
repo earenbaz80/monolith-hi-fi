@@ -7,15 +7,22 @@
  *
  *   1. the digest GitHub stored for the uploaded asset has to be the sha256 in
  *      public/version.json, and its size the android.size there;
- *   2. the feed's `notes` have to be the exact flattening of
+ *   2. the sha256 and the byte count the notes doc prints have to be the
+ *      asset's, not just the feed's;
+ *   3. the feed's `notes` have to be the exact flattening of
  *      docs/release-notes-<version>-android.md, and
- *   3. the draft's body has to be that same doc, unabridged (trailing whitespace
+ *   4. the draft's body has to be that same doc, unabridged (trailing whitespace
  *      is ignored: GitHub does not promise to keep it).
  *
- * Either one drifts without noise. Rebuilding the APK and forgetting to
+ * Any of them drifts without noise. Rebuilding the APK and forgetting to
  * re-upload leaves the draft with the old bytes; editing one sentence of the
  * notes updates one copy and not the other. Both end up in front of the user as
  * an update that promises something else than it delivers.
+ *
+ * The last line of the doc prints the sha256 and the size of the build, and it
+ * needs its own comparison: the feed's notes are flattened from that same doc,
+ * so a stale line agrees with itself and every check above still passes while
+ * the release page shows a hash no download can match.
  *
  * The flattening is the one the feed already carries: every non-empty line of
  * the doc, trimmed, joined by one space. The comparison is strict, so a changed
@@ -48,6 +55,20 @@ export function flattenReleaseNotes(markdown) {
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .join(' ');
+}
+
+/**
+ * The sha256 and the byte count the notes doc prints for the build, or null for
+ * each one the doc does not carry. The size is grouped the way the doc writes it
+ * (`4 171 364 bytes`), so every non-digit before "bytes" is dropped.
+ */
+export function printedBuild(markdown) {
+  const sha = markdown.match(/\bsha256\b[^a-f0-9]{0,40}([a-f0-9]{64})/i);
+  const size = markdown.match(/([0-9][0-9 .,\u00a0]*)\s*bytes?\b/i);
+  return {
+    sha256: sha ? sha[1].toLowerCase() : null,
+    size: size ? Number(size[1].replace(/[^0-9]/g, '')) : null,
+  };
 }
 
 /** Where the two strings stop agreeing, with a little context on each side. */
@@ -204,6 +225,44 @@ if (size !== expectedSize) {
   );
 }
 
+// --- doc: what the page prints has to be the asset's bytes ------------------
+
+const printed = printedBuild(doc);
+console.log(`impreso   ${printed.sha256 ?? '(sin sha256)'} / ${printed.size ?? '(sin tamano)'} bytes`);
+
+if (!printed.sha256) {
+  fail(
+    `${notesDoc} no imprime un sha256`,
+    'la pagina del release tiene que mostrar el hash del archivo que se baja',
+  );
+}
+
+if (printed.size === null) {
+  fail(
+    `${notesDoc} no imprime un tamano en bytes`,
+    'la linea del sha256 tiene que cerrar con el tamano entre parentesis',
+  );
+}
+
+if (printed.sha256 !== digest) {
+  fail(
+    `el sha256 impreso en ${notesDoc} no es el del asset del borrador`,
+    `doc       ${printed.sha256}`,
+    `asset     ${digest}`,
+    'la pagina del release mostraria un sha que no corresponde al archivo: ' +
+      'corregi esa linea del doc y regenera notes y el cuerpo',
+  );
+}
+
+if (printed.size !== size) {
+  fail(
+    `el tamano impreso en ${notesDoc} no es el del asset del borrador`,
+    `doc       ${printed.size} bytes`,
+    `asset     ${size} bytes`,
+    'corregi la linea del doc y regenera notes y el cuerpo',
+  );
+}
+
 // --- body: the draft page has to show the same doc --------------------------
 
 if (typeof release?.body !== 'string') {
@@ -228,4 +287,4 @@ if (bodyText !== docText) {
   );
 }
 
-console.log('OK: el borrador coincide con el feed (digest, tamano, notas y cuerpo)');
+console.log('OK: el borrador coincide con el feed (digest, tamano, notas, doc y cuerpo)');

@@ -9,8 +9,9 @@ import { projectRoot } from './versionFixture';
 
 /**
  * check-draft is the pre-publication guard: it compares the draft's asset digest
- * and size with the feed, the feed's notes with the release-note doc, and the
- * draft's body with that same doc.
+ * and size with the feed, the sha256 and size printed in the release-note doc
+ * with that same asset, the feed's notes with the doc, and the draft's body with
+ * that same doc.
  *
  * The release usually comes from `gh`; the cases that do not test that call pass
  * CHECK_DRAFT_ASSETS (a JSON file) and the two that do put a stub `gh` on PATH.
@@ -20,7 +21,22 @@ const SHA = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
 const REPO = 'https://github.com/earenbaz80/monolith-hi-fi/releases/download';
 
-const DOC = ['Titulo de la version.', '', '**Seccion**', '- Una vineta.', '- Otra vineta con `codigo`.'].join('\n');
+/** A byte count grouped the way the notes doc writes it: `4 234 916`. */
+const grouped = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/** The last line of the doc: the sha256 and the size the page prints. */
+const shaLine = (sha: string, size: number) => `- sha256: \`${sha}\` (${grouped(size)} bytes)`;
+
+const SIZE = 4_234_916;
+
+const DOC = [
+  'Titulo de la version.',
+  '',
+  '**Seccion**',
+  '- Una vineta.',
+  '- Otra vineta con `codigo`.',
+  shaLine(SHA, SIZE),
+].join('\n');
 
 const roots: string[] = [];
 
@@ -54,7 +70,7 @@ function draftFixture(options: DraftOptions = {}): { root: string; assets: strin
     version = '1.0.4',
     sha = SHA,
     digest = `sha256:${sha}`,
-    size = 4_234_916,
+    size = SIZE,
     assetSize = size,
     doc = DOC,
     notes = flattened(doc),
@@ -189,7 +205,9 @@ describe('check-draft', () => {
   });
 
   it('flattens blank lines, CRLF and edge whitespace exactly like the feed', () => {
-    const doc = 'Primera linea.\r\n\r\n  **Seccion**  \r\n- Una vineta.\r\n\r\n- Otra vineta.\r\n';
+    const doc =
+      'Primera linea.\r\n\r\n  **Seccion**  \r\n- Una vineta.\r\n\r\n- Otra vineta.\r\n' +
+      `${shaLine(SHA, SIZE)}\r\n`;
     const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
     const { status, stdout } = runDraft(root, assets);
 
@@ -236,6 +254,57 @@ describe('check-draft', () => {
 
   it('ignores trailing whitespace when comparing the body', () => {
     const { root, assets } = draftFixture({ doc: `${DOC}\n`, body: DOC });
+    expect(runDraft(root, assets).status).toBe(0);
+  });
+
+  it('fails when the doc prints a sha that is not the asset digest', () => {
+    const doc = DOC.replace(SHA, OTHER);
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el sha256 impreso en docs/release-notes-1.0.4-android.md');
+    expect(stderr).toContain(OTHER);
+    expect(stderr).toContain(SHA);
+    expect(stderr).not.toContain('el cuerpo del borrador');
+  });
+
+  it('fails when the doc prints another size than the asset size', () => {
+    const doc = DOC.replace(grouped(SIZE), '4 000 000');
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('el tamano impreso en docs/release-notes-1.0.4-android.md');
+    expect(stderr).toContain('4000000');
+    expect(stderr).toContain(String(SIZE));
+  });
+
+  it('fails when the doc does not print the sha256 line', () => {
+    const doc = DOC.split('\n').slice(0, -1).join('\n');
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('docs/release-notes-1.0.4-android.md no imprime un sha256');
+  });
+
+  it('fails when the doc prints the sha but no byte count', () => {
+    const doc = `${DOC.split('\n').slice(0, -1).join('\n')}\n- sha256: \`${SHA}\``;
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+    const { status, stderr } = runDraft(root, assets);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('no imprime un tamano en bytes');
+  });
+
+  it('accepts an uppercase sha and a size grouped with dots', () => {
+    const doc = DOC.replace(
+      shaLine(SHA, SIZE),
+      `- sha256: \`${SHA.toUpperCase()}\` (4.234.916 bytes)`,
+    );
+    const { root, assets } = draftFixture({ doc, notes: flattened(doc) });
+
     expect(runDraft(root, assets).status).toBe(0);
   });
 
