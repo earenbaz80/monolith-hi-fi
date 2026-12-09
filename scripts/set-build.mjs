@@ -14,8 +14,9 @@
  * versionName / versionCode Gradle wrote next to it (output-metadata.json)
  * against the feed: if the binary is not the build the feed announces, nothing
  * is written. Then it rewrites the three places and regenerates version.json's
- * notes by flattening the doc, which is the rule check:draft enforces, so the
- * feed cannot be left describing a sentence the doc no longer has.
+ * notes by flattening the doc with the same rule check:draft enforces
+ * (./release-notes.mjs), so the feed cannot be left describing a sentence the
+ * doc no longer has.
  *
  * The APK itself is only read; this records what is on disk.
  *

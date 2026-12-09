@@ -24,9 +24,9 @@
  * so a stale line agrees with itself and every check above still passes while
  * the release page shows a hash no download can match.
  *
- * The flattening is the one the feed already carries: every non-empty line of
- * the doc, trimmed, joined by one space. The comparison is strict, so a changed
- * word, a dropped bullet or an extra blank line fails here instead of shipping.
+ * The flattening comes from ./release-notes.mjs, the same rule set-build writes
+ * the feed with. The comparison is strict, so a changed word, a dropped bullet
+ * or an extra blank line fails here instead of shipping.
  *
  * Reads only: never edits the feed and never touches the release. The release is
  * read with `gh`, which the account already uses for the draft. The tests point
