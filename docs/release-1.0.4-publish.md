@@ -1,23 +1,19 @@
-# Publicar el 1.0.4 (pendiente)
+# Publicar el 1.0.4
 
-Estado al 2026-12-07: el build esta hecho e instalado en el telefono, y
-`public/version.json` ya registra su sha256 y su tamano. El release `v1.0.4`
-existe como **borrador** con este APK subido y el cuerpo regenerado desde el doc:
-`npm run check:draft` pasa y la verificacion de biblioteca en el Fold esta
-cerrada. Falta crear el tag (paso 4), publicar el release y recien despues
-empujar `main`, que va varios commits adelante de `origin/main`.
-El tag `v1.0.4` todavia no existe y se crea antes de publicar (paso 4), porque el
-borrador quedo anotado contra `main` y publicarlo asi lo crearia en la punta
-remota, que sigue siendo el 1.0.3.
+Estado al 2026-12-09: **publicado**. El release `v1.0.4` salio del borrador sobre
+el tag anotado `v1.0.4`, que existe en local y en `origin`; `npm run check:release`
+bajo el asset ya publico y confirmo su sha contra el feed, y `main` esta empujado
+en `fb3d70b`. `npm run release:status` muestra el arbol limpio, el tag en los dos
+lados y el asset, las notas y el cuerpo coincidiendo con el feed. Solo falta la
+prueba desde el telefono (paso 9).
 
-El feed local (`public/version.json`) apunta a
-`releases/download/v1.0.4/app-release.apk` y registra su sha256: mientras el
-borrador no se publique esa URL devuelve 404, porque los assets de un draft no
-son publicos y GitHub los sirve bajo `untagged-...`.
+El feed (`public/version.json`) apunta a
+`releases/download/v1.0.4/app-release.apk`, y esa URL ya sirve el asset publico
+con ese sha256: el borrador se publico, asi que dejo de dar 404.
 
 | | |
 |---|---|
-| release | borrador `v1.0.4`, sin tag; `app-release.apk` ya subido y verificado contra el feed (`sha256:443a5afd…eb3c1`, 4 171 364 bytes) |
+| release | publicado `v1.0.4`, tag anotado en local y en `origin`; `app-release.apk` verificado contra el feed por `check:release` (`sha256:443a5afd…eb3c1`, 4 171 364 bytes) |
 | APK | `android/app/build/outputs/apk/release/app-release.apk` |
 | bytes | 4 171 364 |
 | sha256 | `443a5afdea654d94c512604c113eac814d1723f1b8f2660f3d5ea9eebbeeb3c1` |
@@ -41,6 +37,8 @@ binario: por eso el orden de abajo no es negociable.
       lo confirma junto con el digest, el tamano y las notas del feed.
 
 ## Pasos
+
+Los pasos 1 a 8 ya se corrieron para este release; queda el 9.
 
 1. El borrador `v1.0.4` ya esta creado y tiene subido este build. Si se
    recompila, se reemplaza con `--clobber`; si hay que rehacerlo desde cero, se
