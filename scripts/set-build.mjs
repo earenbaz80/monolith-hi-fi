@@ -30,6 +30,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flattenReleaseNotes } from './release-notes.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.SET_BUILD_ROOT ?? join(SCRIPT_DIR, '..');
@@ -37,15 +38,6 @@ const DEFAULT_APK = 'android/app/build/outputs/apk/release/app-release.apk';
 const FEED = 'public/version.json';
 
 const problems = [];
-
-/** The feed's notes format: non-empty lines, trimmed, joined by one space. */
-function flattenReleaseNotes(markdown) {
-  return markdown
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(' ');
-}
 
 /** The bytes grouped the way the doc and the runbook print them: `4 171 364`. */
 function grouped(value) {

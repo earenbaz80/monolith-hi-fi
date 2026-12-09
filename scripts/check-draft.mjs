@@ -40,22 +40,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flattenReleaseNotes } from './release-notes.mjs';
 
 // CHECK_DRAFT_ROOT lets the tests point the guard at a fixture tree; without it
 // the check reads this repository.
 const ROOT = process.env.CHECK_DRAFT_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
-
-/**
- * The feed's notes format: the doc's lines without the blank ones, trimmed and
- * joined by a single space. Exported so the test can state the rule directly.
- */
-export function flattenReleaseNotes(markdown) {
-  return markdown
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(' ');
-}
 
 /**
  * The sha256 and the byte count the notes doc prints for the build, or null for

@@ -21,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { flattenReleaseNotes } from './release-notes.mjs';
 
 // RELEASE_STATUS_ROOT lets the tests point the script at a fixture repository.
 const ROOT = process.env.RELEASE_STATUS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,15 +37,6 @@ const STEPS = {
   8: 'esperar el cache de raw.githubusercontent (paso 8)',
   9: 'probar la actualizacion desde el telefono (Ajustes, paso 9)',
 };
-
-/** The feed's notes format: non-empty lines, trimmed, joined by one space. */
-function flattenReleaseNotes(markdown) {
-  return markdown
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(' ');
-}
 
 /** The `- [ ]` / `- [x]` items of the runbook's "Antes de publicar" list. */
 export function parseChecklist(markdown) {
