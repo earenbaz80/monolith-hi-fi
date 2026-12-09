@@ -3,9 +3,9 @@
 Estado al 2026-12-07: el build esta hecho e instalado en el telefono, y
 `public/version.json` ya registra su sha256 y su tamano. El release `v1.0.4`
 existe como **borrador** con este APK subido y el cuerpo regenerado desde el doc:
-`npm run check:draft` pasa. Falta cerrar la verificacion de biblioteca en el
-Fold, publicar el release y recien despues empujar `main`, que va varios commits
-adelante de `origin/main`.
+`npm run check:draft` pasa y la verificacion de biblioteca en el Fold esta
+cerrada. Falta crear el tag (paso 4), publicar el release y recien despues
+empujar `main`, que va varios commits adelante de `origin/main`.
 El tag `v1.0.4` todavia no existe y se crea antes de publicar (paso 4), porque el
 borrador quedo anotado contra `main` y publicarlo asi lo crearia en la punta
 remota, que sigue siendo el 1.0.3.
@@ -32,7 +32,7 @@ binario: por eso el orden de abajo no es negociable.
 
 ## Antes de publicar
 
-- [ ] La verificacion en el Fold esta cerrada: biblioteca de 13 591 pistas
+- [x] La verificacion en el Fold esta cerrada: biblioteca de 13 591 pistas
       restaurada y exportacion completa revisada en Descargas.
 - [x] `npm run verify` y `npm run check:versions` en verde sobre `a99f4b0`, el
       commit de este estado.
