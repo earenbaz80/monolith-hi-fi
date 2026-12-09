@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { projectRoot } from './versionFixture';
+import { flattened } from './notesFixture';
 
 /**
  * set-build records a built APK in the three places that describe it: the feed
@@ -26,12 +27,6 @@ const RUNBOOK = 'docs/release-1.0.4-publish.md';
 
 const grouped = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const abbreviated = (sha: string) => `${sha.slice(0, 8)}…${sha.slice(-5)}`;
-const flattened = (doc: string) =>
-  doc
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(' ');
 
 const docFixture = (sha: string, size: number) =>
   [

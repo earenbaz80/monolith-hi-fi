@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { projectRoot } from './versionFixture';
+import { flattened } from './notesFixture';
 
 /**
  * check-draft is the pre-publication guard: it compares the draft's asset digest
@@ -39,14 +40,6 @@ const DOC = [
 ].join('\n');
 
 const roots: string[] = [];
-
-/** The rule the feed follows, stated here instead of imported from the script. */
-const flattened = (doc: string) =>
-  doc
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(' ');
 
 type DraftOptions = {
   version?: string | null;
