@@ -151,3 +151,16 @@ El APK empaqueta su propia copia de `public/version.json`, asi que no puede
 contener su propio hash: se compila con la copia sin `sha256` y el sha se registra
 despues en el archivo servido. Si se recompila sin repetir ese paso, el feed queda
 con el sha de un build anterior y el chequeo del usuario no cierra.
+
+Ese registro es un comando, no una serie de ediciones a mano:
+
+```sh
+npm run release:build
+```
+
+Lee el APK, valida `versionName` y `versionCode` contra el feed y reescribe el
+`sha256` y el `size` de `public/version.json` junto con las `notes` aplanadas del
+doc, la linea `sha256: ... (N bytes)` del doc de notas y la tabla y las
+referencias al sha de este runbook. Si el binario no es el build que el feed
+anuncia, no escribe nada. Despues de subirlo al borrador, `npm run check:draft`
+confirma que el digest, el tamano, las notas y el cuerpo coinciden.
