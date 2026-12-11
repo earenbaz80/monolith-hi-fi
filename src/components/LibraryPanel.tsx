@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
@@ -214,6 +214,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [viewMode, setViewMode] = useState<LibraryView>('songs');
   const [selectedGroup, setSelectedGroup] = useState<LibraryGroup | null>(null);
 
+  // Only the cards on screen ask for art. The grid mounts every card, and
+  // asking for the whole library at once is thousands of stored pictures: on a
+  // 13k-track phone that ended in an out-of-memory crash.
+  const groupCardRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [visibleGroupKeys, setVisibleGroupKeys] = useState<ReadonlySet<string>>(
+    () => new Set<string>()
+  );
+
   const toggleQuickFilter = (filter: LibraryQuickFilter) => {
     setQuickFilters((prev) =>
       prev.includes(filter) ? prev.filter((item) => item !== filter) : [...prev, filter]
@@ -378,13 +386,40 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     if (ids.length > 0) onRevealCovers(ids);
   }, [displayedTracks, onRevealCovers, windowEnd, windowStart]);
 
-  // The stored art can be on any track of a card, so the grid asks for every
-  // member that still has none.
+  // The stored art can be on any track of a card, so a visible card asks for
+  // every member that still has none. The batch is small: each reveal updates
+  // the tracks and the next batch follows.
   useEffect(() => {
     if (!onRevealCovers || !showGroups) return;
-    const ids = pendingCoverIds(groups, trackMap);
+    const visible = groups.filter((group) => visibleGroupKeys.has(group.key));
+    const ids = pendingCoverIds(visible, trackMap).slice(0, 24);
     if (ids.length > 0) onRevealCovers(ids);
-  }, [groups, onRevealCovers, showGroups, trackMap]);
+  }, [groups, onRevealCovers, showGroups, trackMap, visibleGroupKeys]);
+
+  // The viewport decides which cards ask for their art. A key stays once seen,
+  // so a card that scrolled away keeps its cover.
+  useEffect(() => {
+    if (!showGroups) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisibleGroupKeys((prev) => {
+          const next = new Set(prev);
+          let changed = false;
+          entries.forEach((entry) => {
+            const key = (entry.target as HTMLElement).dataset.groupKey;
+            if (entry.isIntersecting && key && !next.has(key)) {
+              next.add(key);
+              changed = true;
+            }
+          });
+          return changed ? next : prev;
+        });
+      },
+      { root: trackListRef.current, rootMargin: '200px' }
+    );
+    groupCardRefs.current.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [groups, showGroups, trackListRef]);
 
   const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
 
@@ -589,6 +624,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               onClick={() => {
                 setViewMode(view);
                 setSelectedGroup(null);
+                setVisibleGroupKeys(new Set());
               }}
               className={`inline-flex shrink-0 items-center justify-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[32px] ${
                 active
@@ -1285,6 +1321,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <button
                   key={group.key}
                   type="button"
+                  ref={(card) => {
+                    if (card) groupCardRefs.current.set(group.key, card);
+                    else groupCardRefs.current.delete(group.key);
+                  }}
+                  data-group-key={group.key}
                   onClick={() => setSelectedGroup(group)}
                   className="group flex min-w-0 flex-col text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
                 >
