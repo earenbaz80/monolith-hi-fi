@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
@@ -50,7 +50,6 @@ import {
   groupTracksByArtist,
   groupTracksByFolder,
   groupTracksByGenre,
-  pendingCoverIds,
   type LibraryGroup,
   type LibraryView,
 } from '../utils/libraryGroups';
@@ -62,6 +61,11 @@ import { useVirtualRows } from '../hooks/useVirtualRows';
 
 /** Above this many rows the list renders a window instead of every row. */
 const VIRTUALIZE_ABOVE = 80;
+/** Grid rows above this many are windowed too. */
+const GRID_VIRTUALIZE_ABOVE = 4;
+/** Narrowest card, matching the old `auto-fill` track of the grid. */
+const GRID_MIN_CARD = 136;
+const GRID_GAP = 12;
 
 /** Last tab the library was left on, so reopening it does not start over. */
 const VIEW_STORAGE_KEY = 'monolith-library-view-v1';
@@ -230,9 +234,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   // asking for the whole library at once is thousands of stored pictures: on a
   // 13k-track phone that ended in an out-of-memory crash.
   const groupCardRefs = useRef(new Map<string, HTMLButtonElement>());
+  const groupObserverRef = useRef<IntersectionObserver | null>(null);
   const [visibleGroupKeys, setVisibleGroupKeys] = useState<ReadonlySet<string>>(
     () => new Set<string>()
   );
+  // Columns come from the scroller's width, so the grid can split into rows
+  // and the row window stays exact at every panel width.
+  const [gridColumns, setGridColumns] = useState(2);
+  const listBoxRef = useRef<HTMLDivElement | null>(null);
 
   const toggleQuickFilter = (filter: LibraryQuickFilter) => {
     setQuickFilters((prev) =>
@@ -351,44 +360,75 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   }, [filteredTracks, showGroups, viewMode]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
-  // thread for seconds when the search was cleared. Short lists keep the full
-  // render (and its entry animations); long ones render just the window.
-  const virtualizeRows = displayedTracks.length > VIRTUALIZE_ABOVE;
+  // thread for seconds when the search was cleared. The card grid pays the same
+  // bill with its cards, so both views render only their window.
+  const rowCount = showGroups ? Math.ceil(groups.length / gridColumns) : displayedTracks.length;
+  const virtualizeRows = showGroups
+    ? rowCount > GRID_VIRTUALIZE_ABOVE
+    : displayedTracks.length > VIRTUALIZE_ABOVE;
   const {
     listRef: trackListRef,
     start: firstVisibleRow,
     end: lastVisibleRow,
     pitch: rowPitch,
     gap: rowGap,
-  } = useVirtualRows(displayedTracks.length, virtualizeRows);
+  } = useVirtualRows(rowCount, virtualizeRows);
+
+  const attachListBox = useCallback(
+    (box: HTMLDivElement | null) => {
+      listBoxRef.current = box;
+      trackListRef.current = box;
+    },
+    [trackListRef]
+  );
+
+  useLayoutEffect(() => {
+    const box = listBoxRef.current;
+    if (!box) return;
+    const measure = () => {
+      const width = box.clientWidth - 8; // `px-1` on each side of the scroller
+      setGridColumns(
+        Math.max(1, Math.floor((width + GRID_GAP) / (GRID_MIN_CARD + GRID_GAP)))
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   // The range comes from a scroll measurement, so it can be stale for a frame
   // while the list changes under it (clearing a search is the worst case).
   // Clamping here guarantees a full window of rows no matter what the last
   // measurement said, so the list can never render itself empty with a huge
   // spacer in front.
-  const minWindow = Math.min(displayedTracks.length, 14);
+  const minWindow = Math.min(rowCount, showGroups ? 2 : 14);
   const windowStart = virtualizeRows
-    ? Math.max(0, Math.min(firstVisibleRow, displayedTracks.length - minWindow))
+    ? Math.max(0, Math.min(firstVisibleRow, rowCount - minWindow))
     : 0;
   const windowEnd = virtualizeRows
-    ? Math.max(
-        windowStart,
-        Math.min(Math.max(lastVisibleRow, windowStart + minWindow), displayedTracks.length)
-      )
-    : displayedTracks.length;
+    ? Math.max(windowStart, Math.min(Math.max(lastVisibleRow, windowStart + minWindow), rowCount))
+    : rowCount;
   const visibleTracks = displayedTracks.slice(windowStart, windowEnd);
+  const groupRows = useMemo(() => {
+    if (!showGroups) return [];
+    const start = windowStart * gridColumns;
+    const end = Math.min(windowEnd * gridColumns, groups.length);
+    const rows: LibraryGroup[][] = [];
+    for (let index = start; index < end; index += gridColumns) {
+      rows.push(groups.slice(index, index + gridColumns));
+    }
+    return rows;
+  }, [gridColumns, groups, showGroups, windowEnd, windowStart]);
   // The spacers use the row the list measured, minus the gap that `space-y`
   // puts after the spacer's own box.
   const rowsAbovePad = windowStart > 0 ? windowStart * rowPitch - rowGap : 0;
-  const rowsBelowPad =
-    windowEnd < displayedTracks.length
-      ? (displayedTracks.length - windowEnd) * rowPitch - rowGap
-      : 0;
+  const rowsBelowPad = windowEnd < rowCount ? (rowCount - windowEnd) * rowPitch - rowGap : 0;
 
   // Art is stored, not loaded: the rows in the window ask for theirs and the
   // rest of the library costs nothing.
   useEffect(() => {
-    if (!onRevealCovers) return;
+    if (!onRevealCovers || showGroups) return;
     const ids: string[] = [];
     const end = Math.min(windowEnd, displayedTracks.length);
     for (let i = windowStart; i < end; i += 1) {
@@ -398,13 +438,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     if (ids.length > 0) onRevealCovers(ids);
   }, [displayedTracks, onRevealCovers, windowEnd, windowStart]);
 
-  // The stored art can be on any track of a card, so a visible card asks for
-  // every member that still has none. The batch is small: each reveal updates
-  // the tracks and the next batch follows.
+  // A visible card asks for one member without art at a time: if the stored
+  // picture sits on a later track, the next pass finds it. Asking for every
+  // member at once kept thousands of covers in memory while scrolling.
   useEffect(() => {
     if (!onRevealCovers || !showGroups) return;
-    const visible = groups.filter((group) => visibleGroupKeys.has(group.key));
-    const ids = pendingCoverIds(visible, trackMap).slice(0, 24);
+    const ids = groups
+      .filter((group) => visibleGroupKeys.has(group.key) && !group.coverUrl)
+      .map((group) => group.trackIds.find((id) => !trackMap.get(id)?.coverUrl))
+      .filter((id): id is string => Boolean(id))
+      .slice(0, 24);
     if (ids.length > 0) onRevealCovers(ids);
   }, [groups, onRevealCovers, showGroups, trackMap, visibleGroupKeys]);
 
@@ -417,7 +460,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   }, [viewMode]);
 
   // The viewport decides which cards ask for their art. A key stays once seen,
-  // so a card that scrolled away keeps its cover.
+  // so a card that scrolled away keeps its cover. One observer lasts for the
+  // whole grid: the window mounts and unmounts cards as it scrolls.
   useEffect(() => {
     if (!showGroups) return;
     const observer = new IntersectionObserver(
@@ -427,8 +471,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           let changed = false;
           entries.forEach((entry) => {
             const key = (entry.target as HTMLElement).dataset.groupKey;
-            if (entry.isIntersecting && key && !next.has(key)) {
-              next.add(key);
+            if (!key) return;
+            if (entry.isIntersecting) {
+              if (!next.has(key)) {
+                next.add(key);
+                changed = true;
+              }
+            } else if (next.delete(key)) {
+              // Off screen: the window unmounts it, so nothing is left to ask.
               changed = true;
             }
           });
@@ -437,9 +487,27 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       },
       { root: trackListRef.current, rootMargin: '200px' }
     );
+    groupObserverRef.current = observer;
     groupCardRefs.current.forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [groups, showGroups, trackListRef]);
+    return () => {
+      observer.disconnect();
+      groupObserverRef.current = null;
+    };
+  }, [showGroups, trackListRef]);
+
+  const attachGroupCard = useCallback((key: string, card: HTMLButtonElement | null) => {
+    const previous = groupCardRefs.current.get(key);
+    if (card) {
+      groupCardRefs.current.set(key, card);
+      if (previous !== card) {
+        if (previous) groupObserverRef.current?.unobserve(previous);
+        groupObserverRef.current?.observe(card);
+      }
+      return;
+    }
+    groupCardRefs.current.delete(key);
+    if (previous) groupObserverRef.current?.unobserve(previous);
+  }, []);
 
   const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
 
@@ -1257,12 +1325,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
       {/* Track List */}
       <div
-        ref={trackListRef}
+        ref={attachListBox}
         // Scroll anchoring would shift the page when rows above the viewport are
         // replaced by the top spacer, and that shift made the window jump to the
         // end of the list. The spacers already keep the height stable.
         style={{ overflowAnchor: 'none' }}
-        className="flex-1 min-h-0 overflow-y-auto hw-scroll space-y-1.5 px-1 py-1 -mx-1"
+        className={`flex-1 min-h-0 overflow-y-auto hw-scroll px-1 py-1 -mx-1 ${
+          showGroups ? 'space-y-3' : 'space-y-1.5'
+        }`}
       >
         {displayedTracks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-white/50 dark:bg-[#23262F]/50 px-5 py-8 text-center space-y-3">
@@ -1329,22 +1399,28 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             )}
           </div>
         ) : showGroups ? (
-          <div className="grid gap-3 pb-1 [grid-template-columns:repeat(auto-fill,minmax(136px,1fr))]">
-            {groups.map((group) => {
-              const label = groupLabel(group);
-              const count = group.trackIds.length;
-              const subtitle =
-                viewMode === 'albums'
-                  ? group.artist || t.lib.unknownArtist
-                  : `${count} ${count === 1 ? t.lib.trackSingle : t.lib.trackPlural}`;
-              return (
+          <>
+            {rowsAbovePad > 0 && (
+              <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsAbovePad }} />
+            )}
+            {groupRows.map((row) => (
+              <div
+                key={row[0].key}
+                className="library-row grid gap-3"
+                style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+              >
+                {row.map((group) => {
+                  const label = groupLabel(group);
+                  const count = group.trackIds.length;
+                  const subtitle =
+                    viewMode === 'albums'
+                      ? group.artist || t.lib.unknownArtist
+                      : `${count} ${count === 1 ? t.lib.trackSingle : t.lib.trackPlural}`;
+                  return (
                 <button
                   key={group.key}
                   type="button"
-                  ref={(card) => {
-                    if (card) groupCardRefs.current.set(group.key, card);
-                    else groupCardRefs.current.delete(group.key);
-                  }}
+                  ref={(card) => attachGroupCard(group.key, card)}
                   data-group-key={group.key}
                   onClick={() => setSelectedGroup(group)}
                   className="group flex min-w-0 flex-col text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
@@ -1377,9 +1453,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     {subtitle}
                   </span>
                 </button>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            ))}
+            {rowsBelowPad > 0 && (
+              <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsBelowPad }} />
+            )}
+          </>
         ) : (
           <>
             {rowsAbovePad > 0 && (

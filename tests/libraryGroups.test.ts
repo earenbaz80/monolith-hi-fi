@@ -5,9 +5,7 @@ import {
   groupTracksByArtist,
   groupTracksByFolder,
   groupTracksByGenre,
-  pendingCoverIds,
 } from '../src/utils/libraryGroups';
-import { buildDemoTracks } from '../src/data/demoTracks';
 
 interface GroupableTrack {
   id: string;
@@ -144,31 +142,3 @@ describe('groupTracksByFolder', () => {
   });
 });
 
-describe('pendingCoverIds', () => {
-  // The demo library has one track per album, so the second member is the same
-  // sample track: what the grid does with a record of several files is what
-  // matters here.
-  const [demo] = buildDemoTracks();
-  const album = [
-    { ...demo, id: 'demo-a', coverUrl: undefined },
-    { ...demo, id: 'demo-b', coverUrl: undefined },
-    { ...demo, id: 'demo-c', coverUrl: 'data:image/svg+xml,art' },
-  ];
-  const byId = new Map(album.map((item) => [item.id, item]));
-
-  it('asks for every member without art, not only the first one', () => {
-    expect(pendingCoverIds(groupTracksByAlbum(album), byId)).toEqual(['demo-a', 'demo-b']);
-  });
-
-  it('asks for nothing on a card whose members all have art', () => {
-    const withArt = album.map((item) => ({ ...item, coverUrl: 'data:image/svg+xml,art' }));
-    const map = new Map(withArt.map((item) => [item.id, item]));
-    expect(pendingCoverIds(groupTracksByAlbum(withArt), map)).toEqual([]);
-  });
-
-  it('keeps the demo library quiet, because its sample covers are drawn', () => {
-    const tracks = buildDemoTracks();
-    const map = new Map(tracks.map((item) => [item.id, item]));
-    expect(pendingCoverIds(groupTracksByAlbum(tracks), map)).toEqual([]);
-  });
-});

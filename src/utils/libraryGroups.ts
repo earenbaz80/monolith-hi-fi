@@ -96,21 +96,4 @@ export function groupTracksByFolder(tracks: readonly GroupableTrack[]): LibraryG
   });
 }
 
-/**
- * Covers the grid still has to ask for: every member of a card without art,
- * because the stored picture can be on any track of the record and the first
- * one alone leaves the card blank.
- */
-export function pendingCoverIds<T extends Pick<Track, 'id' | 'coverUrl'>>(
-  groups: readonly LibraryGroup[],
-  tracksById: ReadonlyMap<string, T>
-): string[] {
-  const ids: string[] = [];
-  groups.forEach((group) => {
-    group.trackIds.forEach((id) => {
-      const track = tracksById.get(id);
-      if (track && !track.coverUrl) ids.push(id);
-    });
-  });
-  return ids;
-}
+
