@@ -6,10 +6,12 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Disc3,
   Clock3,
   CloudDownload,
   FileAudio,
   FileText,
+  Folder,
   FolderMinus,
   FolderPlus,
   ListMusic,
@@ -22,9 +24,12 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Tag,
   Trash2,
   Upload,
+  User,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
@@ -39,6 +44,16 @@ import {
 } from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
 import { sortLibraryTracks, type LibrarySortKey } from '../utils/librarySort';
+import {
+  LIBRARY_VIEWS,
+  groupTracksByAlbum,
+  groupTracksByArtist,
+  groupTracksByFolder,
+  groupTracksByGenre,
+  pendingCoverIds,
+  type LibraryGroup,
+  type LibraryView,
+} from '../utils/libraryGroups';
 import { supportsDirectoryPicker } from '../services/libraryFolderScanner';
 import { safFolderAvailable } from '../services/nativeSafFolder';
 import { AmbientGlow } from './AmbientGlow';
@@ -47,6 +62,15 @@ import { useVirtualRows } from '../hooks/useVirtualRows';
 
 /** Above this many rows the list renders a window instead of every row. */
 const VIRTUALIZE_ABOVE = 80;
+
+/** Fallback art of a card whose tracks have none; songs never reach the grid. */
+const VIEW_ICONS: Record<LibraryView, LucideIcon> = {
+  songs: ListMusic,
+  albums: Disc3,
+  artists: User,
+  genres: Tag,
+  folders: Folder,
+};
 
 interface LibraryPanelProps {
   tracks: Track[];
@@ -185,6 +209,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [sortKey, setSortKey] = useState<LibrarySortKey>('added');
   const [quickFilters, setQuickFilters] = useState<LibraryQuickFilter[]>([]);
 
+  // Poweramp-style views: songs as rows, or cards of records, artists, genres
+  // and folders. A card opens its tracks in place; the header chip goes back.
+  const [viewMode, setViewMode] = useState<LibraryView>('songs');
+  const [selectedGroup, setSelectedGroup] = useState<LibraryGroup | null>(null);
+
   const toggleQuickFilter = (filter: LibraryQuickFilter) => {
     setQuickFilters((prev) =>
       prev.includes(filter) ? prev.filter((item) => item !== filter) : [...prev, filter]
@@ -193,6 +222,23 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   const shouldReduceMotion = useReducedMotion();
   const { t } = useI18n();
+
+  const viewLabels: Record<LibraryView, string> = {
+    songs: t.lib.viewSongs,
+    albums: t.lib.viewAlbums,
+    artists: t.lib.viewArtists,
+    genres: t.lib.viewGenres,
+    folders: t.lib.viewFolders,
+  };
+  const unknownName: Record<LibraryView, string> = {
+    songs: '',
+    albums: t.lib.unknownAlbum,
+    artists: t.lib.unknownArtist,
+    genres: t.lib.unknownGenre,
+    folders: t.lib.unknownFolder,
+  };
+  const groupLabel = (group: LibraryGroup) => group.name || unknownName[viewMode];
+  const GroupIcon = VIEW_ICONS[viewMode];
 
   const activePlaylist = useMemo(
     () => playlists.find((p) => p.id === activePlaylistId) ?? null,
@@ -236,35 +282,53 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     return order;
   }, [tracks]);
 
-  const displayedTracks = useMemo(() => {
+  const filteredTracks = useMemo(() => {
     // A jump from a cover narrows everything to that record: the album wins
-    // over the active playlist, and the chip in the header is the way back.
-    const base = albumFocus
-      ? filterTracksByAlbum(tracks, albumFocus)
-      : activePlaylist
-        ? activePlaylist.trackIds
-            .map((id) => trackMap.get(id))
-            .filter((t): t is Track => Boolean(t))
-        : tracks;
+    // over the group opened from a card, which wins over the active playlist.
+    // The chip in the header is the way back.
+    let base = tracks;
+    if (albumFocus) {
+      base = filterTracksByAlbum(tracks, albumFocus);
+    } else if (selectedGroup) {
+      const ids = new Set(selectedGroup.trackIds);
+      base = tracks.filter((track) => ids.has(track.id));
+    } else if (activePlaylist) {
+      base = activePlaylist.trackIds
+        .map((id) => trackMap.get(id))
+        .filter((t): t is Track => Boolean(t));
+    }
 
     // The text covers the file name and the folder path as well, and the quick
     // filters answer what the library already knows about each row.
-    const filtered = filterLibraryTracks(base, searchQuery, quickFilters, favoriteIdSet);
-
-    // Locale-aware and numeric ("Pista 2" before "Pista 10"); "Most played"
-    // ranks by play count and falls back to the most recent playback.
-    return sortLibraryTracks(filtered, sortKey, addedOrder);
+    return filterLibraryTracks(base, searchQuery, quickFilters, favoriteIdSet);
   }, [
     activePlaylist,
-    addedOrder,
     albumFocus,
     favoriteIdSet,
     quickFilters,
     searchQuery,
-    sortKey,
+    selectedGroup,
     trackMap,
     tracks,
   ]);
+
+  // Locale-aware and numeric ("Pista 2" before "Pista 10"); "Most played"
+  // ranks by play count and falls back to the most recent playback.
+  const displayedTracks = useMemo(
+    () => sortLibraryTracks(filteredTracks, sortKey, addedOrder),
+    [addedOrder, filteredTracks, sortKey]
+  );
+
+  // A group opened from a card lists its tracks; otherwise the card views are
+  // the grid built from what the search and the filters left.
+  const showGroups = viewMode !== 'songs' && !albumFocus && !selectedGroup;
+  const groups = useMemo(() => {
+    if (!showGroups) return [];
+    if (viewMode === 'albums') return groupTracksByAlbum(filteredTracks);
+    if (viewMode === 'artists') return groupTracksByArtist(filteredTracks);
+    if (viewMode === 'genres') return groupTracksByGenre(filteredTracks);
+    return groupTracksByFolder(filteredTracks);
+  }, [filteredTracks, showGroups, viewMode]);
 
   // A 400-track list used to mount 400 rows at once, which blocked the main
   // thread for seconds when the search was cleared. Short lists keep the full
@@ -314,6 +378,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     if (ids.length > 0) onRevealCovers(ids);
   }, [displayedTracks, onRevealCovers, windowEnd, windowStart]);
 
+  // The stored art can be on any track of a card, so the grid asks for every
+  // member that still has none.
+  useEffect(() => {
+    if (!onRevealCovers || !showGroups) return;
+    const ids = pendingCoverIds(groups, trackMap);
+    if (ids.length > 0) onRevealCovers(ids);
+  }, [groups, onRevealCovers, showGroups, trackMap]);
+
   const hasViewFilter = searchQuery.trim().length > 0 || quickFilters.length > 0;
 
   // 16k tracks: summing them on every render (the window moves on each scroll
@@ -329,7 +401,22 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   useEffect(() => {
     const box = trackListRef.current;
     if (box) box.scrollTop = 0;
-  }, [activePlaylistId, searchQuery, quickFilters, sortKey, albumFocus, trackListRef]);
+  }, [
+    activePlaylistId,
+    albumFocus,
+    quickFilters,
+    searchQuery,
+    selectedGroup,
+    sortKey,
+    trackListRef,
+    viewMode,
+  ]);
+
+  // Another container or a record opened from the deck clears the card that
+  // was open, so the two scopes never stack.
+  useEffect(() => {
+    setSelectedGroup(null);
+  }, [activePlaylistId, albumFocus]);
 
   const handleFilesInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -374,6 +461,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   const handleSelectContainer = (id: string) => {
     onSelectPlaylist(id);
+    setSelectedGroup(null);
     setRenamingPlaylistId(null);
     setConfirmDeletePlaylistId(null);
     if (id === 'all') {
@@ -388,6 +476,21 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     onCreatePlaylist(trimmed, [trackId], false);
     setQuickListName('');
   };
+
+  // The record or card that narrowed the list. One chip, whichever opened it.
+  const scopeChip = albumFocus
+    ? {
+        label: albumFocus.album,
+        aria: `${t.lib.clear}: ${albumFocus.album}`,
+        onClear: onClearAlbumFocus,
+      }
+    : selectedGroup
+      ? {
+          label: groupLabel(selectedGroup),
+          aria: `${t.lib.clear}: ${groupLabel(selectedGroup)}`,
+          onClear: () => setSelectedGroup(null),
+        }
+      : null;
 
   return (
     <div
@@ -416,22 +519,24 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           {totalDurationLabel} ·{' '}
           {albumFocus
             ? `${albumFocus.album} · ${albumFocus.artist}`
-            : activePlaylist
-              ? activePlaylist.name
-              : t.lib.fullLibrary}
+            : selectedGroup
+              ? groupLabel(selectedGroup)
+              : activePlaylist
+                ? activePlaylist.name
+                : t.lib.fullLibrary}
         </span>
-        {/* The record the covers opened. It stays until it is cleared, so the
-            short list never reads as a library that lost its tracks; inline,
-            as a scope marker rather than a second row of chrome. */}
-        {albumFocus && (
+        {/* The record or card that narrowed the list. It stays until it is
+            cleared, so the short list never reads as a library that lost its
+            tracks; inline, as a scope marker, not a second row of chrome. */}
+        {scopeChip && (
           <button
             type="button"
-            onClick={onClearAlbumFocus}
-            aria-label={`${t.lib.clear}: ${albumFocus.album}`}
-            title={`${t.lib.clear}: ${albumFocus.album}`}
+            onClick={scopeChip.onClear}
+            aria-label={scopeChip.aria}
+            title={scopeChip.aria}
             className="inline-flex shrink-0 items-center gap-1 max-w-[45%] rounded-md border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-1.5 py-1 text-[var(--signal)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
           >
-            <span className="truncate text-[10px] font-semibold">{albumFocus.album}</span>
+            <span className="truncate text-[10px] font-semibold">{scopeChip.label}</span>
             <X className="w-3 h-3 shrink-0" />
           </button>
         )}
@@ -463,6 +568,38 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             />
           </label>
         )}
+      </div>
+
+      {/* Poweramp-style tabs: the same library as rows of songs or as cards of
+          records, artists, genres and folders. The strip scrolls sideways so
+          the longer labels of any language keep their full word. */}
+      <div
+        role="tablist"
+        aria-label={t.lib.viewLabel}
+        className="shrink-0 mt-2.5 flex items-center gap-1 overflow-x-auto hw-scroll rounded-xl bg-[#EFF1F5] dark:bg-[#171920] p-1"
+      >
+        {LIBRARY_VIEWS.map((view) => {
+          const active = viewMode === view;
+          return (
+            <button
+              key={view}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setViewMode(view);
+                setSelectedGroup(null);
+              }}
+              className={`inline-flex shrink-0 items-center justify-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[32px] ${
+                active
+                  ? 'bg-white dark:bg-[#2C303B] text-[#111317] dark:text-white shadow-sm'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white'
+              }`}
+            >
+              {viewLabels[view]}
+            </button>
+          );
+        })}
       </div>
 
       {importProgress && importProgress.total > 0 && (
@@ -1018,6 +1155,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             </button>
           ) : null}
         </div>
+        {/* The cards have their own order (name, then artist), so the sort
+            control belongs to the song list only. */}
+        {!showGroups && (
         <label className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#23262F] px-2.5 min-h-[40px] shrink-0">
           <ArrowUpDown className="w-3.5 h-3.5 text-[var(--signal)] shrink-0" />
           <span className="sr-only">{t.lib.sortLabel}</span>
@@ -1034,6 +1174,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <option value="album">{t.lib.sortAlbum}</option>
           </select>
         </label>
+        )}
       </div>
 
       {/* Drag & Drop Zone (shown in main library or when dragging files).
@@ -1130,6 +1271,53 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 <span>{t.lib.organizeLibraryTracks}</span>
               </button>
             )}
+          </div>
+        ) : showGroups ? (
+          <div className="grid gap-3 pb-1 [grid-template-columns:repeat(auto-fill,minmax(136px,1fr))]">
+            {groups.map((group) => {
+              const label = groupLabel(group);
+              const count = group.trackIds.length;
+              const subtitle =
+                viewMode === 'albums'
+                  ? group.artist || t.lib.unknownArtist
+                  : `${count} ${count === 1 ? t.lib.trackSingle : t.lib.trackPlural}`;
+              return (
+                <button
+                  key={group.key}
+                  type="button"
+                  onClick={() => setSelectedGroup(group)}
+                  className="group flex min-w-0 flex-col text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+                >
+                  {/* Large art, the way a record library is browsed: the cover
+                      is the card. Artists read as a round portrait; a genre
+                      card shows the art of its first track. */}
+                  <div
+                    className={`relative aspect-square w-full overflow-hidden bg-[#EFF1F5] dark:bg-[#171920] ring-1 ring-black/5 dark:ring-white/10 ${
+                      viewMode === 'artists' ? 'rounded-full' : 'rounded-xl'
+                    }`}
+                  >
+                    {group.coverUrl ? (
+                      <img
+                        src={group.coverUrl}
+                        alt={`${t.oled.coverAlt} ${label}`}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-neutral-400 dark:text-neutral-500">
+                        <GroupIcon className="w-1/3 h-1/3" />
+                      </div>
+                    )}
+                  </div>
+                  <span className="mt-1.5 block w-full truncate text-xs font-semibold text-[#111317] dark:text-[#F3F4F6]">
+                    {label}
+                  </span>
+                  <span className="block w-full truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {subtitle}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         ) : (
           <>

@@ -208,6 +208,16 @@ export interface Translations {
     sortAlbum: string;
     sortAdded: string;
     sortPlays: string;
+    viewLabel: string;
+    viewSongs: string;
+    viewAlbums: string;
+    viewArtists: string;
+    viewGenres: string;
+    viewFolders: string;
+    unknownAlbum: string;
+    unknownArtist: string;
+    unknownGenre: string;
+    unknownFolder: string;
     queueTitle: string;
     queueClose: string;
     queueEmpty: string;
