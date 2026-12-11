@@ -63,6 +63,18 @@ import { useVirtualRows } from '../hooks/useVirtualRows';
 /** Above this many rows the list renders a window instead of every row. */
 const VIRTUALIZE_ABOVE = 80;
 
+/** Last tab the library was left on, so reopening it does not start over. */
+const VIEW_STORAGE_KEY = 'monolith-library-view-v1';
+
+function loadInitialView(): LibraryView {
+  try {
+    const saved = localStorage.getItem(VIEW_STORAGE_KEY);
+    return LIBRARY_VIEWS.find((view) => view === saved) ?? 'songs';
+  } catch {
+    return 'songs';
+  }
+}
+
 /** Fallback art of a card whose tracks have none; songs never reach the grid. */
 const VIEW_ICONS: Record<LibraryView, LucideIcon> = {
   songs: ListMusic,
@@ -211,7 +223,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   // Poweramp-style views: songs as rows, or cards of records, artists, genres
   // and folders. A card opens its tracks in place; the header chip goes back.
-  const [viewMode, setViewMode] = useState<LibraryView>('songs');
+  const [viewMode, setViewMode] = useState<LibraryView>(loadInitialView);
   const [selectedGroup, setSelectedGroup] = useState<LibraryGroup | null>(null);
 
   // Only the cards on screen ask for art. The grid mounts every card, and
@@ -395,6 +407,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     const ids = pendingCoverIds(visible, trackMap).slice(0, 24);
     if (ids.length > 0) onRevealCovers(ids);
   }, [groups, onRevealCovers, showGroups, trackMap, visibleGroupKeys]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, viewMode);
+    } catch {
+      // The tab still works for this session without storage.
+    }
+  }, [viewMode]);
 
   // The viewport decides which cards ask for their art. A key stays once seen,
   // so a card that scrolled away keeps its cover.
