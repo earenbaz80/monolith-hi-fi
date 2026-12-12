@@ -11,6 +11,9 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.Icon;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -57,6 +60,9 @@ public class MediaPlaybackService extends Service {
   private static volatile ActionListener actionListener;
 
   private MediaSession session;
+  private AudioManager audioManager;
+  private AudioFocusRequest focusRequest;
+  private boolean hasFocus;
   private String title = "";
   private String artist = "";
   private String album = "";
@@ -64,6 +70,20 @@ public class MediaPlaybackService extends Service {
   private long positionMs;
   private long durationMs;
   private Bitmap artwork;
+
+  /**
+   * Another app took the sound (a call, a video, a game): the web layer pauses,
+   * so the two players never mix. A duck request counts as a loss because the
+   * focus request asks the system to pause instead of lowering the volume.
+   */
+  private final AudioManager.OnAudioFocusChangeListener focusListener =
+      focusChange -> {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
+            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+          hasFocus = false;
+          emit("pause", NO_SEEK);
+        }
+      };
 
   /** The plugin installs its listener here; a null listener just drops commands. */
   public static void setActionListener(ActionListener listener) {
@@ -128,6 +148,7 @@ public class MediaPlaybackService extends Service {
   @Override
   public void onCreate() {
     super.onCreate();
+    audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
     createChannel();
     session = new MediaSession(this, "MonolithHiFi");
     session.setFlags(
@@ -200,7 +221,52 @@ public class MediaPlaybackService extends Service {
     return START_NOT_STICKY;
   }
 
+  /**
+   * Asks the system for the music focus while this player runs. Other players
+   * that honour it pause, which is what keeps two songs from playing at once.
+   */
+  private void requestAudioFocus() {
+    if (audioManager == null || hasFocus) return;
+    int result;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      if (focusRequest == null) {
+        focusRequest =
+            new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build())
+                .setOnAudioFocusChangeListener(focusListener)
+                .setWillPauseWhenDucked(true)
+                .build();
+      }
+      result = audioManager.requestAudioFocus(focusRequest);
+    } else {
+      result =
+          audioManager.requestAudioFocus(
+              focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+    }
+    hasFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+  }
+
+  private void abandonAudioFocus() {
+    if (audioManager == null || !hasFocus) return;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      if (focusRequest != null) audioManager.abandonAudioFocusRequest(focusRequest);
+    } else {
+      audioManager.abandonAudioFocus(focusListener);
+    }
+    hasFocus = false;
+  }
+
   private void applyState() {
+    if (playing) {
+      requestAudioFocus();
+    } else {
+      abandonAudioFocus();
+    }
+
     MediaMetadata.Builder metadata =
         new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
@@ -336,6 +402,7 @@ public class MediaPlaybackService extends Service {
   }
 
   private void shutdown() {
+    abandonAudioFocus();
     if (session != null) {
       session.setActive(false);
       session.release();
@@ -347,6 +414,7 @@ public class MediaPlaybackService extends Service {
 
   @Override
   public void onDestroy() {
+    abandonAudioFocus();
     if (session != null) {
       session.setActive(false);
       session.release();
