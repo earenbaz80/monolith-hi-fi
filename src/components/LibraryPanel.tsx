@@ -1624,9 +1624,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             {rowsAbovePad > 0 && (
               <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsAbovePad }} />
             )}
-            {groupRows.map((row) => (
+            {groupRows.map((row, rowIndex) => (
               <div
                 key={row[0].key}
+                data-row-index={windowStart + rowIndex}
                 className="library-row grid gap-3"
                 style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
               >
@@ -1707,7 +1708,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             {rowsAbovePad > 0 && (
               <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsAbovePad }} />
             )}
-            <AnimatePresence initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
             {visibleTracks.map((trk, rowIndex) => {
               const idx = virtualizeRows ? windowStart + rowIndex : rowIndex;
               const isCurrent = trk.id === currentTrackId;
@@ -1738,6 +1739,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     delay: Math.min(idx * 0.025, 0.12),
                     ease: [0.16, 1, 0.3, 1],
                   }}
+                  data-row-index={idx}
                   className="library-row relative"
                 >
                   {/* Only the playing row glows: mounting a motion gradient per
@@ -2098,12 +2100,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         )}
       </div>
       {showIndexRail && (
-        <div className="relative z-10 shrink-0 flex items-center">
+        <div className="relative z-10 shrink-0 flex">
           {/* Tap or drag: the finger's height on the rail picks the letter and
-              the bubble names it while it moves. */}
+              the bubble names it while it moves. The letters share the rail
+              height, so the whole alphabet shows and each letter sits where
+              the tap maths expects it. */}
           <div
             ref={indexRailRef}
-            className="flex max-h-full flex-col touch-none select-none cursor-pointer"
+            className="flex self-stretch flex-col touch-none select-none cursor-pointer"
             onPointerDown={(event) => {
               event.preventDefault();
               indexDraggingRef.current = true;
@@ -2136,7 +2140,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             {indexSections.map((section) => (
               <span
                 key={section.letter}
-                className="flex h-5 w-5 items-center justify-center text-[10px] font-bold leading-none text-neutral-500 dark:text-neutral-400"
+                className="flex min-h-0 w-5 flex-1 basis-0 items-center justify-center text-[9px] font-bold leading-none text-neutral-500 dark:text-neutral-400"
               >
                 {section.letter}
               </span>

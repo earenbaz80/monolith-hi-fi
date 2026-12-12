@@ -159,9 +159,10 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
 
   /**
    * The A–Z rail lands on a row the window has not mounted, so it cannot scroll
-   * to an element: it sets the offset from the measured pitch and recomputes the
-   * window in the same gesture.
+   * to an element first: it sets the offset from the measured pitch to mount the
+   * area, and the row's real position corrects it once it renders.
    */
+  const pendingJumpRef = useRef<number | null>(null);
   const jumpTo = useCallback(
     (rowIndex: number) => {
       const box = listRef.current;
@@ -169,9 +170,51 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
       const row = Math.max(0, Math.min(Math.max(0, count - 1), rowIndex));
       box.scrollTop = row * pitchRef.current;
       compute();
+      pendingJumpRef.current = row;
     },
     [compute, count]
   );
+
+  // The pitch comes from one row, so over thousands of rows the estimate drifts
+  // and the letter would land a few rows off. The mounted row knows its real
+  // place, so the jump ends on it. The window re-renders after the first fix and
+  // can move the row again, so it repeats for a few frames until it stays put.
+  const settleRunRef = useRef(false);
+  useLayoutEffect(() => {
+    const row = pendingJumpRef.current;
+    const box = listRef.current;
+    // A render while the loop runs must not start a second one.
+    if (row === null || !box || settleRunRef.current) return;
+    settleRunRef.current = true;
+
+    const aligned = () => {
+      const target = box.querySelector<HTMLElement>(`[data-row-index="${row}"]`);
+      if (!target) return true;
+      // The box pads its own edge, so the row goes to the content top, not the
+      // border.
+      const padTop = Number.parseFloat(getComputedStyle(box).paddingTop) || 0;
+      const contentTop = box.getBoundingClientRect().top + box.clientTop + padTop;
+      const delta = target.getBoundingClientRect().top - contentTop;
+      if (Math.abs(delta) <= 1) return true;
+      box.scrollTop += delta;
+      compute();
+      return false;
+    };
+
+    let frames = 0;
+    const settle = () => {
+      frames += 1;
+      const done = aligned();
+      if (!done && frames < 6) {
+        requestAnimationFrame(settle);
+        return;
+      }
+      pendingJumpRef.current = null;
+      settleRunRef.current = false;
+      compute();
+    };
+    settle();
+  });
 
   return {
     listRef,
