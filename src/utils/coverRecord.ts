@@ -1,10 +1,18 @@
+import { isGenericArtist } from '../services/mediaLookup';
 import type { Track } from '../types/audio';
 
 type CoverRecordTrack = Pick<Track, 'album' | 'albumArtist' | 'artist'>;
 
-/** Artist that owns a record's art: the album artist, else the track artist. */
+/**
+ * Artist that owns a record's art: the album artist, else the track artist.
+ *
+ * "Various Artists" and the like name no owner: every track of a compilation
+ * carries it, so trusting it would hand one artist's picture to the rest.
+ */
 export function coverRecordArtist(track: CoverRecordTrack): string {
-  return (track.albumArtist?.trim() || track.artist.trim()).toLowerCase();
+  const albumArtist = track.albumArtist?.trim() ?? '';
+  const owner = albumArtist && !isGenericArtist(albumArtist) ? albumArtist : track.artist;
+  return owner.trim().toLowerCase();
 }
 
 /**

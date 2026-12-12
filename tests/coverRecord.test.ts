@@ -28,6 +28,16 @@ describe('isSameCoverRecord', () => {
     ).toBe(true);
   });
 
+  it('ignores a generic album artist, so a compilation stays per artist', () => {
+    expect(coverRecordArtist(track({ albumArtist: 'Various Artists' }))).toBe('artista a');
+    expect(
+      isSameCoverRecord(
+        track({ artist: 'Artista A', albumArtist: 'Various Artists' }),
+        track({ artist: 'Artista B', albumArtist: 'Various Artists' })
+      )
+    ).toBe(false);
+  });
+
   it('joins the tracks of one artist on one album', () => {
     expect(isSameCoverRecord(track(), track({ artist: 'Artista A' }))).toBe(true);
   });

@@ -56,6 +56,11 @@ describe('cover cache', () => {
     );
   });
 
+  it('does not share a compilation tagged Various Artists', () => {
+    saveCachedCover('Artista A', 'Tema A', 'https://covers.test/a.jpg', 'Éxitos', 'Various Artists');
+    expect(getCachedCover('Artista B', 'Tema B', 'Éxitos', 'Various Artists')).toBeUndefined();
+  });
+
   it('shares the cover between tracks of one album artist', () => {
     saveCachedCover('Artista A', 'Tema A', 'https://covers.test/a.jpg', 'Disco', 'La Banda');
     expect(getCachedCover('Artista B', 'Tema B', 'Disco', 'La Banda')).toBe(
