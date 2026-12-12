@@ -544,6 +544,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const indexDraggingRef = useRef(false);
 
   const pendingIndexJumpRef = useRef<number | null>(null);
+  // A jump asked for on this commit must survive the scroll reset, whichever
+  // of the two effects runs first.
+  const keepScrollForJumpRef = useRef(false);
   const jumpToIndexSection = useCallback(
     (section: LibraryIndexSection) => {
       // The grid jumps in rows: the card sits in the row that holds it.
@@ -552,6 +555,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         // The list is in another order: changing it to title order is what
         // makes the letter true, and the jump waits for that render.
         pendingIndexJumpRef.current = row;
+        keepScrollForJumpRef.current = true;
         setSortKey('title');
       } else {
         jumpToRow(row);
@@ -571,6 +575,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     const section = indexSections[Math.floor(ratio * indexSections.length)];
     if (section) jumpToIndexSection(section);
   };
+
+  // A letter was picked while the list was in another order: land on it once
+  // the title order is on screen. The reset below keeps the offset for it, so
+  // this does not depend on being declared after that reset.
+  useEffect(() => {
+    const pending = pendingIndexJumpRef.current;
+    if (pending === null || !alphabeticalSort) return;
+    pendingIndexJumpRef.current = null;
+    jumpToRow(pending);
+  }, [alphabeticalSort, jumpToRow]);
 
   // Art is stored, not loaded: the rows in the window ask for theirs and the
   // rest of the library costs nothing.
@@ -669,6 +683,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   // changes: without this, switching container or typing a search dropped the
   // reader in the middle of a different list.
   useEffect(() => {
+    // The rail asked for a jump on this commit: it owns the offset.
+    if (keepScrollForJumpRef.current) {
+      keepScrollForJumpRef.current = false;
+      return;
+    }
     const box = trackListRef.current;
     if (box) box.scrollTop = 0;
   }, [
@@ -681,16 +700,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     trackListRef,
     viewMode,
   ]);
-
-  // A letter was picked while the list was in another order: land on it once
-  // the title order is on screen. It runs after the reset above, which would
-  // otherwise drop the jump back to the top on the same commit.
-  useEffect(() => {
-    const pending = pendingIndexJumpRef.current;
-    if (pending === null || !alphabeticalSort) return;
-    pendingIndexJumpRef.current = null;
-    jumpToRow(pending);
-  }, [alphabeticalSort, jumpToRow]);
 
   // Another container or a record opened from the deck clears the card that
   // was open, so the two scopes never stack.
