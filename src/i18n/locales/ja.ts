@@ -172,6 +172,8 @@ const ja: Translations = {
       coverUndoRecord: 'ディスク全体で元に戻す',
       coverNoArt: 'ファイルにカバーがありません。',
       coverNoUndo: '元に戻す変更がありません。',
+      coverAlbumDisc: 'アルバム: 1枚のディスク',
+      coverAlbumPerArtist: 'アルバム: アーティストごと',
       noPlaylistsYet: 'プレイリストがありません。下で作成：',
       newListWithTrackPlaceholder: 'この曲で新規リスト作成...',
       create: '作成',

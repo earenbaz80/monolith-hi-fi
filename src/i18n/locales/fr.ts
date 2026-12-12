@@ -172,6 +172,8 @@ const fr: Translations = {
       coverUndoRecord: 'L’annuler pour tout le disque',
       coverNoArt: 'Le fichier n’a pas de pochette.',
       coverNoUndo: 'Aucun changement à annuler.',
+      coverAlbumDisc: 'Album : un seul disque',
+      coverAlbumPerArtist: 'Album : par artiste',
       noPlaylistsYet: 'Aucune liste créée. Créez-en une ci-dessous :',
       newListWithTrackPlaceholder: 'Nouvelle liste avec ce titre...',
       create: 'Créer',

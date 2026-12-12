@@ -182,6 +182,8 @@ export interface Translations {
     coverUndoRecord: string;
     coverNoArt: string;
     coverNoUndo: string;
+    coverAlbumDisc: string;
+    coverAlbumPerArtist: string;
     noPlaylistsYet: string;
     newListWithTrackPlaceholder: string;
     create: string;

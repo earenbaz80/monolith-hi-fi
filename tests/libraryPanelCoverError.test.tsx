@@ -28,7 +28,11 @@ const noop = () => {};
  * the row, which is the same 10px line the format lived in, so the height of the
  * row does not move when the notice appears.
  */
-function renderPanel(coverErrors: Record<string, string>, tracks: Track[] = [track]) {
+function renderPanel(
+  coverErrors: Record<string, string>,
+  tracks: Track[] = [track],
+  onAlbumCoverLayout?: (entry: Track) => Promise<'disc' | 'per-artist'>
+) {
   return render(
     <LibraryPanel
       tracks={tracks}
@@ -57,6 +61,7 @@ function renderPanel(coverErrors: Record<string, string>, tracks: Track[] = [tra
       onReplaceTrackCover={noop}
       onRestoreFileCover={async () => 'ok' as const}
       onUndoCoverChange={async () => 'ok' as const}
+      onAlbumCoverLayout={onAlbumCoverLayout}
       onOpenTrackLyrics={noop}
       onPlayNext={noop}
       onAddToQueue={noop}
@@ -94,6 +99,28 @@ describe('library row cover failure', () => {
     renderPanel({});
     expect(screen.getByText('FLAC 48 kHz')).toBeTruthy();
     expect(screen.queryByText('No other cover found for this album')).toBeNull();
+  });
+});
+
+describe('cover menu album reading', () => {
+  afterEach(cleanup);
+
+  // The animated rows stop their transition on unmount; letting the frame
+  // settle keeps happy-dom from reporting a cancelled animation as a failure.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+  it('says the album was read as one disc', async () => {
+    renderPanel({}, [track], async () => 'disc');
+    fireEvent.click(screen.getByLabelText(/Search another cover/));
+    expect(await screen.findByText('Album: one disc')).toBeTruthy();
+    await settle();
+  });
+
+  it('says the album stays per artist', async () => {
+    renderPanel({}, [track], async () => 'per-artist');
+    fireEvent.click(screen.getByLabelText(/Search another cover/));
+    expect(await screen.findByText('Album: per artist')).toBeTruthy();
+    await settle();
   });
 });
 

@@ -172,6 +172,8 @@ const ar: Translations = {
       coverUndoRecord: 'التراجع للقرص كله',
       coverNoArt: 'الملف لا يحتوي غلافاً.',
       coverNoUndo: 'لا يوجد تغيير للتراجع عنه.',
+      coverAlbumDisc: 'الألبوم: قرص واحد',
+      coverAlbumPerArtist: 'الألبوم: حسب الفنان',
       noPlaylistsYet: 'لا توجد قوائم بعد. أنشئ قائمة أدناه:',
       newListWithTrackPlaceholder: 'قائمة جديدة بهذا المسار...',
       create: 'إنشاء',

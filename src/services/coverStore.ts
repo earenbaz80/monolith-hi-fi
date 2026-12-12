@@ -8,10 +8,13 @@ import { coverKeyFor, hasLocalTrackCover, saveLocalTrackCover } from './localLib
  * to the placeholder artwork as soon as the device went offline. Persisting the
  * blob makes the local library render itself with no network, like the audio.
  *
- * The stored check runs before the fetch: a track that already has bytes keeps
- * them, so asking for its cover again costs a database read, not a download.
- * `replace` is the opposite case — the picture stored is the wrong one — and
- * then the new bytes overwrite the old entry.
+ * `keep` says the row already shows this same picture, so the bytes it holds
+ * are already this one: the check runs before the fetch and costs a database
+ * read, not a download. Every other row stores the new bytes, even when it
+ * already holds some: those belong to a different picture (the art inside the
+ * file, most often), and leaving them in place makes the row claim a picture it
+ * does not show, which is what an undo would then bring back. `replace` always
+ * stores.
  *
  * Returns the content key of the stored picture, or null when it stored
  * nothing (bytes already there, or the download failed), so the caller can keep
@@ -20,9 +23,9 @@ import { coverKeyFor, hasLocalTrackCover, saveLocalTrackCover } from './localLib
 export async function persistCoverBlob(
   trackId: string,
   remoteUrl: string,
-  options?: { replace?: boolean },
+  options?: { replace?: boolean; keep?: boolean },
 ): Promise<string | null> {
-  if (!options?.replace && (await hasLocalTrackCover(trackId))) return null;
+  if (!options?.replace && options?.keep && (await hasLocalTrackCover(trackId))) return null;
   const blob = await downloadCoverBlob(remoteUrl);
   if (!blob) return null;
   const key = await coverKeyFor(blob);

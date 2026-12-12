@@ -49,6 +49,13 @@ export interface Track {
   artKey?: string;
   /** The picture this row showed before its last change, so it can go back. */
   coverUndo?: CoverSnapshot;
+  /**
+   * Who picked the current picture: the app on its own, or the listener
+   * asking for another one. Only the app's own guesses are corrected later.
+   */
+  coverOrigin?: 'auto' | 'user';
+  /** The file was compared and had no better picture, so it is not read again. */
+  coverChecked?: boolean;
   lyrics?: string;
   syncedLyrics?: string;
   lyricsSource?: 'offline' | 'online';

@@ -642,6 +642,7 @@ function MonolithApp() {
     handleDownloadAllMissingCovers,
     handleRestoreFileCover,
     handleUndoCoverChange,
+    prepareAlbumCoverLayout,
     revealLocalCovers,
     lyricsLoadingIds,
     lyricsErrors,
@@ -1725,6 +1726,7 @@ function MonolithApp() {
                                 onReplaceTrackCover={handleReplaceTrackCover}
                                 onRestoreFileCover={handleRestoreFileCover}
                                 onUndoCoverChange={handleUndoCoverChange}
+                                onAlbumCoverLayout={prepareAlbumCoverLayout}
                                 onOpenTrackLyrics={handleOpenTrackLyrics}
                                 onRevealCovers={revealLocalCovers}
                                 onPlayNext={handlePlayNext}

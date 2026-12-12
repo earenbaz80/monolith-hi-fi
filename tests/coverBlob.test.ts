@@ -86,14 +86,28 @@ describe('persistCoverBlob', () => {
     expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
   });
 
-  it('does not download again when the bytes are already stored', async () => {
+  it('does not download again when the row already shows this picture', async () => {
     const fetchMock = vi.fn(async () => respond(coverBytes));
     vi.stubGlobal('fetch', fetchMock);
     hasMock.mockResolvedValue(true);
 
-    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBeNull();
+    await expect(
+      persistCoverBlob('local-1', 'https://example.test/cover.jpg', { keep: true })
+    ).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it('stores the download even when the row already holds other bytes', async () => {
+    // The bytes already there belong to the art inside the file, not to this
+    // picture: keeping them would make the row claim a picture it does not show.
+    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
+    hasMock.mockResolvedValue(true);
+
+    await expect(
+      persistCoverBlob('local-1', 'https://example.test/cover.jpg', { keep: false })
+    ).resolves.toBe('key-1');
+    expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
   });
 
   it('overwrites the stored bytes when the cover is being replaced', async () => {

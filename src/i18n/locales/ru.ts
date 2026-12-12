@@ -172,6 +172,8 @@ const ru: Translations = {
       coverUndoRecord: 'Отменить на всём диске',
       coverNoArt: 'В файле нет обложки.',
       coverNoUndo: 'Нечего отменять.',
+      coverAlbumDisc: 'Альбом: один диск',
+      coverAlbumPerArtist: 'Альбом: по исполнителю',
       noPlaylistsYet: 'Списков пока нет. Создайте ниже:',
       newListWithTrackPlaceholder: 'Новый список с этим треком...',
       create: 'Создать',

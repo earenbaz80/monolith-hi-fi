@@ -172,6 +172,8 @@ const hi: Translations = {
       coverUndoRecord: 'पूरे डिस्क पर पूर्ववत करें',
       coverNoArt: 'फ़ाइल में कवर नहीं है।',
       coverNoUndo: 'पूर्ववत करने के लिए कोई बदलाव नहीं।',
+      coverAlbumDisc: 'एल्बम: एक डिस्क',
+      coverAlbumPerArtist: 'एल्बम: कलाकार के अनुसार',
       noPlaylistsYet: 'कोई प्लेलिस्ट नहीं है। नीचे बनाएं:',
       newListWithTrackPlaceholder: 'इस ट्रैक के साथ नई सूची...',
       create: 'बनाएं',

@@ -3,11 +3,10 @@ import { useCallback, useState } from 'react';
 import { useI18n } from '../context/LanguageContext';
 import type { Track } from '../types/audio';
 import { getCachedCover, saveCachedCover, searchOnlineCoverArt } from '../services/mediaLookup';
-import { isGenericAlbum } from '../utils/genericNames';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
 import { persistCoverBlob } from '../services/coverStore';
-import { isSameCoverRecord } from '../utils/coverRecord';
-import { isSameAlbum, type AlbumCoverLayout } from '../utils/albumCoverLayout';
+import { type AlbumCoverLayout } from '../utils/albumCoverLayout';
+import { coverChangeReaches } from '../utils/coverTargets';
 import { snapshotCover } from '../utils/coverUndo';
 
 export interface CoverArtOptions {
@@ -49,23 +48,10 @@ export function useCoverArt({ tracks, setTracks, prepareAlbum }: CoverArtOptions
       options?: { replace?: boolean; layout?: AlbumCoverLayout }
     ) => {
       const replace = options?.replace === true;
-      const disc = options?.layout === 'disc';
+      const change = { replace, layout: options?.layout };
       setTracks((prev) =>
         prev.map((trk) => {
-          const sameRecord =
-            !isGenericAlbum(trackToFetch.album) &&
-            (disc ? isSameAlbum(trackToFetch, trk) : isSameCoverRecord(trackToFetch, trk));
-          // The picture a row shows is named by its key when the library has
-          // one; two rows of a disc hold the same bytes under two blob URLs.
-          const sameArt = trackToFetch.localCoverKey
-            ? trk.localCoverKey === trackToFetch.localCoverKey
-            : trk.coverUrl === trackToFetch.coverUrl;
-          // A disc shows one cover: a replacement there is the disc's, not one
-          // row's, so it reaches every file of the album.
-          const matched =
-            trk.id === trackToFetch.id ||
-            (sameRecord && (replace ? disc || sameArt : !trk.coverUrl));
-          if (!matched) return trk;
+          if (!coverChangeReaches(trackToFetch, trk, change)) return trk;
           // A blob: URL is this session's picture: revoking it before the swap
           // drops the object instead of leaking it.
           if (replace && trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
@@ -75,12 +61,30 @@ export function useCoverArt({ tracks, setTracks, prepareAlbum }: CoverArtOptions
             void updateLocalTrackMetadata(trk.id, {
               coverSource: 'online',
               coverRemoteUrl: coverUrl,
+              coverOrigin: replace ? 'user' : 'auto',
+              coverChecked: false,
               coverUndo,
             });
             // Keep the bytes too: the URL alone dies without a connection. The
             // key that comes back names this art, so an undo can find it again.
-            void persistCoverBlob(trk.id, coverUrl, { replace }).then((key) => {
-              if (!key) return;
+            // Only a row already showing this same picture skips the download.
+            const keep = !replace && trk.coverSource === 'online' && trk.coverUrl === coverUrl;
+            void persistCoverBlob(trk.id, coverUrl, { replace, keep }).then((key) => {
+              if (!key) {
+                // Nothing was stored for this picture: the row must stop
+                // pointing at the one before it, or the next start (and the
+                // next undo) would show that one instead.
+                if (keep) return;
+                void updateLocalTrackMetadata(trk.id, { coverKey: null });
+                setTracks((latest) =>
+                  latest.map((entry) =>
+                    entry.id === trk.id && entry.coverUrl === coverUrl
+                      ? { ...entry, localCoverKey: undefined }
+                      : entry
+                  )
+                );
+                return;
+              }
               setTracks((latest) =>
                 latest.map((entry) =>
                   entry.id === trk.id && entry.coverUrl === coverUrl
@@ -90,7 +94,14 @@ export function useCoverArt({ tracks, setTracks, prepareAlbum }: CoverArtOptions
               );
             });
           }
-          return { ...trk, coverUrl, coverSource: 'online', coverUndo };
+          return {
+            ...trk,
+            coverUrl,
+            coverSource: 'online',
+            coverOrigin: replace ? 'user' : 'auto',
+            coverChecked: false,
+            coverUndo,
+          };
         })
       );
     },

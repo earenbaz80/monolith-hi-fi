@@ -172,6 +172,8 @@ const de: Translations = {
       coverUndoRecord: 'Für das ganze Album rückgängig',
       coverNoArt: 'Die Datei enthält kein Cover.',
       coverNoUndo: 'Es gibt keine Änderung zum Rückgängigmachen.',
+      coverAlbumDisc: 'Album: eine CD',
+      coverAlbumPerArtist: 'Album: pro Interpret',
       noPlaylistsYet: 'Noch keine Playlists. Unten erstellen:',
       newListWithTrackPlaceholder: 'Neue Liste mit diesem Titel...',
       create: 'Erstellen',

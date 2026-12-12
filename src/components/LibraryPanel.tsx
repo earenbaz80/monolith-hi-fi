@@ -38,6 +38,7 @@ import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
 import type { CoverActionResult, CoverScope } from '../utils/coverUndo';
+import type { AlbumCoverLayout } from '../utils/albumCoverLayout';
 import {
   LIBRARY_QUICK_FILTERS,
   filterLibraryTracks,
@@ -129,6 +130,11 @@ interface LibraryPanelProps {
   onRestoreFileCover: (trackId: string, scope: CoverScope) => Promise<CoverActionResult>;
   /** Swaps a row back to the picture it showed before its last change. */
   onUndoCoverChange: (trackId: string, scope: CoverScope) => Promise<CoverActionResult>;
+  /**
+   * How the album of this track groups its cover, read from its files. The menu
+   * shows it, so a change of behaviour is visible before an action runs.
+   */
+  onAlbumCoverLayout?: (track: Track) => Promise<AlbumCoverLayout>;
   onOpenTrackLyrics: (trackId: string) => void;
   /** Puts the track right after the one playing. */
   onPlayNext: (trackId: string) => void;
@@ -214,6 +220,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onReplaceTrackCover,
   onRestoreFileCover,
   onUndoCoverChange,
+  onAlbumCoverLayout,
   onOpenTrackLyrics,
   onRevealCovers,
   onPlayNext,
@@ -237,6 +244,33 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   /** The row whose cover menu is open, and what the last action answered. */
   const [coverMenuTrackId, setCoverMenuTrackId] = useState<string | null>(null);
   const [coverMenuNotice, setCoverMenuNotice] = useState<string | null>(null);
+  /** What the app decided about the album of the open menu, once its files told. */
+  const [coverMenuLayout, setCoverMenuLayout] = useState<AlbumCoverLayout | null>(null);
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+
+  // The menu says how the album was grouped, so the app's reading of a
+  // compilation is not invisible. It comes from the files, so it arrives a
+  // moment after the menu opens.
+  useEffect(() => {
+    if (!coverMenuTrackId || !onAlbumCoverLayout) {
+      setCoverMenuLayout(null);
+      return;
+    }
+    const target = tracksRef.current.find((entry) => entry.id === coverMenuTrackId);
+    if (!target) return;
+    let cancelled = false;
+    void onAlbumCoverLayout(target)
+      .then((layout) => {
+        if (!cancelled) setCoverMenuLayout(layout);
+      })
+      .catch(() => {
+        if (!cancelled) setCoverMenuLayout(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [coverMenuTrackId, onAlbumCoverLayout]);
   const [coverMenuBusy, setCoverMenuBusy] = useState(false);
   const [quickListName, setQuickListName] = useState('');
   const [isRecentExpanded, setIsRecentExpanded] = useState(true);
@@ -2199,6 +2233,11 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                     {t.lib.coverMenuTitle}
                   </div>
                   <div className="truncate text-sm font-semibold">{target.title}</div>
+                  {coverMenuLayout && (
+                    <div className="pt-1 text-[10px] font-mono uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                      {coverMenuLayout === 'disc' ? t.lib.coverAlbumDisc : t.lib.coverAlbumPerArtist}
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-col gap-1">
                   <button

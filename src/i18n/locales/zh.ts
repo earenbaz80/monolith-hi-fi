@@ -172,6 +172,8 @@ const zh: Translations = {
       coverUndoRecord: '撤销整张唱片的更改',
       coverNoArt: '文件没有封面。',
       coverNoUndo: '没有可撤销的更改。',
+      coverAlbumDisc: '专辑：单张唱片',
+      coverAlbumPerArtist: '专辑：按艺人',
       noPlaylistsYet: '还没有列表，请在下方新建：',
       newListWithTrackPlaceholder: '以此曲新建列表...',
       create: '创建',

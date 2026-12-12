@@ -172,6 +172,8 @@ const es: Translations = {
       coverUndoRecord: 'Deshacerlo en todo el disco',
       coverNoArt: 'El archivo no trae carátula.',
       coverNoUndo: 'No hay ningún cambio para deshacer.',
+      coverAlbumDisc: 'Álbum: un solo disco',
+      coverAlbumPerArtist: 'Álbum: por artista',
       noPlaylistsYet: 'Aún no hay listas creadas. Crea una abajo:',
       newListWithTrackPlaceholder: 'Nueva lista con esta pista...',
       create: 'Crear',

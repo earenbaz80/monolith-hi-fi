@@ -122,6 +122,7 @@ import {
 import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
 import { LEGACY_LOCAL_GENRE } from '../utils/legacyGenre';
 import { isSameCoverRecord } from '../utils/coverRecord';
+import { showsWrongCover } from '../utils/coverRepair';
 import {
   ALBUM_COVER_EVIDENCE_SAMPLE,
   decideAlbumCoverLayout,
@@ -131,7 +132,7 @@ import {
 } from '../utils/albumCoverLayout';
 import { isGenericAlbum } from '../utils/genericNames';
 import {
-  coverFieldsFor,
+  coverUndoResult,
   snapshotCover,
   type CoverActionResult,
   type CoverScope,
@@ -171,6 +172,18 @@ const GENRE_REFRESH_BATCH = 40;
 
 /** Breathing room between groups, so the deck keeps painting. */
 const GENRE_REFRESH_PAUSE_MS = 400;
+
+/**
+ * The cover repair comes after the genre pass: a wrong picture can wait, a
+ * missing genre is what the grids are built from.
+ */
+const COVER_REPAIR_DELAY_MS = 35000;
+
+/** Rows put right per group. Each one costs a file read. */
+const COVER_REPAIR_BATCH = 10;
+
+/** Breathing room between groups of repairs. */
+const COVER_REPAIR_PAUSE_MS = 400;
 
 /**
  * Tag reads in flight during the second pass. Four left the disk and the
@@ -341,6 +354,12 @@ export function useLocalLibrary({
     []
   );
 
+  // The deferred cover repair runs from the startup effect, which is above the
+  // action itself, so the action is reached through a ref.
+  const restoreFileCoverRef = useRef<
+    ((trackId: string, scope?: CoverScope) => Promise<CoverActionResult>) | null
+  >(null);
+
   // Cover art and lyrics keep their own loading/error state; they only need the
   // track list and its setter, so they live in their own hooks.
   const {
@@ -476,6 +495,43 @@ export function useLocalLibrary({
                 : { ...trk, genre: '' };
             })
           );
+        }
+
+        // A row whose file carries a different picture than the one it shows is
+        // wrong, and no one has to notice it: the art inside the file came with
+        // the music. The rows that prove it already (a key read from the file)
+        // are repaired in small groups once the app has settled, each with an
+        // undo of its own. A file whose picture was never read, or that has
+        // none, is left alone: there is nothing to compare it with.
+        const wrongCovers = restored.filter(showsWrongCover);
+        if (wrongCovers.length > 0) {
+          void (async () => {
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, COVER_REPAIR_DELAY_MS)
+            );
+            if (cancelled || !safFolderAvailable()) return;
+            for (let index = 0; index < wrongCovers.length; index += COVER_REPAIR_BATCH) {
+              if (cancelled || document.visibilityState === 'hidden') return;
+              const chunk = wrongCovers.slice(index, index + COVER_REPAIR_BATCH);
+              for (const trk of chunk) {
+                if (cancelled) return;
+                const result = await restoreFileCoverRef.current?.(trk.id, 'track');
+                // The file has no picture of its own: the download is the only
+                // art there is, and reading that file again would cost the same
+                // answer on every start.
+                if (result !== 'no-art') continue;
+                void updateLocalTrackMetadata(trk.id, { coverChecked: true });
+                setTracks((prev) =>
+                  prev.map((entry) =>
+                    entry.id === trk.id ? { ...entry, coverChecked: true } : entry
+                  )
+                );
+              }
+              await new Promise((resolve) =>
+                window.setTimeout(resolve, COVER_REPAIR_PAUSE_MS)
+              );
+            }
+          })();
         }
 
         // Tracks whose cover was cached only as a remote URL (from before the
@@ -863,6 +919,8 @@ export function useLocalLibrary({
     [coverActionTargets, ensureAlbumCoverLayout, readFileCover, setTracks]
   );
 
+  restoreFileCoverRef.current = handleRestoreFileCover;
+
   /**
    * Swaps the picture a row shows with the one it had before the last change.
    * The swap is symmetric: undoing an undo puts the change back.
@@ -878,19 +936,21 @@ export function useLocalLibrary({
       for (const trk of targets) {
         const undo = trk.coverUndo ?? {};
         const blob = undo.key ? await loadCoverBlobByKey(undo.key) : null;
-        const coverUrl = blob ? URL.createObjectURL(blob) : undo.remoteUrl;
-        const coverUndo = snapshotCover(trk) ?? {};
+        const next = coverUndoResult(trk, Boolean(blob));
+        if (!next) continue;
+        const coverUrl = next.art === 'bytes' && blob ? URL.createObjectURL(blob) : next.remoteUrl;
         if (trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
-        void updateLocalTrackMetadata(trk.id, { ...coverFieldsFor(undo), coverUndo });
+        void updateLocalTrackMetadata(trk.id, next.fields);
         setTracks((prev) =>
           prev.map((entry) =>
             entry.id === trk.id
               ? {
                   ...entry,
                   coverUrl,
-                  coverSource: undo.source,
-                  localCoverKey: undo.key,
-                  coverUndo,
+                  coverSource: next.coverSource,
+                  localCoverKey: next.localCoverKey,
+                  coverOrigin: 'user' as const,
+                  coverUndo: next.fields.coverUndo,
                 }
               : entry
           )
@@ -2613,6 +2673,7 @@ export function useLocalLibrary({
     handleDownloadAllMissingCovers,
     handleRestoreFileCover,
     handleUndoCoverChange,
+    prepareAlbumCoverLayout,
     revealLocalCovers,
     lyricsLoadingIds,
     lyricsErrors,

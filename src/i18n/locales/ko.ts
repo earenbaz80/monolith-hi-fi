@@ -172,6 +172,8 @@ const ko: Translations = {
       coverUndoRecord: '디스크 전체 되돌리기',
       coverNoArt: '파일에 커버가 없습니다.',
       coverNoUndo: '되돌릴 변경이 없습니다.',
+      coverAlbumDisc: '앨범: 하나의 디스크',
+      coverAlbumPerArtist: '앨범: 아티스트별',
       noPlaylistsYet: '재생목록이 없습니다. 아래에서 만드세요:',
       newListWithTrackPlaceholder: '이 곡으로 새 목록 만들기...',
       create: '만들기',

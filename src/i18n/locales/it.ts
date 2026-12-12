@@ -172,6 +172,8 @@ const it: Translations = {
       coverUndoRecord: 'Annullalo per tutto il disco',
       coverNoArt: 'Il file non ha una copertina.',
       coverNoUndo: 'Non c’è nessun cambio da annullare.',
+      coverAlbumDisc: 'Album: un solo disco',
+      coverAlbumPerArtist: 'Album: per artista',
       noPlaylistsYet: 'Nessuna playlist creata. Creane una qui sotto:',
       newListWithTrackPlaceholder: 'Nuova playlist con questo brano...',
       create: 'Crea',
