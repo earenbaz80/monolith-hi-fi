@@ -102,12 +102,27 @@ function writeCache<T>(storageKey: string, store: CacheStore<T>, maxEntries: num
   }
 }
 
-export function getCachedCover(artist: string, title: string, album?: string): string | undefined {
+/**
+ * Album entries belong to a record, not to a name: a compilation shares its
+ * album title across artists, and one artist's picture must not answer for
+ * another. The owner is the album artist, or the track artist when there is
+ * none, which is the pair Poweramp uses to link songs into an album.
+ */
+function buildAlbumCacheKey(album: string, owner: string): string {
+  return `album::${sanitizeSearchText(album).toLowerCase()}::${sanitizeSearchText(owner).toLowerCase()}`;
+}
+
+export function getCachedCover(
+  artist: string,
+  title: string,
+  album?: string,
+  albumArtist?: string
+): string | undefined {
   const cache = readCache<string>(COVER_CACHE_KEY);
   const trackKey = buildTrackCacheKey(artist, title);
   if (cache[trackKey]?.value) return cache[trackKey].value;
   if (album && !isGenericAlbum(album)) {
-    const albumKey = `album::${sanitizeSearchText(album).toLowerCase()}`;
+    const albumKey = buildAlbumCacheKey(album, albumArtist?.trim() || artist);
     if (cache[albumKey]?.value) return cache[albumKey].value;
   }
   return undefined;
@@ -117,13 +132,14 @@ export function saveCachedCover(
   artist: string,
   title: string,
   coverUrl: string,
-  album?: string
+  album?: string,
+  albumArtist?: string
 ): void {
   const cache = readCache<string>(COVER_CACHE_KEY);
   const at = Date.now();
   cache[buildTrackCacheKey(artist, title)] = { value: coverUrl, at };
   if (album && !isGenericAlbum(album)) {
-    cache[`album::${sanitizeSearchText(album).toLowerCase()}`] = { value: coverUrl, at };
+    cache[buildAlbumCacheKey(album, albumArtist?.trim() || artist)] = { value: coverUrl, at };
   }
   writeCache(COVER_CACHE_KEY, cache, MAX_COVER_ENTRIES);
 }
@@ -189,6 +205,8 @@ export async function searchOnlineCoverArt(params: {
   title: string;
   artist?: string;
   album?: string;
+  /** Owner of the record; a compilation's "Various Artists" is not a name. */
+  albumArtist?: string;
   /**
    * URLs to skip. Asking again for a cover that turned out to be the wrong one
    * passes the current picture here so the next candidate, not the same hit,
@@ -204,8 +222,13 @@ export async function searchOnlineCoverArt(params: {
   const cleanAlbum = isGenericAlbum(params.album)
     ? ''
     : sanitizeSearchText(params.album ?? '');
+  const cleanAlbumArtist = isGenericArtist(params.albumArtist)
+    ? ''
+    : sanitizeSearchText(params.albumArtist ?? '');
 
-  const queryParts = [cleanArtist, cleanAlbum || cleanTitle].filter(Boolean);
+  // The album is searched under the artist that owns it; a compilation without
+  // that tag falls back to the track artist.
+  const queryParts = [cleanAlbumArtist || cleanArtist, cleanAlbum || cleanTitle].filter(Boolean);
   const primaryQuery = queryParts.join(' ').trim() || cleanTitle;
   if (!primaryQuery) return null;
 

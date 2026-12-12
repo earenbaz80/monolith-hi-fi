@@ -18,6 +18,8 @@ export interface Track {
   title: string;
   artist: string;
   album: string;
+  /** `TPE2`/`ALBUMARTIST`: the artist the whole record belongs to, if tagged. */
+  albumArtist?: string;
   /** Number of the track on its disc, from the file's tags; absent when it had none. */
   trackNo?: number;
   duration: number; // seconds

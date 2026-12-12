@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { coverRecordArtist, isSameCoverRecord } from '../src/utils/coverRecord';
+
+const track = (overrides: Partial<{ album: string; artist: string; albumArtist?: string }> = {}) => ({
+  album: 'Grandes Éxitos',
+  artist: 'Artista A',
+  ...overrides,
+});
+
+describe('coverRecordArtist', () => {
+  it('prefers the album artist over the track artist', () => {
+    expect(coverRecordArtist(track({ albumArtist: 'Varios' }))).toBe('varios');
+    expect(coverRecordArtist(track())).toBe('artista a');
+  });
+});
+
+describe('isSameCoverRecord', () => {
+  it('keeps two artists of one compilation apart', () => {
+    expect(isSameCoverRecord(track(), track({ artist: 'Artista B' }))).toBe(false);
+  });
+
+  it('joins the tracks of a record through its album artist', () => {
+    expect(
+      isSameCoverRecord(
+        track({ artist: 'Artista A', albumArtist: 'Varios' }),
+        track({ artist: 'Artista B', albumArtist: 'Varios' })
+      )
+    ).toBe(true);
+  });
+
+  it('joins the tracks of one artist on one album', () => {
+    expect(isSameCoverRecord(track(), track({ artist: 'Artista A' }))).toBe(true);
+  });
+
+  it('ignores case and surrounding spaces', () => {
+    expect(
+      isSameCoverRecord(
+        track({ album: ' grandes éxitos ', artist: 'ARTISTA A' }),
+        track({ album: 'Grandes Éxitos', artist: 'Artista A' })
+      )
+    ).toBe(true);
+  });
+
+  it('keeps two albums of one artist apart', () => {
+    expect(isSameCoverRecord(track(), track({ album: 'Otro Disco' }))).toBe(false);
+  });
+});

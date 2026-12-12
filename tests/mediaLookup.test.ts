@@ -2,9 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTrackCacheKey,
+  getCachedCover,
   isGenericAlbum,
   isGenericArtist,
   sanitizeSearchText,
+  saveCachedCover,
   searchOnlineCoverArt,
 } from '../src/services/mediaLookup';
 
@@ -37,6 +39,27 @@ describe('buildTrackCacheKey', () => {
   it('normalizes artist and title', () => {
     expect(buildTrackCacheKey('Kenji Sato', 'Tokyo Overcast (Official)')).toBe(
       'kenji sato::tokyo overcast'
+    );
+  });
+});
+
+describe('cover cache', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('does not answer one artist with another artist\'s album cover', () => {
+    saveCachedCover('Artista A', 'Tema A', 'https://covers.test/a.jpg', 'Grandes Éxitos');
+    expect(getCachedCover('Artista B', 'Tema B', 'Grandes Éxitos')).toBeUndefined();
+    expect(getCachedCover('Artista A', 'Tema A', 'Grandes Éxitos')).toBe(
+      'https://covers.test/a.jpg'
+    );
+  });
+
+  it('shares the cover between tracks of one album artist', () => {
+    saveCachedCover('Artista A', 'Tema A', 'https://covers.test/a.jpg', 'Disco', 'La Banda');
+    expect(getCachedCover('Artista B', 'Tema B', 'Disco', 'La Banda')).toBe(
+      'https://covers.test/a.jpg'
     );
   });
 });
@@ -79,6 +102,27 @@ describe('searchOnlineCoverArt', () => {
       excludeUrls: ['https://itunes.example/wrong/600x600bb.jpg'],
     });
     expect(result?.coverUrl).toBe('https://itunes.example/right/600x600bb.jpg');
+  });
+
+  it('searches the album under its album artist', async () => {
+    const fetchMock = vi.fn(
+      async (_url: RequestInfo | URL) =>
+        ({
+          ok: true,
+          url: 'https://itunes.example/search',
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ results: [] }),
+        }) as unknown as Response
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await searchOnlineCoverArt({
+      title: 'Tema',
+      artist: 'Artista de la pista',
+      album: 'Grandes Éxitos',
+      albumArtist: 'La Banda',
+    });
+    const first = decodeURIComponent(String(fetchMock.mock.calls[0][0]));
+    expect(first).toContain('La Banda Grandes Éxitos');
   });
 
   it('returns null when every candidate is the excluded one', async () => {

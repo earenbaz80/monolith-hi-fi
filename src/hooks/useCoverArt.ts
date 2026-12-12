@@ -10,6 +10,7 @@ import {
 } from '../services/mediaLookup';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
 import { persistCoverBlob } from '../services/coverStore';
+import { isSameCoverRecord } from '../utils/coverRecord';
 
 export interface CoverArtOptions {
   tracks: Track[];
@@ -28,23 +29,23 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
 
   /**
    * Applies a resolved cover URL to the target track and to the tracks of the
-   * same album that still have none, keeping the bytes for the local ones.
+   * same record that still have none, keeping the bytes for the local ones.
    *
-   * `replace` is the correction path: the picture on screen is the wrong one, so
-   * the target and every track of the album still showing that same picture get
-   * the new art and the new bytes.
+   * A record is its album plus the artist that owns it: on a compilation the
+   * track artists differ, so one artist's picture never lands on another's
+   * songs. `replace` is the correction path: the target and every track of the
+   * record still showing that same picture get the new art and the new bytes.
    */
   const applyCover = useCallback(
     (trackToFetch: Track, coverUrl: string, options?: { replace?: boolean }) => {
       const replace = options?.replace === true;
       setTracks((prev) =>
         prev.map((trk) => {
-          const sameAlbum =
-            !isGenericAlbum(trackToFetch.album) &&
-            trk.album.toLowerCase() === trackToFetch.album.toLowerCase();
+          const sameRecord =
+            !isGenericAlbum(trackToFetch.album) && isSameCoverRecord(trackToFetch, trk);
           const matched =
             trk.id === trackToFetch.id ||
-            (sameAlbum && (replace ? trk.coverUrl === trackToFetch.coverUrl : !trk.coverUrl));
+            (sameRecord && (replace ? trk.coverUrl === trackToFetch.coverUrl : !trk.coverUrl));
           if (!matched) return trk;
           // A blob: URL is this session's picture: revoking it before the swap
           // drops the object instead of leaking it.
@@ -88,7 +89,8 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
         const cached = getCachedCover(
           trackToFetch.artist,
           trackToFetch.title,
-          trackToFetch.album
+          trackToFetch.album,
+          trackToFetch.albumArtist
         );
         if (!replace && cached) {
           applyCover(trackToFetch, cached);
@@ -109,6 +111,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
           title: trackToFetch.title,
           artist: trackToFetch.artist,
           album: trackToFetch.album,
+          albumArtist: trackToFetch.albumArtist,
           excludeUrls,
         });
 
@@ -117,7 +120,8 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
             trackToFetch.artist,
             trackToFetch.title,
             result.coverUrl,
-            trackToFetch.album
+            trackToFetch.album,
+            trackToFetch.albumArtist
           );
           applyCover(trackToFetch, result.coverUrl, { replace });
           return true;
