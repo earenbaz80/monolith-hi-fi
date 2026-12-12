@@ -1414,7 +1414,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   const count = group.trackIds.length;
                   const subtitle =
                     viewMode === 'albums'
-                      ? group.artist || t.lib.unknownArtist
+                      ? group.artist ||
+                        (group.variousArtists ? t.lib.variousArtists : t.lib.unknownArtist)
                       : `${count} ${count === 1 ? t.lib.trackSingle : t.lib.trackPlural}`;
                   return (
                 <button

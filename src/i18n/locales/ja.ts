@@ -141,6 +141,7 @@ const ja: Translations = {
       viewFolders: 'フォルダー',
       unknownAlbum: '不明なアルバム',
       unknownArtist: '不明なアーティスト',
+      variousArtists: '複数のアーティスト',
       unknownGenre: '不明なジャンル',
       unknownFolder: 'フォルダーなし',
       queueTitle: '再生キュー',

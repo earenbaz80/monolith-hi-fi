@@ -141,6 +141,7 @@ const ar: Translations = {
       viewFolders: 'المجلدات',
       unknownAlbum: 'ألبوم غير معروف',
       unknownArtist: 'فنان غير معروف',
+      variousArtists: 'فنانون متنوعون',
       unknownGenre: 'نوع غير معروف',
       unknownFolder: 'بدون مجلد',
       queueTitle: 'قائمة التشغيل',

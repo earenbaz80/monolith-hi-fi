@@ -141,6 +141,7 @@ const ru: Translations = {
       viewFolders: 'Папки',
       unknownAlbum: 'Неизвестный альбом',
       unknownArtist: 'Неизвестный исполнитель',
+      variousArtists: 'Разные исполнители',
       unknownGenre: 'Неизвестный жанр',
       unknownFolder: 'Без папки',
       queueTitle: 'Очередь воспроизведения',

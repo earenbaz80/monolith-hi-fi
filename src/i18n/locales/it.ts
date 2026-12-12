@@ -141,6 +141,7 @@ const it: Translations = {
       viewFolders: 'Cartelle',
       unknownAlbum: 'Album sconosciuto',
       unknownArtist: 'Artista sconosciuto',
+      variousArtists: 'Artisti vari',
       unknownGenre: 'Genere sconosciuto',
       unknownFolder: 'Nessuna cartella',
       queueTitle: 'Coda di riproduzione',

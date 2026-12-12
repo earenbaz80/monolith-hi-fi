@@ -216,6 +216,8 @@ export interface Translations {
     viewFolders: string;
     unknownAlbum: string;
     unknownArtist: string;
+    /** Album card whose tracks name different artists and carry no album artist. */
+    variousArtists: string;
     unknownGenre: string;
     unknownFolder: string;
     queueTitle: string;

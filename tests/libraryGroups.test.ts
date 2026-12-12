@@ -11,6 +11,7 @@ interface GroupableTrack {
   id: string;
   artist: string;
   album: string;
+  albumArtist?: string;
   genre: string;
   coverUrl?: string;
   relativePath?: string;
@@ -62,6 +63,71 @@ describe('groupTracksByAlbum', () => {
     const [group] = groupTracksByAlbum([track({ album: '' })]);
     expect(group.name).toBe('');
     expect(group.artist).toBe('Artista');
+  });
+
+  it('keeps a compilation on one card through its album artist', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Grandes Éxitos', artist: 'Uno', albumArtist: 'Varios' }),
+      track({ id: 'b', album: 'Grandes Éxitos', artist: 'Dos', albumArtist: 'Varios' }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].trackIds).toEqual(['a', 'b']);
+    expect(groups[0].artist).toBe('Varios');
+  });
+
+  it('keeps a compilation on one card through its folder when the tag is missing', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Grandes Éxitos', artist: 'Uno', relativePath: 'Grandes/a.mp3' }),
+      track({ id: 'b', album: 'Grandes Éxitos', artist: 'Dos', relativePath: 'Grandes/b.mp3' }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].artist).toBe('');
+    expect(groups[0].variousArtists).toBe(true);
+  });
+
+  it('keeps a compilation folder on one card when each track names another album artist', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Grandes Éxitos', artist: 'Uno', albumArtist: 'Uno', relativePath: 'Grandes/a.mp3' }),
+      track({ id: 'b', album: 'Grandes Éxitos', artist: 'Dos', albumArtist: 'Dos', relativePath: 'Grandes/b.mp3' }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].trackIds).toEqual(['a', 'b']);
+    expect(groups[0].variousArtists).toBe(true);
+  });
+
+  it('joins a track without the tag to the one album artist its album names', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Grandes Éxitos', artist: 'Uno', albumArtist: 'Varios' }),
+      track({ id: 'b', album: 'Grandes Éxitos', artist: 'Dos' }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].artist).toBe('Varios');
+    expect(groups[0].trackIds).toEqual(['a', 'b']);
+  });
+
+  it('does not call a record of one artist various artists', () => {
+    const [group] = groupTracksByAlbum([
+      track({ id: 'a', album: 'Disco', artist: 'Uno' }),
+      track({ id: 'b', album: 'Disco', artist: 'Uno' }),
+    ]);
+    expect(group.artist).toBe('Uno');
+    expect(group.variousArtists).toBe(false);
+  });
+
+  it('does not merge the same album from two folders without an album artist', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Disco', relativePath: 'Uno/a.mp3' }),
+      track({ id: 'b', album: 'Disco', relativePath: 'Dos/b.mp3' }),
+    ]);
+    expect(groups).toHaveLength(2);
+  });
+
+  it('lets the album artist join two folders of the same record', () => {
+    const groups = groupTracksByAlbum([
+      track({ id: 'a', album: 'Disco', albumArtist: 'Varios', relativePath: 'Uno/a.mp3' }),
+      track({ id: 'b', album: 'Disco', albumArtist: 'Varios', relativePath: 'Dos/b.mp3' }),
+    ]);
+    expect(groups).toHaveLength(1);
   });
 });
 

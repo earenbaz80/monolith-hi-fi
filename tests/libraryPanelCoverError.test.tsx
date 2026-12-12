@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LibraryPanel } from '../src/components/LibraryPanel';
 import type { Track } from '../src/types/audio';
@@ -28,10 +28,10 @@ const noop = () => {};
  * the row, which is the same 10px line the format lived in, so the height of the
  * row does not move when the notice appears.
  */
-function renderPanel(coverErrors: Record<string, string>) {
+function renderPanel(coverErrors: Record<string, string>, tracks: Track[] = [track]) {
   return render(
     <LibraryPanel
-      tracks={[track]}
+      tracks={tracks}
       playlists={[]}
       activePlaylistId="all"
       savedPlaylistId={null}
@@ -92,5 +92,21 @@ describe('library row cover failure', () => {
     renderPanel({});
     expect(screen.getByText('FLAC 48 kHz')).toBeTruthy();
     expect(screen.queryByText('No other cover found for this album')).toBeNull();
+  });
+});
+
+describe('album card subtitle', () => {
+  afterEach(cleanup);
+
+  it('names a record of mixed artists "Various artists"', () => {
+    // Same folder and album, different track artists: a compilation.
+    renderPanel({}, [
+      { ...track, relativePath: 'Recopilatorio/01.flac' },
+      { ...track, id: 'track-2', artist: 'OTHER ARTIST', relativePath: 'Recopilatorio/02.flac' },
+    ]);
+    // Second tab is Albums; the panel has no provider, so the strings are English.
+    fireEvent.click(screen.getAllByRole('tab')[1]);
+    expect(screen.getByText('Various artists')).toBeTruthy();
+    expect(screen.queryByText('Unknown artist')).toBeNull();
   });
 });

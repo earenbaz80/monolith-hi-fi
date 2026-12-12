@@ -23,6 +23,8 @@ export interface LibraryGroup {
   name: string;
   /** Artist of the first track, shown under an album card. */
   artist: string;
+  /** Album whose tracks name different artists and carry no album artist. */
+  variousArtists?: boolean;
   /** Art of the first member that has one; a genre card keeps its first track's. */
   coverUrl?: string;
   trackIds: string[];
@@ -33,8 +35,15 @@ const collator = (a: string, b: string) =>
 
 type GroupableTrack = Pick<
   Track,
-  'id' | 'artist' | 'album' | 'genre' | 'coverUrl' | 'relativePath'
+  'id' | 'artist' | 'album' | 'albumArtist' | 'genre' | 'coverUrl' | 'relativePath'
 >;
+
+/** Folder that holds a track: the part of its path before the file name. */
+function folderOf(track: GroupableTrack): string {
+  const path = track.relativePath?.replace(/\\/g, '/').trim() ?? '';
+  const cut = path.lastIndexOf('/');
+  return cut > 0 ? path.slice(0, cut) : '';
+}
 
 function build(
   tracks: readonly GroupableTrack[],
@@ -61,14 +70,58 @@ function build(
 }
 
 /**
- * Albums are grouped by name and artist: two artists can name a record the
- * same way, and the grid must not merge their tracks.
+ * One card per record.
+ *
+ * The album artist says which record a track belongs to and joins a record
+ * that lives in more than one folder. It is trusted only when the whole album
+ * names one: some taggers write the track artist there, and trusting that
+ * would split a compilation into as many cards as artists. In that case the
+ * folder the files share decides, so the compilation stays one card. Only a
+ * track with neither falls back to its own artist.
  */
 export function groupTracksByAlbum(tracks: readonly GroupableTrack[]): LibraryGroup[] {
-  return build(tracks, (track) => ({
-    key: `${normalizeSearchText(track.artist)}\u0000${normalizeSearchText(track.album)}`,
-    name: track.album,
-  }));
+  // One album artist per album name, and only when every track agrees.
+  const albumArtists = new Map<string, Set<string>>();
+  for (const track of tracks) {
+    const albumArtist = track.albumArtist?.trim();
+    if (!albumArtist) continue;
+    const albumKey = normalizeSearchText(track.album.trim());
+    const named = albumArtists.get(albumKey) ?? new Set<string>();
+    named.add(albumArtist);
+    albumArtists.set(albumKey, named);
+  }
+
+  const groups = new Map<string, LibraryGroup & { artists: Set<string> }>();
+  for (const track of tracks) {
+    const albumKey = normalizeSearchText(track.album.trim());
+    const named = albumArtists.get(albumKey);
+    const albumArtist = named?.size === 1 ? [...named][0] : '';
+    const folder = folderOf(track);
+    const owner = albumArtist
+      ? `artist:${normalizeSearchText(albumArtist)}`
+      : folder
+        ? `folder:${normalizeSearchText(folder)}`
+        : `artist:${normalizeSearchText(track.artist)}`;
+    const key = `${albumKey}\u0000${owner}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, name: track.album, artist: albumArtist, trackIds: [], artists: new Set() };
+      groups.set(key, group);
+    }
+    group.artists.add(track.artist.trim());
+    if (!group.coverUrl && track.coverUrl) group.coverUrl = track.coverUrl;
+    group.trackIds.push(track.id);
+  }
+  return [...groups.values()]
+    .map(({ artists, ...group }) => ({
+      ...group,
+      // A record with mixed artists and no album artist tag leaves the subtitle
+      // empty and flags itself, so the view can say "Various artists" instead of
+      // calling the record unknown.
+      artist: group.artist || (artists.size === 1 ? [...artists][0] : ''),
+      variousArtists: !group.artist && artists.size > 1,
+    }))
+    .sort((a, b) => collator(a.name, b.name) || collator(a.artist, b.artist));
 }
 
 export function groupTracksByArtist(tracks: readonly GroupableTrack[]): LibraryGroup[] {
@@ -89,9 +142,7 @@ export function groupTracksByGenre(tracks: readonly GroupableTrack[]): LibraryGr
 
 export function groupTracksByFolder(tracks: readonly GroupableTrack[]): LibraryGroup[] {
   return build(tracks, (track) => {
-    const path = track.relativePath?.replace(/\\/g, '/').trim() ?? '';
-    const cut = path.lastIndexOf('/');
-    const folder = cut > 0 ? path.slice(0, cut) : '';
+    const folder = folderOf(track);
     return { key: folder || '\u0000', name: folder };
   });
 }

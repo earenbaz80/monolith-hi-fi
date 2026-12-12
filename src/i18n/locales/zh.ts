@@ -141,6 +141,7 @@ const zh: Translations = {
       viewFolders: '文件夹',
       unknownAlbum: '未知专辑',
       unknownArtist: '未知艺术家',
+      variousArtists: '多位艺术家',
       unknownGenre: '未知流派',
       unknownFolder: '无文件夹',
       queueTitle: '播放队列',

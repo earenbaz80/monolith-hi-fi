@@ -141,6 +141,7 @@ const pt: Translations = {
       viewFolders: 'Pastas',
       unknownAlbum: 'Álbum desconhecido',
       unknownArtist: 'Artista desconhecido',
+      variousArtists: 'Vários artistas',
       unknownGenre: 'Gênero desconhecido',
       unknownFolder: 'Sem pasta',
       queueTitle: 'Fila de reprodução',

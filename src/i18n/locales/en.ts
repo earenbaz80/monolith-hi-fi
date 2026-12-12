@@ -141,6 +141,7 @@ const en: Translations = {
       viewFolders: 'Folders',
       unknownAlbum: 'Unknown album',
       unknownArtist: 'Unknown artist',
+      variousArtists: 'Various artists',
       unknownGenre: 'Unknown genre',
       unknownFolder: 'No folder',
       queueTitle: 'Playback queue',

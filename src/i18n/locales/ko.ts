@@ -141,6 +141,7 @@ const ko: Translations = {
       viewFolders: '폴더',
       unknownAlbum: '알 수 없는 앨범',
       unknownArtist: '알 수 없는 아티스트',
+      variousArtists: '여러 아티스트',
       unknownGenre: '알 수 없는 장르',
       unknownFolder: '폴더 없음',
       queueTitle: '재생 대기열',

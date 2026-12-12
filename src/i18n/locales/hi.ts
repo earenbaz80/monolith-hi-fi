@@ -141,6 +141,7 @@ const hi: Translations = {
       viewFolders: 'फ़ोल्डर',
       unknownAlbum: 'अज्ञात एल्बम',
       unknownArtist: 'अज्ञात कलाकार',
+      variousArtists: 'विभिन्न कलाकार',
       unknownGenre: 'अज्ञात शैली',
       unknownFolder: 'कोई फ़ोल्डर नहीं',
       queueTitle: 'प्लेबैक कतार',

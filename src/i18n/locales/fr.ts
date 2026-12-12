@@ -141,6 +141,7 @@ const fr: Translations = {
       viewFolders: 'Dossiers',
       unknownAlbum: 'Album inconnu',
       unknownArtist: 'Artiste inconnu',
+      variousArtists: 'Artistes divers',
       unknownGenre: 'Genre inconnu',
       unknownFolder: 'Sans dossier',
       queueTitle: 'File d\'attente',
