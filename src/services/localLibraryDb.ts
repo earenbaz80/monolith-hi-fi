@@ -1,5 +1,5 @@
 import { Track } from '../types/audio';
-import { keepPendingGenre } from '../utils/legacyGenre';
+import { keepPendingGenre, keepPendingGenreRow } from '../utils/legacyGenre';
 
 const DB_NAME = 'monolith-hifi-library';
 const DB_VERSION = 3;
@@ -86,7 +86,14 @@ export async function saveLocalTrack(record: PersistedLocalTrackRecord): Promise
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      store.put(record);
+      // A whole-row write can land on a row that still waits for its genre
+      // (a restored backup, a re-imported file). The stored row is read first
+      // so the marker survives the replacement.
+      const getReq = store.get(record.id);
+      getReq.onsuccess = () => {
+        const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+        store.put(keepPendingGenreRow(existing, record));
+      };
       tx.oncomplete = () => {
         db.close();
         resolve(true);
@@ -121,7 +128,13 @@ export async function saveLocalTracksBatch(
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      for (const record of records) store.put(record);
+      for (const record of records) {
+        const getReq = store.get(record.id);
+        getReq.onsuccess = () => {
+          const existing = getReq.result as PersistedLocalTrackRecord | undefined;
+          store.put(keepPendingGenreRow(existing, record));
+        };
+      }
       tx.oncomplete = () => {
         db.close();
         resolve(true);

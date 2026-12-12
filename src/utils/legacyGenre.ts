@@ -11,6 +11,29 @@ export interface GenrePatchFields {
   tagStatus?: 0 | 1;
 }
 
+/** The part of a stored row that says whether it still waits for its genre. */
+export interface PendingGenreRow {
+  track: { genre?: string; tagStatus?: 0 | 1 };
+}
+
+/**
+ * The row to store when a write replaces the whole row (a saved track, a
+ * restored backup).
+ *
+ * A patch is not the only way to lose the marker: writing the row itself does
+ * it too, and that write carries whatever genre the caller had — often none.
+ * The stored row is the only thing that knows it was waiting, so the marker is
+ * carried over here, the same way a patch keeps it.
+ */
+export function keepPendingGenreRow<R extends PendingGenreRow>(
+  stored: PendingGenreRow | undefined,
+  incoming: R
+): R {
+  if (!stored) return incoming;
+  const track = keepPendingGenre(stored.track, incoming.track, false);
+  return track === incoming.track ? incoming : { ...incoming, track };
+}
+
 /**
  * Keeps a row that waits for its genre waiting.
  *
