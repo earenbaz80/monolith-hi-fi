@@ -903,12 +903,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     scroll mask cut them at both ends, so the album takes the
                     free width and ends in an ellipsis. */}
                 <AutoScrollText text={track.album} truncate className="min-w-0 flex-1" />
-                <span aria-hidden="true" className="shrink-0">
-                  ·
-                </span>
-                <span className="shrink-0 max-w-[42%] truncate" title={track.genre}>
-                  {track.genre}
-                </span>
+                {track.genre && (
+                  <>
+                    <span aria-hidden="true" className="shrink-0">
+                      ·
+                    </span>
+                    <span className="shrink-0 max-w-[42%] truncate" title={track.genre}>
+                      {track.genre}
+                    </span>
+                  </>
+                )}
                 {/* The favourite lives on the identity block, next to the album
                     and the genre: it is a note about this song, not part of the
                     transport, so it does not take a key in the deck's own row.

@@ -42,6 +42,7 @@ export interface BackupTrack {
   title: string;
   artist: string;
   album: string;
+  albumArtist?: string;
   genre: string;
   duration: number;
   format: string;
@@ -115,6 +116,7 @@ export function toBackupTrack(track: Track): BackupTrack | null {
     title: track.title,
     artist: track.artist,
     album: track.album,
+    albumArtist: track.albumArtist,
     genre: track.genre,
     duration: track.duration,
     format: track.format,
@@ -190,6 +192,7 @@ function readBackupTrack(raw: unknown): BackupTrack | null {
     title: str(raw.title, id),
     artist: str(raw.artist),
     album: str(raw.album),
+    albumArtist: str(raw.albumArtist) || undefined,
     genre: str(raw.genre),
     duration: optionalNumber(raw.duration) ?? 0,
     format: str(raw.format),

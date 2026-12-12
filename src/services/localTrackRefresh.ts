@@ -21,6 +21,8 @@ export interface RefreshedTrackMetadata {
   title?: string;
   artist?: string;
   album?: string;
+  albumArtist?: string;
+  genre?: string;
 }
 
 export async function readRefreshedTrackMetadata(params: {
@@ -52,9 +54,13 @@ export async function readRefreshedTrackMetadata(params: {
   const title = meta?.title || parsedName.title;
   const artist = meta?.artist || parsedName.artist;
   const album = meta?.album;
+  const albumArtist = meta?.albumArtist?.trim();
+  const genre = meta?.genre?.trim();
   if (title) fields.title = title.toUpperCase();
   if (artist) fields.artist = artist.toUpperCase();
   if (album) fields.album = album.toUpperCase();
+  if (albumArtist) fields.albumArtist = albumArtist.toUpperCase();
+  if (genre) fields.genre = genre;
 
   return fields;
 }

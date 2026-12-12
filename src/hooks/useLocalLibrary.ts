@@ -105,6 +105,8 @@ import {
   extractAudioMetadata,
   id3TagSpan,
   parseFilenameArtistTitle,
+  parseFlacAlbumArtist,
+  parseFlacGenre,
   parseFlacTrackNo,
   parseId3Metadata,
   stripLrcTimestamps,
@@ -124,6 +126,13 @@ const CURRENT_TRACK_STORAGE_KEY = 'monolith-current-track-v1';
 const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
 const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
 const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
+
+/**
+ * Genre stamped on every imported row before the tag was read. A scan that
+ * matches one of those rows sends it back to the tag pass, so the card leaves
+ * the genre grid instead of naming a genre the file does not have.
+ */
+const LEGACY_LOCAL_GENRE = 'Local Hi-Res';
 
 /** Progress of a two-phase SAF scan, shown while it runs. */
 /** Rows written per batch while the listing registers files. */
@@ -222,6 +231,10 @@ export function useLocalLibrary({
 }: LocalLibraryOptions) {
   const { t } = useI18n();
   const knownFileSignaturesRef = useRef<Set<string>>(new Set());
+  // Set once the tag reader exists; the startup pass calls it through here.
+  const readSafTrackTagsRef = useRef<
+    ((folder: LibraryFolderRecord, track: Track, coverBudgetBytes: number) => Promise<SafTrackPromotion | null>) | null
+  >(null);
   const pendingLinkFolderIdRef = useRef<string | null>(null);
   const scanDirectoryHandleRef = useRef<
     ((folder: LibraryFolderRecord, requestPermissionIfPrompt: boolean) => Promise<boolean>) | null
@@ -375,6 +388,10 @@ export function useLocalLibrary({
         return;
       }
 
+      // Rows the migration below clears: their tags are reread once the folders
+      // are loaded, so their real genre comes back without a scan.
+      const legacyGenreTracks: Track[] = [];
+
       if (restored.length > 0) {
         restored.forEach((trk) => {
           if (trk.fileSignature) {
@@ -400,6 +417,38 @@ export function useLocalLibrary({
             })),
           ];
         });
+
+        // Rows imported before the genre was read carry the old fixed genre.
+        // Clear it once, in batches, so the genre grid stops showing a card the
+        // files never named; a SAF row also goes back to the tag pass, which
+        // fills the real genre on the next scan.
+        const legacyGenre = restored.filter((trk) => trk.genre === LEGACY_LOCAL_GENRE);
+        legacyGenreTracks.push(...legacyGenre);
+        if (legacyGenre.length > 0) {
+          const cleared = new Map(
+            legacyGenre.map((trk) => [
+              trk.id,
+              trk.nativeDocumentId ? { genre: '', tagStatus: 0 as const } : { genre: '' },
+            ])
+          );
+          setTracks((prev) =>
+            prev.map((trk) => {
+              const patch = cleared.get(trk.id);
+              return patch ? { ...trk, ...patch } : trk;
+            })
+          );
+          void (async () => {
+            for (let index = 0; index < legacyGenre.length; index += 200) {
+              if (cancelled) return;
+              await updateLocalTrackMetadataBatch(
+                legacyGenre.slice(index, index + 200).map((trk) => ({
+                  id: trk.id,
+                  patch: cleared.get(trk.id) ?? { genre: '' },
+                }))
+              );
+            }
+          })();
+        }
 
         // Tracks whose cover was cached only as a remote URL (from before the
         // blob cache existed) get their bytes pulled once so the library still
@@ -428,6 +477,50 @@ export function useLocalLibrary({
       const savedFolders = await loadLibraryFolders();
       if (cancelled) return;
       setLibraryFolders(savedFolders);
+
+      // The rows cleared above carry no genre now. Empty is honest, but it
+      // leaves the genre grid with one card for the whole library, so the
+      // files that still exist are read again in the background: only their
+      // tags, no art, a few at a time, and nothing when the app is gone.
+      const readTags = readSafTrackTagsRef.current;
+      const legacySafTracks = legacyGenreTracks.filter((trk) => trk.nativeDocumentId);
+      if (readTags && legacySafTracks.length > 0 && safFolderAvailable()) {
+        void (async () => {
+          const foldersById = new Map(savedFolders.map((entry) => [entry.id, entry]));
+          let batch: SafTrackPromotion[] = [];
+          const flush = async (): Promise<void> => {
+            if (batch.length === 0) return;
+            const done = batch;
+            batch = [];
+            await updateLocalTrackMetadataBatch(
+              done.map((promotion) => ({ id: promotion.id, patch: promotion.patch }))
+            );
+            const byId = new Map(done.map((promotion) => [promotion.id, promotion]));
+            setTracks((prev) =>
+              prev.map((trk) => {
+                const promotion = byId.get(trk.id);
+                return promotion ? { ...trk, ...promotion.patch } : trk;
+              })
+            );
+          };
+          await runWithConcurrency({
+            items: legacySafTracks,
+            concurrency: Math.min(legacySafTracks.length, 4),
+            run: async (trk) => {
+              if (cancelled) return;
+              const folder = trk.sourceFolderId ? foldersById.get(trk.sourceFolderId) : undefined;
+              if (!folder?.nativeTreeUri) return;
+              await yieldToBackground();
+              // A zero budget keeps every picture out of this pass.
+              const promotion = await readTags(folder, trk, 0);
+              if (!promotion) return;
+              batch.push(promotion);
+              if (batch.length >= SAF_PROMOTE_BATCH) await flush();
+            },
+          });
+          if (!cancelled) await flush();
+        })();
+      }
 
       // Tracks imported from a linked folder keep no audio copy: reattach them
       // to their files while the stored handle still has read permission.
@@ -774,8 +867,11 @@ export function useLocalLibrary({
                   const title = (meta.title || parsedName.title).toUpperCase();
                   const artist = (meta.artist || parsedName.artist || 'ARCHIVO LOCAL').toUpperCase();
                   const album = (meta.album || options?.folderName || 'MEMORIA ANDROID').toUpperCase();
+                  const albumArtist = meta.albumArtist?.trim().toUpperCase() || undefined;
 
-                  const cachedCover = !meta.coverUrl ? getCachedCover(artist, title, album) : undefined;
+                  const cachedCover = !meta.coverUrl
+                    ? getCachedCover(artist, title, album, albumArtist)
+                    : undefined;
                   const coverUrl = meta.coverUrl ?? cachedCover;
                   const coverSource = meta.coverUrl ? 'local' : cachedCover ? 'online' : undefined;
 
@@ -804,6 +900,7 @@ export function useLocalLibrary({
                     title,
                     artist,
                     album,
+                    albumArtist,
                     trackNo: meta.trackNo,
                     duration: dur,
                     durationEstimated: hasDuration ? undefined : true,
@@ -811,7 +908,7 @@ export function useLocalLibrary({
                     sampleRate: sampleRateLabel,
                     bitDepth: bitDepthLabel,
                     sourceSampleRate: nativeRate ?? undefined,
-                    genre: 'Local Hi-Res',
+                    genre: meta.genre?.trim() || '',
                     notes: `Archivo local importado (${file.name}). Procesado en tiempo real a través de la cadena Biquad DSP y limitador suave.`,
                     coverSource,
                     lyrics,
@@ -1255,7 +1352,9 @@ export function useLocalLibrary({
         format: detectAudioFormat(entry.name),
         sampleRate: '—',
         bitDepth: '—',
-        genre: 'Local Hi-Res',
+        // Tags come in the second phase; an empty genre keeps the grid honest
+        // until then. The old fixed genre filled it with a fake card.
+        genre: '',
         notes: `Archivo local importado (${entry.name}).`,
         sourceType: 'file',
         fileSignature: safEntrySignature(entry),
@@ -1295,6 +1394,12 @@ export function useLocalLibrary({
         // Bytes straight into the parsers: a File here would be stored in
         // blob_storage, one per track, and that is what killed the renderer.
         const meta = parseId3Metadata(head.bytes, { maxCoverBytes: coverBudgetBytes });
+        // FLAC carries no ID3 frames: its genre and album artist are Vorbis
+        // comments.
+        const flacGenre = meta.genre ? undefined : parseFlacGenre(head.bytes).genre;
+        const flacAlbumArtist = meta.albumArtist
+          ? undefined
+          : parseFlacAlbumArtist(head.bytes).albumArtist;
         const formatInfo = parseAudioFormatHeader(head.bytes);
         // The header decides the container and its depth; the platform reader
         // covers what a header may not carry (a FLAC without ID3, an Ogg).
@@ -1318,6 +1423,11 @@ export function useLocalLibrary({
           artist: (meta.artist || head.tags.artist || track.artist).toUpperCase(),
           album: (meta.album || head.tags.album || track.album).toUpperCase(),
           trackNo: meta.trackNo ?? track.trackNo,
+          albumArtist:
+            meta.albumArtist?.trim().toUpperCase() ||
+            flacAlbumArtist?.toUpperCase() ||
+            track.albumArtist,
+          genre: meta.genre?.trim() || flacGenre || (track.genre === LEGACY_LOCAL_GENRE ? '' : track.genre),
           duration: duration > 0 ? duration : track.duration || 180,
           durationEstimated: duration > 0 ? undefined : true,
           format: nativeFormat?.format ?? track.format,
@@ -1350,6 +1460,9 @@ export function useLocalLibrary({
     },
     []
   );
+  // The startup pass runs from an effect declared above, so it reaches the
+  // reader through this ref instead of a dependency that would re-run it.
+  readSafTrackTagsRef.current = readSafTrackTags;
 
   /**
    * Detail view of one SAF track, read on demand: after a restart the library
@@ -1497,7 +1610,7 @@ export function useLocalLibrary({
         }
 
         const pending = [
-          ...known.filter((trk) => trk.tagStatus !== 1),
+          ...known.filter((trk) => trk.tagStatus !== 1 || trk.genre === LEGACY_LOCAL_GENRE),
           ...created,
         ];
         if (pending.length > 0) {

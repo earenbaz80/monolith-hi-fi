@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  extractAudioMetadata,
   id3TagSpan,
   parseFilenameArtistTitle,
+  parseFlacAlbumArtist,
+  parseFlacGenre,
   parseFlacTrackNo,
   parseId3Metadata,
   parseLrcLyrics,
@@ -164,6 +167,11 @@ function flac(blocks: number[][]): Uint8Array {
 
 const STREAMINFO = new Array(34).fill(0);
 
+/** A File of these bytes: the Blob typings take an ArrayBuffer, not a view. */
+function fileOf(bytes: Uint8Array, name: string): File {
+  return new File([bytes.slice().buffer as ArrayBuffer], name);
+}
+
 describe('parseFlacTrackNo', () => {
   it('reads TRACKNUMBER out of the VORBIS_COMMENT block', () => {
     const bytes = flac([
@@ -220,6 +228,94 @@ describe('parseFlacTrackNo', () => {
     expect(parseFlacTrackNo(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0]))).toEqual({
       cut: false,
     });
+  });
+});
+
+describe('parseId3Metadata TCON', () => {
+  it('keeps the genre the tag states', () => {
+    const bytes = id3v23([{ id: 'TCON', text: 'Ambient Techno' }]);
+    expect(parseId3Metadata(bytes).genre).toBe('Ambient Techno');
+  });
+
+  it('leaves the genre out when the tag carries none', () => {
+    expect(parseId3Metadata(id3v23([{ id: 'TIT2', text: 'Higher' }])).genre).toBeUndefined();
+  });
+
+  it('reads the genre of a picked file, and nothing when it has no tag', async () => {
+    const tagged = fileOf(id3v23([{ id: 'TCON', text: 'Rock' }]), 'track.mp3');
+    await expect(extractAudioMetadata(tagged)).resolves.toMatchObject({ genre: 'Rock' });
+    const plain = fileOf(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0]), 'track.wav');
+    await expect(extractAudioMetadata(plain)).resolves.toEqual({});
+  });
+
+  it('reads the album artist the tag states', () => {
+    const bytes = id3v23([{ id: 'TPE2', text: 'Varios Artistas' }]);
+    expect(parseId3Metadata(bytes).albumArtist).toBe('Varios Artistas');
+  });
+
+  it('reads a FLAC genre through the same entry point', async () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['GENRE=Deep Dub']), true),
+    ]);
+    const file = fileOf(bytes, 'track.flac');
+    await expect(extractAudioMetadata(file)).resolves.toMatchObject({ genre: 'Deep Dub' });
+  });
+});
+
+describe('parseFlacGenre', () => {
+  it('reads GENRE out of the VORBIS_COMMENT block', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['GENRE=Deep Dub', 'TRACKNUMBER=7']), true),
+    ]);
+    expect(parseFlacGenre(bytes)).toEqual({ genre: 'Deep Dub', cut: false });
+  });
+
+  it('leaves the genre out when the comments carry none', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['ALBUM=Human Clay']), true),
+    ]);
+    expect(parseFlacGenre(bytes)).toEqual({ cut: false });
+  });
+
+  it('marks a head that ends before the comment block', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(6, new Array(200).fill(1)),
+      flacBlock(4, vorbisComment(['GENRE=Rock']), true),
+    ]);
+    expect(parseFlacGenre(bytes.slice(0, 120))).toEqual({ cut: true });
+  });
+});
+
+describe('parseFlacAlbumArtist', () => {
+  it('reads ALBUMARTIST out of the VORBIS_COMMENT block', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['ALBUMARTIST=Varios Artistas']), true),
+    ]);
+    expect(parseFlacAlbumArtist(bytes)).toEqual({
+      albumArtist: 'Varios Artistas',
+      cut: false,
+    });
+  });
+
+  it('also takes the key written with a space', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['ALBUM ARTIST=Coldplay']), true),
+    ]);
+    expect(parseFlacAlbumArtist(bytes).albumArtist).toBe('Coldplay');
+  });
+
+  it('leaves it out when the comments carry none', () => {
+    const bytes = flac([
+      flacBlock(0, STREAMINFO),
+      flacBlock(4, vorbisComment(['GENRE=Rock']), true),
+    ]);
+    expect(parseFlacAlbumArtist(bytes)).toEqual({ cut: false });
   });
 });
 

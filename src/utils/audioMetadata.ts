@@ -2,6 +2,10 @@ export interface ExtractedAudioMetadata {
   title?: string;
   artist?: string;
   album?: string;
+  /** `TPE2` / FLAC `ALBUMARTIST`: the artist the whole record belongs to. */
+  albumArtist?: string;
+  /** `TCON` / FLAC `GENRE` as the file states it; empty when it carries none. */
+  genre?: string;
   /** Track number on its disc, as the tags state it (`TRCK "7/16"` gives 7). */
   trackNo?: number;
   coverUrl?: string;
@@ -49,11 +53,12 @@ function readLe32(bytes: Uint8Array, at: number, end: number): number | null {
 }
 
 /** One VORBIS_COMMENT body: vendor string, field count, then the `NAME=value` fields. */
-function trackNoInVorbisComment(
+function vorbisCommentValue(
   bytes: Uint8Array,
   start: number,
-  end: number
-): number | undefined {
+  end: number,
+  name: string
+): string | undefined {
   const vendorLength = readLe32(bytes, start, end);
   if (vendorLength === null) return undefined;
   let offset = start + 4 + vendorLength;
@@ -72,24 +77,17 @@ function trackNoInVorbisComment(
     const separator = field.indexOf('=');
     if (separator <= 0) continue;
     // FLAC keys are case-insensitive by spec.
-    if (field.slice(0, separator).toUpperCase() !== 'TRACKNUMBER') continue;
-    return parseTrackNo(field.slice(separator + 1));
+    if (field.slice(0, separator).toUpperCase() !== name) continue;
+    return field.slice(separator + 1);
   }
   return undefined;
 }
 
-/**
- * `TRACKNUMBER` of a FLAC's VORBIS_COMMENT block, read from the head a tag pass
- * already holds.
- *
- * FLAC has no ID3: after the "fLaC" magic the file is a list of metadata
- * blocks, each announced by a four-byte header (last-block flag, type, 24-bit
- * length in big endian), and the comments are block type 4. The walk stops at
- * the end of the head, and `cut` says it did: that is the one case where the
- * number may sit further in, behind a picture block the head did not reach, and
- * the pass is worth a second, bigger read.
- */
-export function parseFlacTrackNo(bytes: Uint8Array): { trackNo?: number; cut: boolean } {
+/** One named field of a FLAC's VORBIS_COMMENT block, and whether the head cut it. */
+function readFlacVorbisField(
+  bytes: Uint8Array,
+  name: string
+): { value?: string; cut: boolean } {
   if (
     bytes.length < 8 ||
     bytes[0] !== 0x66 ||
@@ -110,8 +108,8 @@ export function parseFlacTrackNo(bytes: Uint8Array): { trackNo?: number; cut: bo
     const end = body + length;
 
     if (type === 4) {
-      const trackNo = trackNoInVorbisComment(bytes, body, Math.min(end, bytes.length));
-      if (trackNo !== undefined) return { trackNo, cut: false };
+      const value = vorbisCommentValue(bytes, body, Math.min(end, bytes.length), name);
+      if (value !== undefined) return { value, cut: false };
     }
 
     if (end > bytes.length) return { cut: true };
@@ -119,9 +117,45 @@ export function parseFlacTrackNo(bytes: Uint8Array): { trackNo?: number; cut: bo
     offset = end;
   }
 
+  return { cut: true };
+}
+
+/** `GENRE` of a FLAC's VORBIS_COMMENT block, read from the head a tag pass holds. */
+export function parseFlacGenre(bytes: Uint8Array): { genre?: string; cut: boolean } {
+  const { value, cut } = readFlacVorbisField(bytes, 'GENRE');
+  const genre = value?.trim();
+  return { genre: genre ? genre : undefined, cut };
+}
+
+/** `ALBUMARTIST` of a FLAC; some taggers write it with a space, so both count. */
+export function parseFlacAlbumArtist(bytes: Uint8Array): {
+  albumArtist?: string;
+  cut: boolean;
+} {
+  const tight = readFlacVorbisField(bytes, 'ALBUMARTIST');
+  const albumArtist = tight.value?.trim();
+  if (albumArtist) return { albumArtist, cut: tight.cut };
+  const spaced = readFlacVorbisField(bytes, 'ALBUM ARTIST');
+  const fallback = spaced.value?.trim();
+  return { albumArtist: fallback ? fallback : undefined, cut: spaced.cut };
+}
+
+/**
+ * `TRACKNUMBER` of a FLAC's VORBIS_COMMENT block, read from the head a tag pass
+ * already holds.
+ *
+ * FLAC has no ID3: after the "fLaC" magic the file is a list of metadata
+ * blocks, each announced by a four-byte header (last-block flag, type, 24-bit
+ * length in big endian), and the comments are block type 4. The walk stops at
+ * the end of the head, and `cut` says it did: that is the one case where the
+ * number may sit further in, behind a picture block the head did not reach, and
+ * the pass is worth a second, bigger read.
+ */
+export function parseFlacTrackNo(bytes: Uint8Array): { trackNo?: number; cut: boolean } {
+  const { value, cut } = readFlacVorbisField(bytes, 'TRACKNUMBER');
   // The list ran out of bytes inside a block header: the head ends in the
   // metadata, so a comment further in may still be there.
-  return { cut: true };
+  return { trackNo: value === undefined ? undefined : parseTrackNo(value), cut };
 }
 
 /**
@@ -303,7 +337,14 @@ export function parseId3Metadata(
       const start = offset + 10;
       const end = start + frameSize;
 
-      if (frameId === 'TIT2' || frameId === 'TPE1' || frameId === 'TALB' || frameId === 'TRCK') {
+      if (
+        frameId === 'TIT2' ||
+        frameId === 'TPE1' ||
+        frameId === 'TALB' ||
+        frameId === 'TRCK' ||
+        frameId === 'TCON' ||
+        frameId === 'TPE2'
+      ) {
         const encoding = bytes[start];
         const text = decodeId3Text(bytes.subarray(start + 1, end), encoding);
         if (text) {
@@ -311,6 +352,8 @@ export function parseId3Metadata(
           if (frameId === 'TPE1') result.artist = text;
           if (frameId === 'TALB') result.album = text;
           if (frameId === 'TRCK') result.trackNo = parseTrackNo(text);
+          if (frameId === 'TCON') result.genre = text;
+          if (frameId === 'TPE2') result.albumArtist = text;
         }
       } else if (frameId === 'USLT' && frameSize > 5) {
         const encoding = bytes[start];
@@ -363,7 +406,12 @@ export function parseId3Metadata(
 export async function extractAudioMetadata(file: File): Promise<ExtractedAudioMetadata> {
   try {
     const slice = await file.slice(0, 2 * 1024 * 1024).arrayBuffer();
-    return parseId3Metadata(new Uint8Array(slice));
+    const bytes = new Uint8Array(slice);
+    const meta = parseId3Metadata(bytes);
+    // FLAC has no ID3: its tags live in the VORBIS_COMMENT block.
+    if (!meta.genre) meta.genre = parseFlacGenre(bytes).genre;
+    if (!meta.albumArtist) meta.albumArtist = parseFlacAlbumArtist(bytes).albumArtist;
+    return meta;
   } catch {
     return {};
   }
