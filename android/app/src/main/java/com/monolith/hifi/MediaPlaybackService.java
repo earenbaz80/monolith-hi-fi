@@ -72,16 +72,39 @@ public class MediaPlaybackService extends Service {
   private Bitmap artwork;
 
   /**
+   * A call or a short prompt paused the music and will hand the sound back:
+   * the focus request stays registered, so the system can send the gain this
+   * player is waiting for.
+   */
+  private boolean waitingForFocusReturn;
+
+  /**
    * Another app took the sound (a call, a video, a game): the web layer pauses,
    * so the two players never mix. A duck request counts as a loss because the
    * focus request asks the system to pause instead of lowering the volume.
+   *
+   * The two losses are not the same: a transient one (a call, a prompt) comes
+   * back with a gain, and the pause this listener caused is undone then. A
+   * permanent one (a video, another player) does not: that sound is not coming
+   * back on its own, so nothing resumes when it ends.
    */
   private final AudioManager.OnAudioFocusChangeListener focusListener =
       focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
-            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+          hasFocus = false;
+          waitingForFocusReturn = false;
+          emit("pause", NO_SEEK);
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+          // Only a pause this loss caused is worth undoing: if the deck was
+          // already stopped, the gain comes back to a player the user paused.
+          waitingForFocusReturn = playing;
           hasFocus = false;
           emit("pause", NO_SEEK);
+        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN && waitingForFocusReturn) {
+          waitingForFocusReturn = false;
+          hasFocus = true;
+          emit("play", NO_SEEK);
         }
       };
 
@@ -208,6 +231,9 @@ public class MediaPlaybackService extends Service {
       artist = valueOrEmpty(intent.getStringExtra(EXTRA_ARTIST));
       album = valueOrEmpty(intent.getStringExtra(EXTRA_ALBUM));
       playing = intent.getBooleanExtra(EXTRA_PLAYING, false);
+      // A play from the user ends the wait: their own focus request decides from
+      // here, and a stale gain must not start the deck behind their back.
+      if (playing) waitingForFocusReturn = false;
       positionMs = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, 0L));
       durationMs = Math.max(0L, intent.getLongExtra(EXTRA_DURATION, 0L));
       artwork = decodeArtwork(intent.getStringExtra(EXTRA_ARTWORK));
@@ -263,7 +289,9 @@ public class MediaPlaybackService extends Service {
   private void applyState() {
     if (playing) {
       requestAudioFocus();
-    } else {
+    } else if (!waitingForFocusReturn) {
+      // Dropping the request here would also drop the gain that ends a call and
+      // hands the sound back, so a pause caused by the loss keeps it alive.
       abandonAudioFocus();
     }
 
