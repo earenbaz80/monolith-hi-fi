@@ -486,6 +486,36 @@ input[type="range"].hifi-slider::-webkit-slider-thumb:hover {
   filter: drop-shadow(0 3px 3px rgba(17, 19, 23, 0.3)) drop-shadow(0 8px 12px rgba(17, 19, 23, 0.2));
 }
 
+/*
+ * Optional plate behind the transport keys, chosen in Appearance. The bare deck
+ * stays the default, so nothing is painted unless the class is on the key: a
+ * translucent square or round plate, faint enough that the glyph still leads.
+ * The plate sits inside the key's own box, so the press tint follows its radius.
+ */
+.transport-frame {
+  background-color: rgba(17, 19, 23, 0.06);
+  border: 1px solid rgba(17, 19, 23, 0.08);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+:is(html.dark, html[data-theme="phosphor"], html[data-theme="amber"]) .transport-frame {
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* The chassis bevels every corner, so a square plate keeps a small radius and
+   reads as the deck's chamfered key. */
+.transport-frame-square {
+  border-radius: 14px;
+}
+
+/* Full radius plus bevel is a diamond: this plate has to ask for real corners. */
+.transport-frame-round {
+  border-radius: 9999px;
+  corner-shape: round;
+}
+
 /* Pressing pulls the glyph back down onto the deck: the ambient half of the
    shadow collapses and only the contact one stays. */
 .transport-key:active,

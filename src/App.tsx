@@ -65,6 +65,14 @@ import {
 import { isCapacitorNative, isElectron } from './utils/platform';
 import { isDarkTheme, loadStoredTheme, ThemeId } from './utils/theme';
 import { DEFAULT_WAVE_STYLE, parseWaveStyle, WaveStyle } from './utils/waveStyle';
+import {
+  loadStoredTransportFrame,
+  loadStoredTransportScale,
+  TRANSPORT_FRAME_STORAGE_KEY,
+  TRANSPORT_SCALE_STORAGE_KEY,
+  type TransportFrame,
+  type TransportScale,
+} from './utils/transportAppearance';
 import { FAVORITES_STORAGE_KEY, parseFavoriteIds, toggleFavoriteId } from './utils/favorites';
 import { spectrumNormalizationGain } from './utils/spectrumNormalization';
 
@@ -925,6 +933,33 @@ function MonolithApp() {
     }
   }, [waveStyle]);
 
+  // Transport appearance: one factor for the keys and one plate shape. Both
+  // default to the bare deck, so an install that never opens the setting looks
+  // exactly as it did before.
+  const [transportScale, setTransportScale] = useState<TransportScale>(
+    loadStoredTransportScale
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRANSPORT_SCALE_STORAGE_KEY, transportScale);
+    } catch {
+      // ignore storage errors
+    }
+  }, [transportScale]);
+
+  const [transportFrame, setTransportFrame] = useState<TransportFrame>(
+    loadStoredTransportFrame
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRANSPORT_FRAME_STORAGE_KEY, transportFrame);
+    } catch {
+      // ignore storage errors
+    }
+  }, [transportFrame]);
+
   // Favourites are ids, persisted the same way as the wave style: one small
   // list that only the deck and the library filter read.
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
@@ -1324,6 +1359,10 @@ function MonolithApp() {
       onSetTheme={setTheme}
       waveStyle={waveStyle}
       onSetWaveStyle={setWaveStyle}
+      transportScale={transportScale}
+      onSetTransportScale={setTransportScale}
+      transportFrame={transportFrame}
+      onSetTransportFrame={setTransportFrame}
       hapticFeedback={hapticFeedback}
       onToggleHapticFeedback={handleToggleHapticFeedback}
       statusBarVisible={statusBarVisible}
@@ -1525,6 +1564,8 @@ function MonolithApp() {
                       getSpectrumData={getSpectrum}
                       getWaveformData={getWaveform}
                       waveStyle={waveStyle}
+                      transportScale={transportScale}
+                      transportFrame={transportFrame}
                       spectrumGain={spectrumGain}
                       currentTime={currentTime}
                       duration={duration}

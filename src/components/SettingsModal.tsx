@@ -50,6 +50,12 @@ import { GainMode } from '../types/audio';
 import { OutputDevice } from '../utils/outputDevices';
 import { ThemeId } from '../utils/theme';
 import { WAVE_STYLES, WaveStyle } from '../utils/waveStyle';
+import {
+  TRANSPORT_FRAMES,
+  TRANSPORT_SCALES,
+  type TransportFrame,
+  type TransportScale,
+} from '../utils/transportAppearance';
 import type { LibraryBackupStatus, RestoreSummary } from '../utils/libraryBackup';
 import { formatSleepRemaining, SLEEP_TIMER_CHOICES } from '../utils/sleepTimer';
 import type { SleepTimerChoice } from '../utils/sleepTimer';
@@ -157,6 +163,24 @@ const WAVE_GLYPHS: Record<WaveStyle, React.ReactNode> = {
   ),
 };
 
+const TRANSPORT_SCALE_LABEL: Record<
+  TransportScale,
+  'transportSizeSmall' | 'transportSizeNormal' | 'transportSizeLarge'
+> = {
+  small: 'transportSizeSmall',
+  normal: 'transportSizeNormal',
+  large: 'transportSizeLarge',
+};
+
+const TRANSPORT_FRAME_LABEL: Record<
+  TransportFrame,
+  'transportFrameNone' | 'transportFrameSquare' | 'transportFrameRound'
+> = {
+  none: 'transportFrameNone',
+  square: 'transportFrameSquare',
+  round: 'transportFrameRound',
+};
+
 const THEME_SWATCHES: { id: ThemeId; chassis: string; accent: string }[] = [
   { id: 'light', chassis: '#e4e7ed', accent: '#ff4d00' },
   { id: 'dark', chassis: '#1e2128', accent: '#ff4d00' },
@@ -174,6 +198,10 @@ interface SettingsModalProps {
   onSetTheme: (theme: ThemeId) => void;
   waveStyle: WaveStyle;
   onSetWaveStyle: (style: WaveStyle) => void;
+  transportScale: TransportScale;
+  onSetTransportScale: (scale: TransportScale) => void;
+  transportFrame: TransportFrame;
+  onSetTransportFrame: (frame: TransportFrame) => void;
   hapticFeedback: boolean;
   onToggleHapticFeedback: () => void;
   /** Android only: the phone's status bar drawn over the app. */
@@ -283,6 +311,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSetTheme,
   waveStyle,
   onSetWaveStyle,
+  transportScale,
+  onSetTransportScale,
+  transportFrame,
+  onSetTransportFrame,
   hapticFeedback,
   onToggleHapticFeedback,
   statusBarVisible,
@@ -699,6 +731,77 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                         />
                         <span className="truncate">{themeLabel(option.id)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Transport key size */}
+              <div className="py-3.5">
+                <div className="text-xs font-semibold">{t.settings.transportSizeLabel}</div>
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {t.settings.transportSizeDesc}
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {TRANSPORT_SCALES.map((sizeId) => {
+                    const active = sizeId === transportScale;
+                    return (
+                      <button
+                        key={sizeId}
+                        type="button"
+                        onClick={() => onSetTransportScale(sizeId)}
+                        aria-pressed={active}
+                        className={`flex items-center justify-center px-2 py-2 rounded-xl border text-center text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--signal)] bg-white dark:bg-[#090A0C] text-[#111317] dark:text-white shadow-sm'
+                            : 'border-transparent bg-[#E2E5EC] dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        <span className="truncate">{t.settings[TRANSPORT_SCALE_LABEL[sizeId]]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Transport key frame */}
+              <div className="py-3.5">
+                <div className="text-xs font-semibold">{t.settings.transportFrameLabel}</div>
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {t.settings.transportFrameDesc}
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {TRANSPORT_FRAMES.map((frameId) => {
+                    const active = frameId === transportFrame;
+                    return (
+                      <button
+                        key={frameId}
+                        type="button"
+                        onClick={() => onSetTransportFrame(frameId)}
+                        aria-pressed={active}
+                        className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-center text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--signal)] bg-white dark:bg-[#090A0C] text-[#111317] dark:text-white shadow-sm'
+                            : 'border-transparent bg-[#E2E5EC] dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 hover:text-[#111317] dark:hover:text-white'
+                        }`}
+                      >
+                        {/* Preview of the plate the key gets in the deck. */}
+                        <span
+                          aria-hidden="true"
+                          className={`w-4 h-4 shrink-0 ${
+                            frameId === 'none'
+                              ? 'border border-dashed border-current opacity-50 rounded-[4px]'
+                              : `transport-frame ${
+                                  frameId === 'square'
+                                    ? 'transport-frame-square'
+                                    : 'transport-frame-round'
+                                }`
+                          }`}
+                        />
+                        <span className="truncate">{t.settings[TRANSPORT_FRAME_LABEL[frameId]]}</span>
                       </button>
                     );
                   })}

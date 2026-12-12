@@ -26,6 +26,11 @@ import { formatTime } from '../utils/formatTime';
 import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
 import { WaveStyle } from '../utils/waveStyle';
+import {
+  TRANSPORT_SCALE_VALUE,
+  type TransportFrame,
+  type TransportScale,
+} from '../utils/transportAppearance';
 import type { BudsState } from '../hooks/useBuds';
 import { formatBudsCharge, formatBudsDetail } from '../utils/budsCharge';
 
@@ -49,6 +54,10 @@ interface HardwareDeckProps {
   getWaveformData: () => Uint8Array;
   /** Shape of the dock analyzer, chosen in Settings. */
   waveStyle: WaveStyle;
+  /** Size of the transport keys, chosen in Appearance. */
+  transportScale?: TransportScale;
+  /** Plate behind the transport keys, chosen in Appearance. */
+  transportFrame?: TransportFrame;
   /** Display normalization from the track's stored loudness. */
   spectrumGain: number;
   currentTime: number;
@@ -101,6 +110,8 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   getSpectrumData,
   getWaveformData,
   waveStyle,
+  transportScale = 'normal',
+  transportFrame = 'none',
   spectrumGain,
   currentTime,
   duration,
@@ -140,6 +151,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   sleepTimerStartedAt,
 }) => {
   const { t } = useI18n();
+  // The plate is one class on each key: the bare deck stays the default, so an
+  // empty string here leaves the transport exactly as it was.
+  const frameClass =
+    transportFrame === 'square'
+      ? 'transport-frame transport-frame-square'
+      : transportFrame === 'round'
+        ? 'transport-frame transport-frame-round'
+        : '';
   // Earbuds beside the DSP key: the glyph is there whenever the shell can open
   // the socket, and the charge only while a pair reports it. Both buds print,
   // because a single number never says which one is the low one; the case only
@@ -1097,13 +1116,18 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       {/* The play key hangs over its neighbours: the wider boxes on the phone
           pay for it with the two margins below, so the DSP row above and the
           seek row below keep their distance. */}
-      <div className="deck-transport relative flex items-center justify-center gap-1 px-2 mb-1.5 min-[460px]:mb-0.5">
+      <div
+        className="deck-transport relative flex items-center justify-center gap-1 px-2 mb-1.5 min-[460px]:mb-0.5"
+        // One factor for the whole row: every key and glyph reads it, so the
+        // sizes stay one knob instead of four numbers kept in step by hand.
+        style={{ ['--ts' as string]: TRANSPORT_SCALE_VALUE[transportScale] }}
+      >
         <button
           type="button"
           onClick={() => triggerButtonHaptic('shuffle', onToggleShuffle)}
           aria-label={t.deck.shuffle}
           aria-pressed={shuffle}
-          className={`haptic-btn w-[44px] h-[44px] min-[460px]:w-[50px] min-[460px]:h-[50px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn ${frameClass} w-[calc(44px*var(--ts))] h-[calc(44px*var(--ts))] min-[460px]:w-[calc(50px*var(--ts))] min-[460px]:h-[calc(50px*var(--ts))] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'shuffle' ? 'is-haptic-active' : ''
           } ${
             shuffle
@@ -1111,7 +1135,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/10 hover:text-[#111317] dark:hover:text-white'
           }`}
         >
-          <Shuffle className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
+          <Shuffle className="w-[calc(26px*var(--ts))] h-[calc(26px*var(--ts))] min-[460px]:w-[calc(28px*var(--ts))] min-[460px]:h-[calc(28px*var(--ts))] relative z-10" />
         </button>
 
         <button
@@ -1119,9 +1143,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('prev', onPrev)}
           aria-label={t.deck.prev}
           aria-keyshortcuts="p Shift+ArrowLeft"
-          className={`${TRANSPORT_KEY} w-[60px] min-[460px]:w-[68px] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} ${frameClass} w-[calc(60px*var(--ts))] min-[460px]:w-[calc(68px*var(--ts))] aspect-square ${activeHapticBtn === 'prev' ? 'is-haptic-active' : ''}`}
         >
-          <SkipBack className="w-[38px] h-[38px] min-[460px]:w-[40px] min-[460px]:h-[40px] fill-current relative z-10" />
+          <SkipBack className="w-[calc(38px*var(--ts))] h-[calc(38px*var(--ts))] min-[460px]:w-[calc(40px*var(--ts))] min-[460px]:h-[calc(40px*var(--ts))] fill-current relative z-10" />
         </button>
 
         <button
@@ -1135,12 +1159,12 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           // square comes from aspect-ratio, not a second size utility, so a
           // narrow phone that shrinks the row leaves the key round instead of
           // squashing it into an ellipse.
-          className={`${TRANSPORT_KEY} transport-play -my-2 w-[92px] min-[460px]:w-[100px] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} ${frameClass} transport-play -my-[calc(8px*var(--ts))] w-[calc(92px*var(--ts))] min-[460px]:w-[calc(100px*var(--ts))] aspect-square ${activeHapticBtn === 'play' ? 'is-haptic-active' : ''}`}
         >
           {isPlaying ? (
-            <Pause className="w-[62px] h-[62px] min-[460px]:w-[68px] min-[460px]:h-[68px] stroke-[2.2] relative z-10" />
+            <Pause className="w-[calc(62px*var(--ts))] h-[calc(62px*var(--ts))] min-[460px]:w-[calc(68px*var(--ts))] min-[460px]:h-[calc(68px*var(--ts))] stroke-[2.2] relative z-10" />
           ) : (
-            <Play className="w-[62px] h-[62px] min-[460px]:w-[68px] min-[460px]:h-[68px] ml-0.5 stroke-[2.2] relative z-10" />
+            <Play className="w-[calc(62px*var(--ts))] h-[calc(62px*var(--ts))] min-[460px]:w-[calc(68px*var(--ts))] min-[460px]:h-[calc(68px*var(--ts))] ml-0.5 stroke-[2.2] relative z-10" />
           )}
         </button>
 
@@ -1149,16 +1173,16 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           onClick={() => triggerButtonHaptic('next', onNext)}
           aria-label={t.deck.next}
           aria-keyshortcuts="n Shift+ArrowRight"
-          className={`${TRANSPORT_KEY} w-[60px] min-[460px]:w-[68px] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
+          className={`${TRANSPORT_KEY} ${frameClass} w-[calc(60px*var(--ts))] min-[460px]:w-[calc(68px*var(--ts))] aspect-square ${activeHapticBtn === 'next' ? 'is-haptic-active' : ''}`}
         >
-          <SkipForward className="w-[38px] h-[38px] min-[460px]:w-[40px] min-[460px]:h-[40px] fill-current relative z-10" />
+          <SkipForward className="w-[calc(38px*var(--ts))] h-[calc(38px*var(--ts))] min-[460px]:w-[calc(40px*var(--ts))] min-[460px]:h-[calc(40px*var(--ts))] fill-current relative z-10" />
         </button>
 
         <button
           type="button"
           onClick={() => triggerButtonHaptic('repeat', onCycleRepeat)}
           aria-label={`${t.deck.repeatAria}: ${repeat}`}
-          className={`haptic-btn w-[44px] h-[44px] min-[460px]:w-[50px] min-[460px]:h-[50px] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          className={`haptic-btn ${frameClass} w-[calc(44px*var(--ts))] h-[calc(44px*var(--ts))] min-[460px]:w-[calc(50px*var(--ts))] min-[460px]:h-[calc(50px*var(--ts))] rounded-xl flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
             activeHapticBtn === 'repeat' ? 'is-haptic-active' : ''
           } ${
             repeat !== 'off'
@@ -1167,9 +1191,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           }`}
         >
           {repeat === 'one' ? (
-            <Repeat1 className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
+            <Repeat1 className="w-[calc(26px*var(--ts))] h-[calc(26px*var(--ts))] min-[460px]:w-[calc(28px*var(--ts))] min-[460px]:h-[calc(28px*var(--ts))] relative z-10" />
           ) : (
-            <Repeat className="w-[26px] h-[26px] min-[460px]:w-[28px] min-[460px]:h-[28px] relative z-10" />
+            <Repeat className="w-[calc(26px*var(--ts))] h-[calc(26px*var(--ts))] min-[460px]:w-[calc(28px*var(--ts))] min-[460px]:h-[calc(28px*var(--ts))] relative z-10" />
           )}
         </button>
 

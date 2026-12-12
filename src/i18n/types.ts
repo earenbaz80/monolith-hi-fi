@@ -364,6 +364,16 @@ export interface Translations {
     waveStyleRibbon: string;
     waveStyleMatrix: string;
     waveStyleRadial: string;
+    transportSizeLabel: string;
+    transportSizeDesc: string;
+    transportSizeSmall: string;
+    transportSizeNormal: string;
+    transportSizeLarge: string;
+    transportFrameLabel: string;
+    transportFrameDesc: string;
+    transportFrameNone: string;
+    transportFrameSquare: string;
+    transportFrameRound: string;
     themeLight: string;
     deepOledLabel: string;
     deepOledDesc: string;
