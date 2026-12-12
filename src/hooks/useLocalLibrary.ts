@@ -142,6 +142,18 @@ const SAF_REGISTER_BATCH = 200;
 const SAF_PROMOTE_BATCH = 50;
 
 /**
+ * The genre pass waits this long before it opens a file: the first paint, the
+ * stored rows and the folders all come first.
+ */
+const GENRE_REFRESH_DELAY_MS = 20000;
+
+/** Files read per group, then a pause. A big library never runs flat out. */
+const GENRE_REFRESH_BATCH = 40;
+
+/** Breathing room between groups, so the deck keeps painting. */
+const GENRE_REFRESH_PAUSE_MS = 400;
+
+/**
  * Tag reads in flight during the second pass. Four left the disk and the
  * decoders idle on a 400 file folder; a dozen keeps both busy without a queue
  * of probes waiting behind it, the pass yields at background priority between
@@ -419,35 +431,22 @@ export function useLocalLibrary({
         });
 
         // Rows imported before the genre was read carry the old fixed genre.
-        // Clear it once, in batches, so the genre grid stops showing a card the
-        // files never named; a SAF row also goes back to the tag pass, which
-        // fills the real genre on the next scan.
+        // Clear it in memory now, so the genre grid stops showing a card the
+        // files never named, but write nothing yet: the tag pass below brings
+        // the real genre and writes both changes in the same small batch.
+        // Opening the app no longer writes thousands of rows.
         const legacyGenre = restored.filter((trk) => trk.genre === LEGACY_LOCAL_GENRE);
         legacyGenreTracks.push(...legacyGenre);
         if (legacyGenre.length > 0) {
-          const cleared = new Map(
-            legacyGenre.map((trk) => [
-              trk.id,
-              trk.nativeDocumentId ? { genre: '', tagStatus: 0 as const } : { genre: '' },
-            ])
-          );
+          const legacyIds = new Set(legacyGenre.map((trk) => trk.id));
           setTracks((prev) =>
             prev.map((trk) => {
-              const patch = cleared.get(trk.id);
-              return patch ? { ...trk, ...patch } : trk;
+              if (!legacyIds.has(trk.id)) return trk;
+              return trk.nativeDocumentId
+                ? { ...trk, genre: '', tagStatus: 0 as const }
+                : { ...trk, genre: '' };
             })
           );
-          void (async () => {
-            for (let index = 0; index < legacyGenre.length; index += 200) {
-              if (cancelled) return;
-              await updateLocalTrackMetadataBatch(
-                legacyGenre.slice(index, index + 200).map((trk) => ({
-                  id: trk.id,
-                  patch: cleared.get(trk.id) ?? { genre: '' },
-                }))
-              );
-            }
-          })();
         }
 
         // Tracks whose cover was cached only as a remote URL (from before the
@@ -480,12 +479,16 @@ export function useLocalLibrary({
 
       // The rows cleared above carry no genre now. Empty is honest, but it
       // leaves the genre grid with one card for the whole library, so the
-      // files that still exist are read again in the background: only their
-      // tags, no art, a few at a time, and nothing when the app is gone.
+      // files that still exist are read again in small groups, with a pause
+      // between them, and only once the app has settled: a big library must not
+      // turn its first seconds into disk work. A row the pass does not reach
+      // keeps the old marker in the database and comes back on the next start.
       const readTags = readSafTrackTagsRef.current;
-      const legacySafTracks = legacyGenreTracks.filter((trk) => trk.nativeDocumentId);
-      if (readTags && legacySafTracks.length > 0 && safFolderAvailable()) {
+      if (legacyGenreTracks.length > 0) {
         void (async () => {
+          await new Promise((resolve) => window.setTimeout(resolve, GENRE_REFRESH_DELAY_MS));
+          if (cancelled) return;
+
           const foldersById = new Map(savedFolders.map((entry) => [entry.id, entry]));
           let batch: SafTrackPromotion[] = [];
           const flush = async (): Promise<void> => {
@@ -503,22 +506,44 @@ export function useLocalLibrary({
               })
             );
           };
-          await runWithConcurrency({
-            items: legacySafTracks,
-            concurrency: Math.min(legacySafTracks.length, 4),
-            run: async (trk) => {
-              if (cancelled) return;
-              const folder = trk.sourceFolderId ? foldersById.get(trk.sourceFolderId) : undefined;
-              if (!folder?.nativeTreeUri) return;
-              await yieldToBackground();
-              // A zero budget keeps every picture out of this pass.
-              const promotion = await readTags(folder, trk, 0);
-              if (!promotion) return;
-              batch.push(promotion);
-              if (batch.length >= SAF_PROMOTE_BATCH) await flush();
-            },
-          });
-          if (!cancelled) await flush();
+
+          // A browser import has no file to read: the cleared genre is the
+          // answer, and writing it takes one small batch.
+          const plain = legacyGenreTracks.filter((trk) => !trk.nativeDocumentId);
+          for (let index = 0; index < plain.length; index += GENRE_REFRESH_BATCH) {
+            if (cancelled) return;
+            await updateLocalTrackMetadataBatch(
+              plain
+                .slice(index, index + GENRE_REFRESH_BATCH)
+                .map((trk) => ({ id: trk.id, patch: { genre: '' } }))
+            );
+          }
+
+          if (!readTags || !safFolderAvailable()) return;
+          const readable = legacyGenreTracks.filter((trk) => trk.nativeDocumentId);
+          for (let index = 0; index < readable.length; index += GENRE_REFRESH_BATCH) {
+            // Hidden or gone: stop here. The rest keeps the marker for the
+            // next start instead of reading files nobody is looking at.
+            if (cancelled || document.visibilityState === 'hidden') return;
+            const chunk = readable.slice(index, index + GENRE_REFRESH_BATCH);
+            await runWithConcurrency({
+              items: chunk,
+              concurrency: Math.min(chunk.length, 4),
+              run: async (trk) => {
+                if (cancelled) return;
+                const folder = trk.sourceFolderId ? foldersById.get(trk.sourceFolderId) : undefined;
+                if (!folder?.nativeTreeUri) return;
+                await yieldToBackground();
+                // A zero budget keeps every picture out of this pass.
+                const promotion = await readTags(folder, trk, 0);
+                if (!promotion) return;
+                batch.push(promotion);
+                if (batch.length >= SAF_PROMOTE_BATCH) await flush();
+              },
+            });
+            await flush();
+            await new Promise((resolve) => window.setTimeout(resolve, GENRE_REFRESH_PAUSE_MS));
+          }
         })();
       }
 
