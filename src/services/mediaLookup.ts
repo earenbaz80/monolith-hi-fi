@@ -1,3 +1,6 @@
+import { coverRecordArtist } from '../utils/coverRecord';
+import { isGenericAlbum, isGenericArtist } from '../utils/genericNames';
+
 export interface OnlineCoverResult {
   coverUrl: string;
   source: string;
@@ -19,23 +22,6 @@ const MAX_COVER_ENTRIES = 240;
 // Lyrics are far larger per entry than a cover URL.
 const MAX_LYRICS_ENTRIES = 80;
 
-const GENERIC_ARTISTS = new Set([
-  '',
-  'archivo local',
-  'desconocido',
-  'unknown',
-  'unknown artist',
-  'various artists',
-]);
-
-const GENERIC_ALBUMS = new Set([
-  '',
-  'memoria android',
-  'unknown album',
-  'desconocido',
-  'singles',
-]);
-
 export function sanitizeSearchText(raw: string): string {
   return raw
     .replace(/\[[^\]]*\]/g, ' ')
@@ -43,14 +29,6 @@ export function sanitizeSearchText(raw: string): string {
     .replace(/\b(feat\.?|ft\.?|prod\.?)\b.*$/i, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-export function isGenericArtist(artist?: string): boolean {
-  return GENERIC_ARTISTS.has((artist ?? '').trim().toLowerCase());
-}
-
-export function isGenericAlbum(album?: string): boolean {
-  return GENERIC_ALBUMS.has((album ?? '').trim().toLowerCase());
 }
 
 export function buildTrackCacheKey(artist: string, title: string): string {
@@ -105,21 +83,12 @@ function writeCache<T>(storageKey: string, store: CacheStore<T>, maxEntries: num
 /**
  * Album entries belong to a record, not to a name: a compilation shares its
  * album title across artists, and one artist's picture must not answer for
- * another. The owner is the album artist, or the track artist when there is
- * none, which is the pair Poweramp uses to link songs into an album.
+ * another. The owner comes from the record rule, so a generic album artist
+ * ("Various Artists") leaves the track artist in charge.
  */
-function buildAlbumCacheKey(album: string, owner: string): string {
+function buildAlbumCacheKey(album: string, albumArtist: string | undefined, artist: string): string {
+  const owner = coverRecordArtist({ albumArtist, artist });
   return `album::${sanitizeSearchText(album).toLowerCase()}::${sanitizeSearchText(owner).toLowerCase()}`;
-}
-
-/**
- * Artist that owns an album entry. A generic album artist ("Various Artists")
- * is written on every track of a compilation and names no owner, so the track
- * artist answers instead and one song's picture never covers another's.
- */
-function albumOwner(albumArtist: string | undefined, artist: string): string {
-  const named = albumArtist?.trim() ?? '';
-  return named && !isGenericArtist(named) ? named : artist;
 }
 
 export function getCachedCover(
@@ -132,7 +101,7 @@ export function getCachedCover(
   const trackKey = buildTrackCacheKey(artist, title);
   if (cache[trackKey]?.value) return cache[trackKey].value;
   if (album && !isGenericAlbum(album)) {
-    const albumKey = buildAlbumCacheKey(album, albumOwner(albumArtist, artist));
+    const albumKey = buildAlbumCacheKey(album, albumArtist, artist);
     if (cache[albumKey]?.value) return cache[albumKey].value;
   }
   return undefined;
@@ -149,7 +118,7 @@ export function saveCachedCover(
   const at = Date.now();
   cache[buildTrackCacheKey(artist, title)] = { value: coverUrl, at };
   if (album && !isGenericAlbum(album)) {
-    cache[buildAlbumCacheKey(album, albumOwner(albumArtist, artist))] = { value: coverUrl, at };
+    cache[buildAlbumCacheKey(album, albumArtist, artist)] = { value: coverUrl, at };
   }
   writeCache(COVER_CACHE_KEY, cache, MAX_COVER_ENTRIES);
 }

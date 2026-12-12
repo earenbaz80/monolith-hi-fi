@@ -9,7 +9,7 @@ const track = (overrides: Partial<{ album: string; artist: string; albumArtist?:
 
 describe('coverRecordArtist', () => {
   it('prefers the album artist over the track artist', () => {
-    expect(coverRecordArtist(track({ albumArtist: 'Varios' }))).toBe('varios');
+    expect(coverRecordArtist(track({ albumArtist: 'La Banda' }))).toBe('la banda');
     expect(coverRecordArtist(track())).toBe('artista a');
   });
 });
@@ -22,10 +22,16 @@ describe('isSameCoverRecord', () => {
   it('joins the tracks of a record through its album artist', () => {
     expect(
       isSameCoverRecord(
-        track({ artist: 'Artista A', albumArtist: 'Varios' }),
-        track({ artist: 'Artista B', albumArtist: 'Varios' })
+        track({ artist: 'Artista A', albumArtist: 'La Banda' }),
+        track({ artist: 'Artista B', albumArtist: 'La Banda' })
       )
     ).toBe(true);
+  });
+
+  it('ignores a generic album artist in any language', () => {
+    expect(coverRecordArtist(track({ albumArtist: 'Varios' }))).toBe('artista a');
+    expect(coverRecordArtist(track({ albumArtist: 'Vários Artistas' }))).toBe('artista a');
+    expect(coverRecordArtist(track({ albumArtist: 'Verschiedene Interpreten' }))).toBe('artista a');
   });
 
   it('ignores a generic album artist, so a compilation stays per artist', () => {

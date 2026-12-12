@@ -3,12 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTrackCacheKey,
   getCachedCover,
-  isGenericAlbum,
-  isGenericArtist,
   sanitizeSearchText,
   saveCachedCover,
   searchOnlineCoverArt,
 } from '../src/services/mediaLookup';
+import { isGenericAlbum, isGenericArtist } from '../src/utils/genericNames';
 
 describe('sanitizeSearchText', () => {
   it('strips bracketed and promotional suffixes', () => {
@@ -32,6 +31,22 @@ describe('isGenericArtist / isGenericAlbum', () => {
     expect(isGenericArtist('Kenji Sato')).toBe(false);
     expect(isGenericAlbum('MEMORIA ANDROID')).toBe(true);
     expect(isGenericAlbum('Cyber Autumn')).toBe(false);
+  });
+
+  it('detects the generic album artist in other languages', () => {
+    expect(isGenericArtist('Vários Artistas')).toBe(true);
+    expect(isGenericArtist('Verschiedene Interpreten')).toBe(true);
+    expect(isGenericArtist('Artistes divers')).toBe(true);
+    expect(isGenericArtist('Artisti vari')).toBe(true);
+    expect(isGenericArtist('Разные исполнители')).toBe(true);
+    expect(isGenericArtist('Various Artists')).toBe(true);
+    expect(isGenericArtist('Björk')).toBe(false);
+  });
+
+  it('reads abbreviations and dots as the same name', () => {
+    expect(isGenericArtist('V.A.')).toBe(true);
+    expect(isGenericArtist(' V . A ')).toBe(true);
+    expect(isGenericAlbum('Unknown Album')).toBe(true);
   });
 });
 

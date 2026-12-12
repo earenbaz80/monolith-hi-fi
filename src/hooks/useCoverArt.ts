@@ -2,12 +2,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../context/LanguageContext';
 import type { Track } from '../types/audio';
-import {
-  getCachedCover,
-  isGenericAlbum,
-  saveCachedCover,
-  searchOnlineCoverArt,
-} from '../services/mediaLookup';
+import { getCachedCover, saveCachedCover, searchOnlineCoverArt } from '../services/mediaLookup';
+import { isGenericAlbum } from '../utils/genericNames';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
 import { persistCoverBlob } from '../services/coverStore';
 import { isSameCoverRecord } from '../utils/coverRecord';
