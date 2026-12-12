@@ -122,6 +122,13 @@ import {
 import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
 import { LEGACY_LOCAL_GENRE } from '../utils/legacyGenre';
 import { isSameCoverRecord } from '../utils/coverRecord';
+import {
+  ALBUM_COVER_EVIDENCE_SAMPLE,
+  decideAlbumCoverLayout,
+  folderOf,
+  isSameAlbum,
+  type AlbumCoverLayout,
+} from '../utils/albumCoverLayout';
 import { isGenericAlbum } from '../utils/genericNames';
 import {
   coverFieldsFor,
@@ -324,6 +331,16 @@ export function useLocalLibrary({
   const autoFetchMetadataRef = useRef<boolean>(autoFetchMetadata);
   autoFetchMetadataRef.current = autoFetchMetadata;
 
+  // The cover hook asks how an album groups its picture when an action starts.
+  // The probe needs the files and lives further down, so it is reached here.
+  const prepareAlbumCoverLayoutRef = useRef<
+    ((track: Track) => Promise<AlbumCoverLayout>) | null
+  >(null);
+  const prepareAlbumCoverLayout = useCallback(
+    async (track: Track) => (await prepareAlbumCoverLayoutRef.current?.(track)) ?? 'per-artist',
+    []
+  );
+
   // Cover art and lyrics keep their own loading/error state; they only need the
   // track list and its setter, so they live in their own hooks.
   const {
@@ -334,7 +351,7 @@ export function useLocalLibrary({
     handleDownloadTrackCover,
     handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
-  } = useCoverArt({ tracks, setTracks });
+  } = useCoverArt({ tracks, setTracks, prepareAlbum: prepareAlbumCoverLayout });
 
   const {
     lyricsLoadingIds,
@@ -710,18 +727,82 @@ export function useLocalLibrary({
     [readFileCoverBlob]
   );
 
+  /** Files already asked for a picture, so a missing one is not read twice. */
+  const artProbeAttemptedRef = useRef<Set<string>>(new Set());
+
+  /** Remembers the picture a file carries, so the album can be decided later. */
+  const storeArtKey = useCallback(
+    (trackId: string, key: string) => {
+      void updateLocalTrackMetadata(trackId, { artKey: key });
+      setTracks((prev) =>
+        prev.map((row) => (row.id === trackId ? { ...row, artKey: key } : row))
+      );
+    },
+    [setTracks]
+  );
+
   /**
-   * The rows a cover action reaches: the track itself, or its record. A record
-   * is the album plus the artist that owns it, and an album with no real name
-   * stays on its own row.
+   * Asks the files of an album how they group their picture.
+   *
+   * Only a mixed-owner album sitting in one shared folder can turn out to be a
+   * disc, so that is the only case that reads files. Each read leaves the
+   * picture key on the row, and the next visit answers from the library.
+   */
+  const ensureAlbumCoverLayout = useCallback(
+    async (trk: Track): Promise<AlbumCoverLayout> => {
+      if (isGenericAlbum(trk.album)) return 'per-artist';
+      const albumTracks = tracksRef.current.filter(
+        (entry) => entry.sourceType === 'file' && isSameAlbum(entry, trk)
+      );
+      const evidence = (keys: ReadonlyMap<string, string | undefined>) =>
+        albumTracks.map((entry) => ({
+          artist: entry.artist,
+          albumArtist: entry.albumArtist,
+          root: entry.sourceFolderId,
+          folder: folderOf(entry.relativePath) ?? '',
+          artKey: keys.get(entry.id),
+        }));
+
+      const known = new Map(albumTracks.map((entry) => [entry.id, entry.artKey]));
+      // Scattered files, two roots or no folder already said per artist: the
+      // embedded picture cannot change that, so no file is read for nothing.
+      if (decideAlbumCoverLayout(evidence(known)) === 'per-artist') return 'per-artist';
+      if (albumTracks.every((entry) => entry.artKey)) return 'disc';
+
+      // The folder says disc. Before trusting it, read a few pictures: two
+      // different ones in that folder mean each artist kept its own rip.
+      const pending = albumTracks
+        .filter((entry) => !entry.artKey && !artProbeAttemptedRef.current.has(entry.id))
+        .slice(0, ALBUM_COVER_EVIDENCE_SAMPLE);
+      for (const entry of pending) {
+        artProbeAttemptedRef.current.add(entry.id);
+        const art = await readFileCover(entry);
+        if (!art) continue;
+        known.set(entry.id, art.key);
+        storeArtKey(entry.id, art.key);
+      }
+      return decideAlbumCoverLayout(evidence(known));
+    },
+    [readFileCover, storeArtKey]
+  );
+
+  prepareAlbumCoverLayoutRef.current = ensureAlbumCoverLayout;
+
+  /**
+   * The rows a cover action reaches: the track itself, or the whole disc when
+   * the files said the album is one disc. A record that groups per artist, and
+   * an album with no real name, stay on the record (album plus its owner).
    */
   const coverActionTargets = useCallback(
-    (trackId: string, scope: CoverScope): Track[] => {
+    (trackId: string, scope: CoverScope, layout: AlbumCoverLayout): Track[] => {
       const all = tracksRef.current;
       const source = all.find((trk) => trk.id === trackId);
       if (!source) return [];
-      if (scope !== 'record' || isGenericAlbum(source.album)) return [source];
-      return all.filter((trk) => isSameCoverRecord(source, trk));
+      if (scope !== 'record') return [source];
+      if (isGenericAlbum(source.album) || layout === 'per-artist') {
+        return all.filter((trk) => isSameCoverRecord(source, trk));
+      }
+      return all.filter((trk) => trk.sourceType === 'file' && isSameAlbum(trk, source));
     },
     []
   );
@@ -737,7 +818,8 @@ export function useLocalLibrary({
     async (trackId: string, scope: CoverScope = 'track'): Promise<CoverActionResult> => {
       const source = tracksRef.current.find((trk) => trk.id === trackId);
       if (!source) return 'nothing';
-      const targets = coverActionTargets(trackId, scope);
+      const layout = await ensureAlbumCoverLayout(source);
+      const targets = coverActionTargets(trackId, scope, layout);
       if (targets.length === 0) return 'nothing';
 
       const own: ({ blob: Blob; key: string } | null)[] = [];
@@ -756,6 +838,7 @@ export function useLocalLibrary({
           coverSource: 'local',
           coverRemoteUrl: null,
           coverKey: key,
+          artKey: key,
           coverUndo,
         });
         const coverUrl = URL.createObjectURL(blob);
@@ -768,6 +851,7 @@ export function useLocalLibrary({
                   coverUrl,
                   coverSource: 'local' as const,
                   localCoverKey: key,
+                  artKey: key,
                   coverUndo,
                 }
               : entry
@@ -776,7 +860,7 @@ export function useLocalLibrary({
       }
       return 'ok';
     },
-    [coverActionTargets, readFileCover, setTracks]
+    [coverActionTargets, ensureAlbumCoverLayout, readFileCover, setTracks]
   );
 
   /**
@@ -787,7 +871,8 @@ export function useLocalLibrary({
     async (trackId: string, scope: CoverScope = 'track'): Promise<CoverActionResult> => {
       const source = tracksRef.current.find((trk) => trk.id === trackId);
       if (!source) return 'nothing';
-      const targets = coverActionTargets(trackId, scope).filter((trk) => trk.coverUndo);
+      const layout = await ensureAlbumCoverLayout(source);
+      const targets = coverActionTargets(trackId, scope, layout).filter((trk) => trk.coverUndo);
       if (targets.length === 0) return 'nothing';
 
       for (const trk of targets) {
@@ -813,7 +898,7 @@ export function useLocalLibrary({
       }
       return 'ok';
     },
-    [coverActionTargets, setTracks]
+    [coverActionTargets, ensureAlbumCoverLayout, setTracks]
   );
 
   /** Tracks the last rescan could not find; they can be dropped in one step. */

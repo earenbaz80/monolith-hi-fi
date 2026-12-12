@@ -7,18 +7,24 @@ import { isGenericAlbum } from '../utils/genericNames';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
 import { persistCoverBlob } from '../services/coverStore';
 import { isSameCoverRecord } from '../utils/coverRecord';
+import { isSameAlbum, type AlbumCoverLayout } from '../utils/albumCoverLayout';
 import { snapshotCover } from '../utils/coverUndo';
 
 export interface CoverArtOptions {
   tracks: Track[];
   setTracks: Dispatch<SetStateAction<Track[]>>;
+  /**
+   * How the album of this track groups its picture, decided from its files.
+   * Absent means `per-artist`, the cautious reading.
+   */
+  prepareAlbum?: (track: Track) => Promise<AlbumCoverLayout>;
 }
 
 /**
  * Online cover art for the library: per-track and batch lookups, with the
  * cache and the tracks the lookup is currently working on kept in state.
  */
-export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
+export function useCoverArt({ tracks, setTracks, prepareAlbum }: CoverArtOptions) {
   const { t } = useI18n();
   const [downloadingCoverIds, setDownloadingCoverIds] = useState<Set<string>>(() => new Set());
   const [isBatchDownloadingCovers, setIsBatchDownloadingCovers] = useState<boolean>(false);
@@ -32,17 +38,33 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
    * track artists differ, so one artist's picture never lands on another's
    * songs. `replace` is the correction path: the target and every track of the
    * record still showing that same picture get the new art and the new bytes.
+   *
+   * On a disc the whole album is one record, which is what the files said about
+   * a compilation whose tracks share a folder and one embedded picture.
    */
   const applyCover = useCallback(
-    (trackToFetch: Track, coverUrl: string, options?: { replace?: boolean }) => {
+    (
+      trackToFetch: Track,
+      coverUrl: string,
+      options?: { replace?: boolean; layout?: AlbumCoverLayout }
+    ) => {
       const replace = options?.replace === true;
+      const disc = options?.layout === 'disc';
       setTracks((prev) =>
         prev.map((trk) => {
           const sameRecord =
-            !isGenericAlbum(trackToFetch.album) && isSameCoverRecord(trackToFetch, trk);
+            !isGenericAlbum(trackToFetch.album) &&
+            (disc ? isSameAlbum(trackToFetch, trk) : isSameCoverRecord(trackToFetch, trk));
+          // The picture a row shows is named by its key when the library has
+          // one; two rows of a disc hold the same bytes under two blob URLs.
+          const sameArt = trackToFetch.localCoverKey
+            ? trk.localCoverKey === trackToFetch.localCoverKey
+            : trk.coverUrl === trackToFetch.coverUrl;
+          // A disc shows one cover: a replacement there is the disc's, not one
+          // row's, so it reaches every file of the album.
           const matched =
             trk.id === trackToFetch.id ||
-            (sameRecord && (replace ? trk.coverUrl === trackToFetch.coverUrl : !trk.coverUrl));
+            (sameRecord && (replace ? disc || sameArt : !trk.coverUrl));
           if (!matched) return trk;
           // A blob: URL is this session's picture: revoking it before the swap
           // drops the object instead of leaking it.
@@ -96,6 +118,8 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
       });
 
       try {
+        // A cover action is the moment to ask the files how their album groups.
+        const layout = (await prepareAlbum?.(trackToFetch)) ?? 'per-artist';
         const cached = getCachedCover(
           trackToFetch.artist,
           trackToFetch.title,
@@ -103,7 +127,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
           trackToFetch.albumArtist
         );
         if (!replace && cached) {
-          applyCover(trackToFetch, cached);
+          applyCover(trackToFetch, cached, { layout });
           return true;
         }
 
@@ -133,7 +157,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
             trackToFetch.album,
             trackToFetch.albumArtist
           );
-          applyCover(trackToFetch, result.coverUrl, { replace });
+          applyCover(trackToFetch, result.coverUrl, { replace, layout });
           return true;
         }
 
@@ -150,7 +174,7 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
         });
       }
     },
-    [applyCover, t.err.coverNotFound, t.err.coverNotReplaced]
+    [applyCover, prepareAlbum, t.err.coverNotFound, t.err.coverNotReplaced]
   );
 
   const handleDownloadTrackCover = useCallback(

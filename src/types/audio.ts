@@ -45,6 +45,8 @@ export interface Track {
   coverSource?: 'local' | 'online';
   /** Content key of the art the library keeps for this track. */
   localCoverKey?: string;
+  /** Content key of the picture the file itself carries, once it was read. */
+  artKey?: string;
   /** The picture this row showed before its last change, so it can go back. */
   coverUndo?: CoverSnapshot;
   lyrics?: string;
