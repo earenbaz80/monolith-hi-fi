@@ -1,4 +1,5 @@
 import { Track } from '../types/audio';
+import { keepPendingGenre } from '../utils/legacyGenre';
 
 const DB_NAME = 'monolith-hifi-library';
 const DB_VERSION = 3;
@@ -224,6 +225,8 @@ async function runTrackTransaction(
 
 export type LocalTrackPatch = Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
   coverRemoteUrl?: string;
+  /** The patch came from a real tag read: it may settle a pending genre. */
+  genreRead?: boolean;
 };
 
 /** The record a patch produces, or null when the track is gone. */
@@ -232,7 +235,9 @@ function applyTrackPatch(
   patch: LocalTrackPatch
 ): PersistedLocalTrackRecord | null {
   if (!existing) return null;
-  const { coverRemoteUrl, ...trackFields } = patch;
+  const { coverRemoteUrl, genreRead, ...fieldPatch } = patch;
+  // A row waiting for its genre keeps the marker when this write read no tags.
+  const trackFields = keepPendingGenre(existing.track, fieldPatch, Boolean(genreRead));
   return {
     ...existing,
     coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,

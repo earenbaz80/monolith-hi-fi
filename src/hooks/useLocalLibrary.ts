@@ -118,6 +118,7 @@ import {
   type StorageEstimate,
 } from '../utils/platform';
 import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
+import { LEGACY_LOCAL_GENRE } from '../utils/legacyGenre';
 import { readLyricsText } from '../utils/textDecoding';
 import { useCoverArt } from './useCoverArt';
 import { useLyrics } from './useLyrics';
@@ -127,12 +128,13 @@ const LIB_SUBFOLDERS_STORAGE_KEY = 'monolith-lib-subfolders-v1';
 const LIB_AUTOSCAN_STORAGE_KEY = 'monolith-lib-autoscan-v1';
 const LIB_AUTOMETADATA_STORAGE_KEY = 'monolith-lib-autometadata-v1';
 
-/**
- * Genre stamped on every imported row before the tag was read. A scan that
- * matches one of those rows sends it back to the tag pass, so the card leaves
- * the genre grid instead of naming a genre the file does not have.
- */
-const LEGACY_LOCAL_GENRE = 'Local Hi-Res';
+
+/** A patch as track fields: the read flag names a decision, not a field. */
+function withoutReadFlag(patch: LocalTrackPatch): LocalTrackPatch {
+  const fields = { ...patch };
+  delete fields.genreRead;
+  return fields;
+}
 
 /** Progress of a two-phase SAF scan, shown while it runs. */
 /** Rows written per batch while the listing registers files. */
@@ -502,7 +504,7 @@ export function useLocalLibrary({
             setTracks((prev) =>
               prev.map((trk) => {
                 const promotion = byId.get(trk.id);
-                return promotion ? { ...trk, ...promotion.patch } : trk;
+                return promotion ? { ...trk, ...withoutReadFlag(promotion.patch) } : trk;
               })
             );
           };
@@ -515,7 +517,8 @@ export function useLocalLibrary({
             await updateLocalTrackMetadataBatch(
               plain
                 .slice(index, index + GENRE_REFRESH_BATCH)
-                .map((trk) => ({ id: trk.id, patch: { genre: '' } }))
+                // No file to read: the cleared genre is the final answer.
+                .map((trk) => ({ id: trk.id, patch: { genre: '', genreRead: true } }))
             );
           }
 
@@ -1095,6 +1098,8 @@ export function useLocalLibrary({
         }
         void updateLocalTrackMetadata(item.entry.trackId, {
           ...(item.metadata ?? {}),
+          // The file was reread: it settles a genre the row still waits for.
+          ...(item.metadata ? { genreRead: true } : {}),
           // A duration read from the file replaces the placeholder for good.
           ...(item.metadata?.duration !== undefined ? { durationEstimated: undefined } : {}),
           relativePath: item.entry.relativePath,
@@ -1463,7 +1468,9 @@ export function useLocalLibrary({
           lyrics: meta.lyrics ?? track.lyrics,
           syncedLyrics: meta.syncedLyrics ?? track.syncedLyrics,
           lyricsSource: meta.lyrics || meta.syncedLyrics ? 'offline' : track.lyricsSource,
+          // The head was parsed: a genre it does not carry is the answer.
           tagStatus: 1,
+          genreRead: true,
           sourceMissing: false,
         };
         // A URL is only kept while this pass still has room for one: the track
@@ -1667,7 +1674,7 @@ export function useLocalLibrary({
                 if (!promotion) return trk;
                 return {
                   ...trk,
-                  ...promotion.patch,
+                  ...withoutReadFlag(promotion.patch),
                   coverUrl: promotion.coverUrl ?? trk.coverUrl,
                 };
               })
