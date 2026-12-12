@@ -12,6 +12,15 @@ export interface SynthPreset {
   chords: number[][];
 }
 
+/** A cover a track showed at some point: bytes in the store, or a remote address. */
+export interface CoverSnapshot {
+  /** Content key in the cover store, when the bytes are kept locally. */
+  key?: string;
+  /** Remote address, only for a picture that came from the network. */
+  remoteUrl?: string;
+  source?: 'local' | 'online';
+}
+
 export interface Track {
   id: string;
   indexLabel: string;
@@ -36,6 +45,8 @@ export interface Track {
   coverSource?: 'local' | 'online';
   /** Content key of the art the library keeps for this track. */
   localCoverKey?: string;
+  /** The picture this row showed before its last change, so it can go back. */
+  coverUndo?: CoverSnapshot;
   lyrics?: string;
   syncedLyrics?: string;
   lyricsSource?: 'offline' | 'online';

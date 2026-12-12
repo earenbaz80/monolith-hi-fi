@@ -7,6 +7,7 @@ import { isGenericAlbum } from '../utils/genericNames';
 import { updateLocalTrackMetadata } from '../services/localLibraryDb';
 import { persistCoverBlob } from '../services/coverStore';
 import { isSameCoverRecord } from '../utils/coverRecord';
+import { snapshotCover } from '../utils/coverUndo';
 
 export interface CoverArtOptions {
   tracks: Track[];
@@ -46,15 +47,28 @@ export function useCoverArt({ tracks, setTracks }: CoverArtOptions) {
           // A blob: URL is this session's picture: revoking it before the swap
           // drops the object instead of leaking it.
           if (replace && trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+          // The picture the row showed is kept, so the change can be undone.
+          const coverUndo = snapshotCover(trk) ?? {};
           if (trk.sourceType === 'file') {
             void updateLocalTrackMetadata(trk.id, {
               coverSource: 'online',
               coverRemoteUrl: coverUrl,
+              coverUndo,
             });
-            // Keep the bytes too: the URL alone dies without a connection.
-            void persistCoverBlob(trk.id, coverUrl, { replace });
+            // Keep the bytes too: the URL alone dies without a connection. The
+            // key that comes back names this art, so an undo can find it again.
+            void persistCoverBlob(trk.id, coverUrl, { replace }).then((key) => {
+              if (!key) return;
+              setTracks((latest) =>
+                latest.map((entry) =>
+                  entry.id === trk.id && entry.coverUrl === coverUrl
+                    ? { ...entry, localCoverKey: key }
+                    : entry
+                )
+              );
+            });
           }
-          return { ...trk, coverUrl, coverSource: 'online' };
+          return { ...trk, coverUrl, coverSource: 'online', coverUndo };
         })
       );
     },

@@ -37,6 +37,7 @@ import { Capacitor } from '@capacitor/core';
 import { Playlist, RecentPlaybackEntry, Track } from '../types/audio';
 import { useI18n } from '../context/LanguageContext';
 import type { ImportProgress } from '../services/importBatch';
+import type { CoverActionResult, CoverScope } from '../utils/coverUndo';
 import {
   LIBRARY_QUICK_FILTERS,
   filterLibraryTracks,
@@ -124,6 +125,10 @@ interface LibraryPanelProps {
   onDownloadTrackCover: (trackId: string) => void;
   /** Looks up a different cover for a track whose art is the wrong one. */
   onReplaceTrackCover: (trackId: string) => void;
+  /** Puts the picture the file itself carries back, on one row or its record. */
+  onRestoreFileCover: (trackId: string, scope: CoverScope) => Promise<CoverActionResult>;
+  /** Swaps a row back to the picture it showed before its last change. */
+  onUndoCoverChange: (trackId: string, scope: CoverScope) => Promise<CoverActionResult>;
   onOpenTrackLyrics: (trackId: string) => void;
   /** Puts the track right after the one playing. */
   onPlayNext: (trackId: string) => void;
@@ -207,6 +212,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onRemoveTrack,
   onDownloadTrackCover,
   onReplaceTrackCover,
+  onRestoreFileCover,
+  onUndoCoverChange,
   onOpenTrackLyrics,
   onRevealCovers,
   onPlayNext,
@@ -227,6 +234,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
 
   const [assigningTrackId, setAssigningTrackId] = useState<string | null>(null);
+  /** The row whose cover menu is open, and what the last action answered. */
+  const [coverMenuTrackId, setCoverMenuTrackId] = useState<string | null>(null);
+  const [coverMenuNotice, setCoverMenuNotice] = useState<string | null>(null);
+  const [coverMenuBusy, setCoverMenuBusy] = useState(false);
   const [quickListName, setQuickListName] = useState('');
   const [isRecentExpanded, setIsRecentExpanded] = useState(true);
 
@@ -1850,11 +1861,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                           and replaces the stored bytes. */}
                       <button
                         type="button"
-                        onClick={() =>
-                          trk.coverUrl
-                            ? onReplaceTrackCover(trk.id)
-                            : onDownloadTrackCover(trk.id)
-                        }
+                        onClick={() => {
+                          setCoverMenuNotice(null);
+                          setCoverMenuTrackId(trk.id);
+                        }}
                         disabled={isCoverDownloading}
                         title={trk.coverUrl ? t.lib.replaceCover : t.lib.downloadCoverInternet}
                         aria-label={`${trk.coverUrl ? t.lib.replaceCover : t.lib.downloadCoverInternet}: ${trk.title}`}
@@ -2154,6 +2164,102 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </div>
       )}
       </div>
+
+      {coverMenuTrackId &&
+        (() => {
+          const target = tracks.find((entry) => entry.id === coverMenuTrackId);
+          if (!target) return null;
+          const run = async (action: () => Promise<CoverActionResult>) => {
+            setCoverMenuBusy(true);
+            setCoverMenuNotice(null);
+            const result = await action().catch(() => 'nothing' as CoverActionResult);
+            setCoverMenuBusy(false);
+            if (result === 'ok') {
+              setCoverMenuTrackId(null);
+              return;
+            }
+            setCoverMenuNotice(result === 'no-art' ? t.lib.coverNoArt : t.lib.coverNoUndo);
+          };
+          const actionClass =
+            'w-full text-left rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12]';
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.lib.coverMenuTitle}
+              onClick={() => setCoverMenuTrackId(null)}
+            >
+              <div
+                className="w-full max-w-sm rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#14161b] p-3 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="px-2 pb-2">
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                    {t.lib.coverMenuTitle}
+                  </div>
+                  <div className="truncate text-sm font-semibold">{target.title}</div>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    disabled={coverMenuBusy}
+                    onClick={() => void run(() => onRestoreFileCover(target.id, 'track'))}
+                    className={actionClass}
+                  >
+                    {t.lib.coverFromFile}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={coverMenuBusy}
+                    onClick={() => void run(() => onRestoreFileCover(target.id, 'record'))}
+                    className={actionClass}
+                  >
+                    {t.lib.coverFromFileRecord}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={coverMenuBusy || !target.coverUndo}
+                    onClick={() => void run(() => onUndoCoverChange(target.id, 'track'))}
+                    className={actionClass}
+                  >
+                    {t.lib.coverUndo}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={coverMenuBusy || !target.coverUndo}
+                    onClick={() => void run(() => onUndoCoverChange(target.id, 'record'))}
+                    className={actionClass}
+                  >
+                    {t.lib.coverUndoRecord}
+                  </button>
+                  <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoverMenuTrackId(null);
+                      if (target.coverUrl) onReplaceTrackCover(target.id);
+                      else onDownloadTrackCover(target.id);
+                    }}
+                    className={actionClass}
+                  >
+                    {target.coverUrl ? t.lib.replaceCover : t.lib.downloadCoverInternet}
+                  </button>
+                </div>
+                {coverMenuNotice && (
+                  <div className="px-2 pt-2 text-[11px] text-[var(--warn)]">{coverMenuNotice}</div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCoverMenuTrackId(null)}
+                  className="mt-2 w-full rounded-xl px-3 py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] cursor-pointer"
+                >
+                  {t.lib.closeListSelector}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 };

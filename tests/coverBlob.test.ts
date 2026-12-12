@@ -5,6 +5,7 @@ import { hasLocalTrackCover, saveLocalTrackCover } from '../src/services/localLi
 import { persistCoverBlob } from '../src/services/coverStore';
 
 vi.mock('../src/services/localLibraryDb', () => ({
+  coverKeyFor: vi.fn(async () => 'key-1'),
   hasLocalTrackCover: vi.fn(async () => false),
   saveLocalTrackCover: vi.fn(async () => true),
 }));
@@ -77,9 +78,11 @@ describe('persistCoverBlob', () => {
     vi.unstubAllGlobals();
   });
 
-  it('stores the downloaded bytes for the track', async () => {
+  it('stores the downloaded bytes for the track and names them', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
-    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(true);
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(
+      'key-1'
+    );
     expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
   });
 
@@ -88,9 +91,7 @@ describe('persistCoverBlob', () => {
     vi.stubGlobal('fetch', fetchMock);
     hasMock.mockResolvedValue(true);
 
-    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(
-      true
-    );
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(saveMock).not.toHaveBeenCalled();
   });
@@ -101,13 +102,13 @@ describe('persistCoverBlob', () => {
 
     await expect(
       persistCoverBlob('local-1', 'https://example.test/other.jpg', { replace: true })
-    ).resolves.toBe(true);
+    ).resolves.toBe('key-1');
     expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
   });
 
   it('writes nothing when the download fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
-    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBe(false);
+    await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBeNull();
     expect(saveMock).not.toHaveBeenCalled();
   });
 });

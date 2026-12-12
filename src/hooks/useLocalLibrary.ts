@@ -18,10 +18,12 @@ import {
   type ScannedFiles,
 } from '../services/libraryFolderScanner';
 import {
+  coverKeyFor,
   deleteLibraryFolder,
   deleteLocalTrack,
   deleteUnseenLocalTracks,
   loadAllLocalTracks,
+  loadCoverBlobByKey,
   loadLibraryFolders,
   loadLocalTrackCover,
   markLocalTracksSeen,
@@ -119,6 +121,14 @@ import {
 } from '../utils/platform';
 import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
 import { LEGACY_LOCAL_GENRE } from '../utils/legacyGenre';
+import { isSameCoverRecord } from '../utils/coverRecord';
+import { isGenericAlbum } from '../utils/genericNames';
+import {
+  coverFieldsFor,
+  snapshotCover,
+  type CoverActionResult,
+  type CoverScope,
+} from '../utils/coverUndo';
 import { readLyricsText } from '../utils/textDecoding';
 import { useCoverArt } from './useCoverArt';
 import { useLyrics } from './useLyrics';
@@ -664,6 +674,147 @@ export function useLocalLibrary({
       })();
     }
   }, []);
+
+  /** The picture the file itself carries; null when it has none. */
+  const readFileCoverBlob = useCallback(async (trk: Track): Promise<Blob | null> => {
+    const folder = trk.sourceFolderId
+      ? libraryFoldersRef.current.find((entry) => entry.id === trk.sourceFolderId)
+      : undefined;
+    if (folder?.nativeTreeUri && trk.nativeDocumentId && trk.fileName) {
+      return readSafEmbeddedPicture(folder.nativeTreeUri, {
+        documentId: trk.nativeDocumentId,
+        name: trk.fileName,
+      }).catch(() => null);
+    }
+    // A file from a browser folder has no tree URI: its own bytes still carry
+    // the tags, so the picture comes out of the loaded file.
+    if (!trk.objectUrl) return null;
+    try {
+      const body = await fetch(trk.objectUrl).then((res) => res.blob());
+      const meta = await extractAudioMetadata(
+        new File([body], trk.fileName ?? 'audio', { type: body.type })
+      );
+      return meta.coverBlob ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /** The same read, plus the key that names the picture in the cover store. */
+  const readFileCover = useCallback(
+    async (trk: Track): Promise<{ blob: Blob; key: string } | null> => {
+      const blob = await readFileCoverBlob(trk);
+      if (!blob) return null;
+      return { blob, key: await coverKeyFor(blob) };
+    },
+    [readFileCoverBlob]
+  );
+
+  /**
+   * The rows a cover action reaches: the track itself, or its record. A record
+   * is the album plus the artist that owns it, and an album with no real name
+   * stays on its own row.
+   */
+  const coverActionTargets = useCallback(
+    (trackId: string, scope: CoverScope): Track[] => {
+      const all = tracksRef.current;
+      const source = all.find((trk) => trk.id === trackId);
+      if (!source) return [];
+      if (scope !== 'record' || isGenericAlbum(source.album)) return [source];
+      return all.filter((trk) => isSameCoverRecord(source, trk));
+    },
+    []
+  );
+
+  /**
+   * Puts the file's own picture back on a track, or on every file of its disc.
+   *
+   * Each file is asked for its own art, because on a compilation every track is
+   * its own file with its own picture. A file that carries none takes the first
+   * picture the disc did offer, so the disc never ends up half bare.
+   */
+  const handleRestoreFileCover = useCallback(
+    async (trackId: string, scope: CoverScope = 'track'): Promise<CoverActionResult> => {
+      const source = tracksRef.current.find((trk) => trk.id === trackId);
+      if (!source) return 'nothing';
+      const targets = coverActionTargets(trackId, scope);
+      if (targets.length === 0) return 'nothing';
+
+      const own: ({ blob: Blob; key: string } | null)[] = [];
+      for (const trk of targets) own.push(await readFileCover(trk));
+      const shared = own.find((art): art is { blob: Blob; key: string } => Boolean(art)) ?? null;
+      if (!shared) return 'no-art';
+
+      for (let index = 0; index < targets.length; index++) {
+        const trk = targets[index];
+        const { blob, key } = own[index] ?? shared;
+        // Nothing to write when the row already shows exactly this picture.
+        if (trk.localCoverKey === key && trk.coverSource === 'local') continue;
+        const coverUndo = snapshotCover(trk) ?? {};
+        await saveLocalTrackCover(trk.id, blob);
+        void updateLocalTrackMetadata(trk.id, {
+          coverSource: 'local',
+          coverRemoteUrl: null,
+          coverKey: key,
+          coverUndo,
+        });
+        const coverUrl = URL.createObjectURL(blob);
+        if (trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+        setTracks((prev) =>
+          prev.map((entry) =>
+            entry.id === trk.id
+              ? {
+                  ...entry,
+                  coverUrl,
+                  coverSource: 'local' as const,
+                  localCoverKey: key,
+                  coverUndo,
+                }
+              : entry
+          )
+        );
+      }
+      return 'ok';
+    },
+    [coverActionTargets, readFileCover, setTracks]
+  );
+
+  /**
+   * Swaps the picture a row shows with the one it had before the last change.
+   * The swap is symmetric: undoing an undo puts the change back.
+   */
+  const handleUndoCoverChange = useCallback(
+    async (trackId: string, scope: CoverScope = 'track'): Promise<CoverActionResult> => {
+      const source = tracksRef.current.find((trk) => trk.id === trackId);
+      if (!source) return 'nothing';
+      const targets = coverActionTargets(trackId, scope).filter((trk) => trk.coverUndo);
+      if (targets.length === 0) return 'nothing';
+
+      for (const trk of targets) {
+        const undo = trk.coverUndo ?? {};
+        const blob = undo.key ? await loadCoverBlobByKey(undo.key) : null;
+        const coverUrl = blob ? URL.createObjectURL(blob) : undo.remoteUrl;
+        const coverUndo = snapshotCover(trk) ?? {};
+        if (trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+        void updateLocalTrackMetadata(trk.id, { ...coverFieldsFor(undo), coverUndo });
+        setTracks((prev) =>
+          prev.map((entry) =>
+            entry.id === trk.id
+              ? {
+                  ...entry,
+                  coverUrl,
+                  coverSource: undo.source,
+                  localCoverKey: undo.key,
+                  coverUndo,
+                }
+              : entry
+          )
+        );
+      }
+      return 'ok';
+    },
+    [coverActionTargets, setTracks]
+  );
 
   /** Tracks the last rescan could not find; they can be dropped in one step. */
   const missingTrackIds = useMemo(() => selectMissingTrackIds(tracks), [tracks]);
@@ -2375,6 +2526,8 @@ export function useLocalLibrary({
     handleDownloadTrackCover,
     handleReplaceTrackCover,
     handleDownloadAllMissingCovers,
+    handleRestoreFileCover,
+    handleUndoCoverChange,
     revealLocalCovers,
     lyricsLoadingIds,
     lyricsErrors,

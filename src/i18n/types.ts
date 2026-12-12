@@ -175,6 +175,13 @@ export interface Translations {
     removeTrack: string;
     containersForTrack: string;
     closeListSelector: string;
+    coverMenuTitle: string;
+    coverFromFile: string;
+    coverFromFileRecord: string;
+    coverUndo: string;
+    coverUndoRecord: string;
+    coverNoArt: string;
+    coverNoUndo: string;
     noPlaylistsYet: string;
     newListWithTrackPlaceholder: string;
     create: string;

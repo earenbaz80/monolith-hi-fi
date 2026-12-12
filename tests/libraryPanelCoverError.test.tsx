@@ -55,6 +55,8 @@ function renderPanel(coverErrors: Record<string, string>, tracks: Track[] = [tra
       onRemoveTrack={noop}
       onDownloadTrackCover={noop}
       onReplaceTrackCover={noop}
+      onRestoreFileCover={async () => 'ok' as const}
+      onUndoCoverChange={async () => 'ok' as const}
       onOpenTrackLyrics={noop}
       onPlayNext={noop}
       onAddToQueue={noop}

@@ -224,7 +224,10 @@ async function runTrackTransaction(
 }
 
 export type LocalTrackPatch = Partial<Omit<Track, 'id' | 'objectUrl' | 'coverUrl'>> & {
-  coverRemoteUrl?: string;
+  /** `null` clears the address: the row goes back to a picture with no source. */
+  coverRemoteUrl?: string | null;
+  /** `null` clears the pointer: the stored bytes stay, this row just leaves them. */
+  coverKey?: string | null;
   /** The patch came from a real tag read: it may settle a pending genre. */
   genreRead?: boolean;
 };
@@ -235,12 +238,14 @@ function applyTrackPatch(
   patch: LocalTrackPatch
 ): PersistedLocalTrackRecord | null {
   if (!existing) return null;
-  const { coverRemoteUrl, genreRead, ...fieldPatch } = patch;
+  const { coverRemoteUrl, coverKey, genreRead, ...fieldPatch } = patch;
   // A row waiting for its genre keeps the marker when this write read no tags.
   const trackFields = keepPendingGenre(existing.track, fieldPatch, Boolean(genreRead));
   return {
     ...existing,
-    coverRemoteUrl: coverRemoteUrl ?? existing.coverRemoteUrl,
+    coverRemoteUrl:
+      coverRemoteUrl === undefined ? existing.coverRemoteUrl : (coverRemoteUrl ?? undefined),
+    coverKey: coverKey === undefined ? existing.coverKey : (coverKey ?? undefined),
     track: {
       ...existing.track,
       ...trackFields,
@@ -383,7 +388,7 @@ export async function hasLocalTrackCover(id: string): Promise<boolean> {
  * Content key of a picture: the same image on every track of an album is one
  * entry, so a 14k-track library does not store its art fourteen thousand times.
  */
-async function coverKeyFor(blob: Blob): Promise<string> {
+export async function coverKeyFor(blob: Blob): Promise<string> {
   try {
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(digest))
@@ -435,6 +440,31 @@ export async function saveLocalTrackCover(id: string, blob: Blob): Promise<boole
     } catch {
       db.close();
       resolve(false);
+    }
+  });
+}
+
+/** One picture of the cover store by its content key, for undo. */
+export async function loadCoverBlobByKey(key: string): Promise<Blob | null> {
+  const db = await openLibraryDb();
+  if (!db) return null;
+
+  return new Promise<Blob | null>((resolve) => {
+    try {
+      const tx = db.transaction(COVERS_STORE_NAME, 'readonly');
+      const req = tx.objectStore(COVERS_STORE_NAME).get(key);
+      req.onsuccess = () => {
+        const art = req.result as { blob?: Blob } | undefined;
+        db.close();
+        resolve(art?.blob ?? null);
+      };
+      req.onerror = () => {
+        db.close();
+        resolve(null);
+      };
+    } catch {
+      db.close();
+      resolve(null);
     }
   });
 }
