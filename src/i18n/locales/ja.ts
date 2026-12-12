@@ -152,6 +152,7 @@ const ja: Translations = {
       queueRemove: 'キューから削除',
       playNext: '次に再生',
       addToQueue: 'キューに追加',
+      shufflePlay: 'シャッフル再生',
       noResults: '該当なし',
       emptyContainerTitle: 'このリストにはまだ曲がありません',
       emptyContainerDesc: '「曲を整理」からライブラリ内の曲を追加できます。',

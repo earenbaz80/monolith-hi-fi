@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpDown,
@@ -24,6 +25,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Shuffle,
   Tag,
   Trash2,
   Upload,
@@ -127,6 +129,10 @@ interface LibraryPanelProps {
   onPlayNext: (trackId: string) => void;
   /** Appends the track to the end of the queue. */
   onAddToQueue: (trackId: string) => void;
+  /** Appends a whole record to the queue in one edit. */
+  onAddTracksToQueue?: (trackIds: string[]) => void;
+  /** Starts a card with shuffle on. */
+  onShuffleGroup?: (trackId: string) => void;
   /** Asks the library for the stored art of the rows about to render. */
   onRevealCovers?: (trackIds: string[]) => void;
   /** Folder import progress, or null when nothing is being imported. */
@@ -205,6 +211,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onRevealCovers,
   onPlayNext,
   onAddToQueue,
+  onAddTracksToQueue,
+  onShuffleGroup,
   importProgress,
   onCancelImport,
 }) => {
@@ -230,6 +238,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   // and folders. A card opens its tracks in place; the header chip goes back.
   const [viewMode, setViewMode] = useState<LibraryView>(loadInitialView);
   const [selectedGroup, setSelectedGroup] = useState<LibraryGroup | null>(null);
+
+  // A long press on a card opens its actions, so a record can start playing
+  // without opening the list first. The press is cancelled by a scroll, so
+  // dragging the grid never opens it.
+  const [cardActionsGroup, setCardActionsGroup] = useState<LibraryGroup | null>(null);
+  const cardHoldTimerRef = useRef<number | null>(null);
+  const cardHoldFiredRef = useRef(false);
+  const cardHoldStartRef = useRef({ x: 0, y: 0 });
 
   // Only the cards on screen ask for art. The grid mounts every card, and
   // asking for the whole library at once is thousands of stored pictures: on a
@@ -283,6 +299,78 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
   // A set, not the array: the filter asks once per row on every keystroke.
   const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const clearCardHold = useCallback(() => {
+    if (cardHoldTimerRef.current !== null) {
+      window.clearTimeout(cardHoldTimerRef.current);
+      cardHoldTimerRef.current = null;
+    }
+  }, []);
+
+  // The timer must not outlive the card that started it.
+  useEffect(() => clearCardHold, [clearCardHold]);
+
+  const startCardHold = useCallback(
+    (group: LibraryGroup, x: number, y: number) => {
+      clearCardHold();
+      cardHoldFiredRef.current = false;
+      cardHoldStartRef.current = { x, y };
+      cardHoldTimerRef.current = window.setTimeout(() => {
+        cardHoldTimerRef.current = null;
+        cardHoldFiredRef.current = true;
+        setCardActionsGroup(group);
+      }, 450);
+    },
+    [clearCardHold]
+  );
+
+  const closeCardActions = useCallback(() => {
+    // The next tap must be a tap again, even when the menu was closed by its
+    // backdrop instead of by the card that opened it.
+    cardHoldFiredRef.current = false;
+    setCardActionsGroup(null);
+  }, []);
+
+  // Ids of a card that still exist in the library: a record may keep a row of
+  // a deleted file until the next scan prunes it.
+  const groupTrackIds = useCallback(
+    (group: LibraryGroup): string[] => group.trackIds.filter((id) => trackMap.has(id)),
+    [trackMap]
+  );
+
+  const playCardGroup = useCallback(
+    (group: LibraryGroup) => {
+      const first = groupTrackIds(group)[0];
+      if (first) onSelectTrack(first);
+      closeCardActions();
+    },
+    [closeCardActions, groupTrackIds, onSelectTrack]
+  );
+
+  const shuffleCardGroup = useCallback(
+    (group: LibraryGroup) => {
+      const ids = groupTrackIds(group);
+      const pick = ids[Math.floor(Math.random() * ids.length)];
+      if (pick) {
+        if (onShuffleGroup) onShuffleGroup(pick);
+        else onSelectTrack(pick);
+      }
+      closeCardActions();
+    },
+    [closeCardActions, groupTrackIds, onSelectTrack, onShuffleGroup]
+  );
+
+  const queueCardGroup = useCallback(
+    (group: LibraryGroup) => {
+      const ids = groupTrackIds(group);
+      if (ids.length > 0) {
+        if (onAddTracksToQueue) onAddTracksToQueue(ids);
+        else ids.forEach((id) => onAddToQueue(id));
+      }
+      closeCardActions();
+    },
+    [closeCardActions, groupTrackIds, onAddToQueue, onAddTracksToQueue]
+  );
 
   const resolvedRecentSessions = useMemo(() => {
     return recentHistory
@@ -698,6 +786,60 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
+      {/* The sheet sits on the body: the panel animates and clips, which would
+          otherwise turn a fixed overlay into a box inside the panel. */}
+      {cardActionsGroup &&
+        createPortal(
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 p-3 sm:items-center"
+          role="presentation"
+          onClick={closeCardActions}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={cardActionsGroup.name || t.lib.title}
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#23262F] p-2 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="truncate px-2 pb-1.5 pt-1 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+              {cardActionsGroup.name}
+            </p>
+            <button
+              type="button"
+              onClick={() => playCardGroup(cardActionsGroup)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[42px]"
+            >
+              <Play className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+              <span className="truncate">{t.lib.play}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => shuffleCardGroup(cardActionsGroup)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[42px]"
+            >
+              <Shuffle className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+              <span className="truncate">{t.lib.shufflePlay}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => queueCardGroup(cardActionsGroup)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[42px]"
+            >
+              <ListPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+              <span className="truncate">{t.lib.addToQueue}</span>
+            </button>
+            <button
+              type="button"
+              onClick={closeCardActions}
+              className="mt-1 flex w-full items-center justify-center rounded-xl px-2.5 py-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[38px]"
+            >
+              {t.lib.cancel}
+            </button>
+          </div>
+        </div>,
+          document.body
+        )}
       {/* Header: one line, like the bands under it. Title, scope and the
           import button share the row (the scope truncates) so the surface
           keeps its height for rows of music. */}
@@ -1493,7 +1635,26 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   type="button"
                   ref={(card) => attachGroupCard(group.key, card)}
                   data-group-key={group.key}
-                  onClick={() => setSelectedGroup(group)}
+                  onPointerDown={(event) => startCardHold(group, event.clientX, event.clientY)}
+                  onPointerMove={(event) => {
+                    if (cardHoldTimerRef.current === null) return;
+                    const dx = event.clientX - cardHoldStartRef.current.x;
+                    const dy = event.clientY - cardHoldStartRef.current.y;
+                    // A drag scrolls the grid; it is not a hold.
+                    if (Math.hypot(dx, dy) > 10) clearCardHold();
+                  }}
+                  onPointerUp={clearCardHold}
+                  onPointerLeave={clearCardHold}
+                  onPointerCancel={clearCardHold}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onClick={() => {
+                    // The hold already opened the menu: this release is not a tap.
+                    if (cardHoldFiredRef.current) {
+                      cardHoldFiredRef.current = false;
+                      return;
+                    }
+                    setSelectedGroup(group);
+                  }}
                   className="group flex min-w-0 flex-col text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
                 >
                   {/* Large art, the way a record library is browsed: the cover

@@ -152,6 +152,7 @@ const it: Translations = {
       queueRemove: 'Rimuovi dalla coda',
       playNext: 'Riproduci dopo',
       addToQueue: 'Aggiungi alla coda',
+      shufflePlay: 'Riproduzione casuale',
       noResults: 'Nessun risultato',
       emptyContainerTitle: 'Questa playlist non contiene ancora brani',
       emptyContainerDesc: 'Aggiungi brani dalla libreria con «Organizza brani».',

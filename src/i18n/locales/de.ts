@@ -152,6 +152,7 @@ const de: Translations = {
       queueRemove: 'Aus der Warteschlange entfernen',
       playNext: 'Als Nächstes abspielen',
       addToQueue: 'Zur Warteschlange hinzufügen',
+      shufflePlay: 'Zufällig abspielen',
       noResults: 'Keine Treffer',
       emptyContainerTitle: 'Diese Playlist enthält noch keine Titel',
       emptyContainerDesc: 'Füge Titel aus der Mediathek über „Titel verwalten“ hinzu.',

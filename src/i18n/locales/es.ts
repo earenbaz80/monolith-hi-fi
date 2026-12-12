@@ -152,6 +152,7 @@ const es: Translations = {
       queueRemove: 'Quitar de la cola',
       playNext: 'Reproducir luego',
       addToQueue: 'Agregar a la cola',
+      shufflePlay: 'Aleatorio',
       noResults: 'Sin resultados',
       emptyContainerTitle: 'Este contenedor aún no tiene pistas',
       emptyContainerDesc: 'Añade pistas existentes de tu biblioteca o usa «Organizar pistas» para armar esta lista.',

@@ -152,6 +152,7 @@ const hi: Translations = {
       queueRemove: 'कतार से हटाएँ',
       playNext: 'अगला चलाएँ',
       addToQueue: 'कतार में जोड़ें',
+      shufflePlay: 'शफ़ल चलाएँ',
       noResults: 'कोई परिणाम नहीं',
       emptyContainerTitle: 'इस प्लेलिस्ट में अभी कोई ट्रैक नहीं है',
       emptyContainerDesc: '«ट्रैक व्यवस्थित करें» से अपनी लाइब्रेरी के गाने जोड़ें।',

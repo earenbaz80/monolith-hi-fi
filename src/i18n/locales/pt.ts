@@ -152,6 +152,7 @@ const pt: Translations = {
       queueRemove: 'Remover da fila',
       playNext: 'Tocar em seguida',
       addToQueue: 'Adicionar à fila',
+      shufflePlay: 'Reprodução aleatória',
       noResults: 'Sem resultados',
       emptyContainerTitle: 'Esta lista ainda está vazia',
       emptyContainerDesc: 'Adicione faixas existentes da biblioteca usando «Organizar faixas».',

@@ -228,6 +228,8 @@ export interface Translations {
     queueRemove: string;
     playNext: string;
     addToQueue: string;
+    /** Card action that starts the record with shuffle on. */
+    shufflePlay: string;
     noResults: string;
   };
   eq: {

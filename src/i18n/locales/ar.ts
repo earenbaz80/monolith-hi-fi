@@ -152,6 +152,7 @@ const ar: Translations = {
       queueRemove: 'إزالة من القائمة',
       playNext: 'تشغيل لاحقًا',
       addToQueue: 'إضافة إلى القائمة',
+      shufflePlay: 'تشغيل عشوائي',
       noResults: 'لا توجد نتائج',
       emptyContainerTitle: 'هذه القائمة فارغة حالياً',
       emptyContainerDesc: 'أضف مسارات من مكتبتك باستخدام «تنظيم المسارات».',

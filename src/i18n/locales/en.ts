@@ -152,6 +152,7 @@ const en: Translations = {
       queueRemove: 'Remove from queue',
       playNext: 'Play next',
       addToQueue: 'Add to queue',
+      shufflePlay: 'Shuffle play',
       noResults: 'No results',
       emptyContainerTitle: 'This playlist has no tracks yet',
       emptyContainerDesc: 'Add existing tracks from your library or use "Organize tracks" to populate it.',

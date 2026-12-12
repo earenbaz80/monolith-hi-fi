@@ -152,6 +152,7 @@ const ru: Translations = {
       queueRemove: 'Убрать из очереди',
       playNext: 'Играть следующим',
       addToQueue: 'Добавить в очередь',
+      shufflePlay: 'Случайное воспроизведение',
       noResults: 'Ничего не найдено',
       emptyContainerTitle: 'В этом списке пока нет треков',
       emptyContainerDesc: 'Добавьте треки из медиатеки через «Выбрать треки».',

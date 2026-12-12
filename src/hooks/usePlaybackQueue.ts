@@ -404,6 +404,19 @@ export function usePlaybackQueue({
     [editQueue, queueTrack]
   );
 
+  /**
+   * Appends a whole record in one edit. Calling the single-track path once per
+   * id would build every edit from the same queue and keep only the last one.
+   */
+  const handleAddTracksToQueue = useCallback(
+    (trackIds: string[]) => {
+      const known = trackIds.filter((id) => queueTrack(id));
+      if (known.length === 0) return;
+      editQueue((ids) => known.reduce((next, id) => appendQueueId(next, id), ids));
+    },
+    [editQueue, queueTrack]
+  );
+
   useEffect(() => {
     try {
       localStorage.setItem(CURRENT_TRACK_STORAGE_KEY, currentTrackId);
@@ -1210,6 +1223,7 @@ export function usePlaybackQueue({
     handleQueueRemove,
     handlePlayNext,
     handleAddToQueue,
+    handleAddTracksToQueue,
     upcomingTrack,
     playTrackById,
     handleNext,

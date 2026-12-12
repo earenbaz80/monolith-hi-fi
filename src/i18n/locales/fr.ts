@@ -152,6 +152,7 @@ const fr: Translations = {
       queueRemove: 'Retirer de la file',
       playNext: 'Lire ensuite',
       addToQueue: 'Ajouter à la file',
+      shufflePlay: 'Lecture aléatoire',
       noResults: 'Aucun résultat',
       emptyContainerTitle: 'Cette liste est encore vide',
       emptyContainerDesc: 'Ajoutez des pistes existantes ou utilisez « Organiser les pistes ».',

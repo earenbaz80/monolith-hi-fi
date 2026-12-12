@@ -152,6 +152,7 @@ const zh: Translations = {
       queueRemove: '从队列移除',
       playNext: '接下来播放',
       addToQueue: '添加到队列',
+      shufflePlay: '随机播放',
       noResults: '无结果',
       emptyContainerTitle: '此列表暂无曲目',
       emptyContainerDesc: '点击「管理曲目」从曲库中添加歌曲。',

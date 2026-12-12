@@ -540,6 +540,7 @@ function MonolithApp() {
     handleQueueRemove,
     handlePlayNext,
     handleAddToQueue,
+    handleAddTracksToQueue,
     playTrackById,
     handleNext,
     handlePrev,
@@ -1683,6 +1684,11 @@ function MonolithApp() {
                                 onRevealCovers={revealLocalCovers}
                                 onPlayNext={handlePlayNext}
                                 onAddToQueue={handleAddToQueue}
+                                onAddTracksToQueue={handleAddTracksToQueue}
+                                onShuffleGroup={(trackId) => {
+                                  setShuffle(true);
+                                  playTrackById(trackId, 0, isPlaying);
+                                }}
                                 importProgress={importProgress}
                                 onCancelImport={handleCancelImport}
                                 albumFocus={albumFocus}
