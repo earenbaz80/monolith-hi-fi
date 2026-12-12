@@ -20,6 +20,8 @@ export interface VirtualRowsResult {
   pitch: number;
   /** Measured gap between rows (`space-y`-style margin). */
   gap: number;
+  /** Scrolls so the given row lands at the top of the box. */
+  jumpTo: (rowIndex: number) => void;
 }
 
 /**
@@ -155,11 +157,28 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
     };
   }, [compute, enabled]);
 
+  /**
+   * The A–Z rail lands on a row the window has not mounted, so it cannot scroll
+   * to an element: it sets the offset from the measured pitch and recomputes the
+   * window in the same gesture.
+   */
+  const jumpTo = useCallback(
+    (rowIndex: number) => {
+      const box = listRef.current;
+      if (!box) return;
+      const row = Math.max(0, Math.min(Math.max(0, count - 1), rowIndex));
+      box.scrollTop = row * pitchRef.current;
+      compute();
+    },
+    [compute, count]
+  );
+
   return {
     listRef,
     start: enabled ? range.start : 0,
     end: enabled ? range.end : count,
     pitch: geometry.pitch,
     gap: geometry.gap,
+    jumpTo,
   };
 }

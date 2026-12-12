@@ -44,6 +44,7 @@ import {
 } from '../services/librarySearch';
 import { Translations } from '../i18n/translations';
 import { sortLibraryTracks, type LibrarySortKey } from '../utils/librarySort';
+import { buildLibraryIndex, type LibraryIndexSection } from '../utils/libraryIndex';
 import {
   LIBRARY_VIEWS,
   groupTracksByAlbum,
@@ -372,6 +373,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     end: lastVisibleRow,
     pitch: rowPitch,
     gap: rowGap,
+    jumpTo: jumpToRow,
   } = useVirtualRows(rowCount, virtualizeRows);
 
   const attachListBox = useCallback(
@@ -424,6 +426,63 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   // puts after the spacer's own box.
   const rowsAbovePad = windowStart > 0 ? windowStart * rowPitch - rowGap : 0;
   const rowsBelowPad = windowEnd < rowCount ? (rowCount - windowEnd) * rowPitch - rowGap : 0;
+
+  // The A–Z rail names the first item of every letter; the grid is always
+  // sorted by name. A list ordered by date or plays has no letter to land on,
+  // so it is indexed by title instead: picking a letter turns the list to that
+  // order, which is the only one where the letter is where the rail says.
+  const alphabeticalSort =
+    sortKey === 'title' || sortKey === 'artist' || sortKey === 'album';
+  const titleOrderedTracks = useMemo(
+    () =>
+      showGroups || alphabeticalSort
+        ? []
+        : sortLibraryTracks(filteredTracks, 'title', addedOrder),
+    [addedOrder, alphabeticalSort, filteredTracks, showGroups]
+  );
+  const indexNames = useMemo(() => {
+    if (showGroups) return groups.map((group) => group.name);
+    if (alphabeticalSort) {
+      return displayedTracks.map((track) =>
+        sortKey === 'title' ? track.title : sortKey === 'artist' ? track.artist : track.album
+      );
+    }
+    return titleOrderedTracks.map((track) => track.title);
+  }, [alphabeticalSort, displayedTracks, groups, showGroups, sortKey, titleOrderedTracks]);
+  const indexSections = useMemo(() => buildLibraryIndex(indexNames), [indexNames]);
+  const showIndexRail = indexSections.length > 1;
+  const [indexLetter, setIndexLetter] = useState<string | null>(null);
+  const indexRailRef = useRef<HTMLDivElement | null>(null);
+  const indexDraggingRef = useRef(false);
+
+  const pendingIndexJumpRef = useRef<number | null>(null);
+  const jumpToIndexSection = useCallback(
+    (section: LibraryIndexSection) => {
+      // The grid jumps in rows: the card sits in the row that holds it.
+      const row = showGroups ? Math.floor(section.index / gridColumns) : section.index;
+      if (!showGroups && !alphabeticalSort) {
+        // The list is in another order: changing it to title order is what
+        // makes the letter true, and the jump waits for that render.
+        pendingIndexJumpRef.current = row;
+        setSortKey('title');
+      } else {
+        jumpToRow(row);
+      }
+      setIndexLetter(section.letter);
+    },
+    [alphabeticalSort, gridColumns, jumpToRow, showGroups]
+  );
+
+  const selectIndexAt = (clientY: number) => {
+    const rail = indexRailRef.current;
+    if (!rail || indexSections.length === 0) return;
+    const rect = rail.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    // The letters share the rail height, so the finger's height picks one.
+    const ratio = Math.min(0.999, Math.max(0, (clientY - rect.top) / rect.height));
+    const section = indexSections[Math.floor(ratio * indexSections.length)];
+    if (section) jumpToIndexSection(section);
+  };
 
   // Art is stored, not loaded: the rows in the window ask for theirs and the
   // rest of the library costs nothing.
@@ -534,6 +593,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     trackListRef,
     viewMode,
   ]);
+
+  // A letter was picked while the list was in another order: land on it once
+  // the title order is on screen. It runs after the reset above, which would
+  // otherwise drop the jump back to the top on the same commit.
+  useEffect(() => {
+    const pending = pendingIndexJumpRef.current;
+    if (pending === null || !alphabeticalSort) return;
+    pendingIndexJumpRef.current = null;
+    jumpToRow(pending);
+  }, [alphabeticalSort, jumpToRow]);
 
   // Another container or a record opened from the deck clears the card that
   // was open, so the two scopes never stack.
@@ -1324,6 +1393,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )}
 
       {/* Track List */}
+      <div className="flex-1 min-h-0 flex gap-0.5">
       <div
         ref={attachListBox}
         // Scroll anchoring would shift the page when rows above the viewport are
@@ -1856,6 +1926,59 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             )}
           </>
         )}
+      </div>
+      {showIndexRail && (
+        <div className="relative z-10 shrink-0 flex items-center">
+          {/* Tap or drag: the finger's height on the rail picks the letter and
+              the bubble names it while it moves. */}
+          <div
+            ref={indexRailRef}
+            className="flex max-h-full flex-col touch-none select-none cursor-pointer"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              indexDraggingRef.current = true;
+              selectIndexAt(event.clientY);
+              // Capture is what keeps the drag on the rail; a pointer that is
+              // already gone must not take the jump down with it.
+              if (event.currentTarget.isConnected) {
+                try {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                } catch {
+                  // No active pointer: the jump above still stands.
+                }
+              }
+            }}
+            onPointerMove={(event) => {
+              if (indexDraggingRef.current) selectIndexAt(event.clientY);
+            }}
+            onPointerUp={(event) => {
+              indexDraggingRef.current = false;
+              setIndexLetter(null);
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
+            onPointerCancel={() => {
+              indexDraggingRef.current = false;
+              setIndexLetter(null);
+            }}
+          >
+            {indexSections.map((section) => (
+              <span
+                key={section.letter}
+                className="flex h-5 w-5 items-center justify-center text-[10px] font-bold leading-none text-neutral-500 dark:text-neutral-400"
+              >
+                {section.letter}
+              </span>
+            ))}
+          </div>
+          {indexLetter && (
+            <span className="pointer-events-none absolute right-5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl bg-[var(--signal)] text-base font-bold text-[var(--signal-ink)] shadow-lg">
+              {indexLetter}
+            </span>
+          )}
+        </div>
+      )}
       </div>
     </div>
   );
