@@ -206,7 +206,17 @@ describe('release:status', () => {
     expect(stdout).toContain('borrador v1.0.4');
     expect(stdout).toContain('(coincide con el feed)');
     expect(stdout).toContain('local no · remoto no');
+    expect(stdout).toContain('cuerpo    el borrador muestra el doc');
     expect(stdout).toContain('siguiente paso 4:');
+  });
+
+  it('says publicado, not borrador, once the release is out', () => {
+    const root = createRepo();
+    const { stdout } = runStatus(root, releaseJson({ isDraft: false }));
+
+    expect(stdout).toContain('publicado v1.0.4');
+    expect(stdout).toContain('cuerpo    el release publicado muestra el doc');
+    expect(stdout).not.toContain('el borrador muestra');
   });
 
   it('moves to publishing once the tag is pushed', () => {

@@ -220,10 +220,12 @@ function main() {
   if (doc === null) say('notas', `no se puede leer ${notesDoc}`);
   else say('notas', notesMatch ? 'el feed es el aplanado del doc' : 'el feed NO es el aplanado del doc');
 
+  // The page is a draft until it is published, and the line has to say which.
+  const what = releaseState === 'published' ? 'el release publicado' : 'el borrador';
   const bodyMatch =
     doc !== null && typeof release?.body === 'string' && release.body.trimEnd() === doc.trimEnd();
   if (doc === null) say('cuerpo', `no se puede leer ${notesDoc}`);
-  else say('cuerpo', bodyMatch ? 'el borrador muestra el doc' : 'el borrador NO muestra el doc');
+  else say('cuerpo', bodyMatch ? `${what} muestra el doc` : `${what} NO muestra el doc`);
 
   // --- checklist and the pending step --------------------------------------
 
