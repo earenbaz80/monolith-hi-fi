@@ -5,6 +5,10 @@ import type { Track } from '../types/audio';
 import { formatTime } from '../utils/formatTime';
 import type { SleepTimerChoice } from '../utils/sleepTimer';
 import { SleepTimerBadge } from './SleepTimerBadge';
+import { useVirtualRows } from '../hooks/useVirtualRows';
+
+/** Above this many rows the queue renders a window instead of every row. */
+const QUEUE_VIRTUALIZE_ABOVE = 60;
 
 interface QueuePanelProps {
   isOpen: boolean;
@@ -95,6 +99,21 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  // The queue can hold the whole library: mounting thirteen thousand rows with
+  // their buttons is what made the sheet take seconds to open. Only the rows
+  // around the viewport are mounted, and the spacers keep the scroll height.
+  const virtualize = queue.length > QUEUE_VIRTUALIZE_ABOVE;
+  const {
+    listRef: queueListRef,
+    start: firstRow,
+    end: lastRow,
+    pitch: rowPitch,
+    gap: rowGap,
+  } = useVirtualRows(queue.length, virtualize);
+  const rowsAbovePad = firstRow > 0 ? firstRow * rowPitch - rowGap : 0;
+  const rowsBelowPad = lastRow < queue.length ? (queue.length - lastRow) * rowPitch - rowGap : 0;
+  const visibleQueue = virtualize ? queue.slice(firstRow, lastRow) : queue;
+
   if (!isOpen) return null;
 
   return (
@@ -146,23 +165,24 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
           </div>
         </header>
 
-        <div className="overflow-y-auto min-h-0">
+        <div className="overflow-y-auto min-h-0" ref={queueListRef}>
           {queue.length === 0 ? (
             <p className="px-4 py-6 text-xs text-neutral-500 dark:text-neutral-400">
               {t.lib.queueEmpty}
             </p>
           ) : (
+            <>
+              {rowsAbovePad > 0 && (
+                <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsAbovePad }} />
+              )}
             <ul className="divide-y divide-black/5 dark:divide-white/10">
-              {queue.map((track, index) => {
+              {visibleQueue.map((track, offset) => {
+                const index = virtualize ? firstRow + offset : offset;
                 const isCurrent = track.id === currentTrackId;
                 return (
                   <li
                     key={`${track.id}-${index}`}
-                    draggable
-                    onDragStart={(event) => handleDragStart(event, index)}
-                    onDragOver={(event) => handleDragOver(event, index)}
-                    onDrop={(event) => handleDrop(event, index)}
-                    onDragEnd={clearDrag}
+                    data-row-index={index}
                     className={`flex items-center gap-2 px-3 py-2 cursor-grab active:cursor-grabbing ${
                       isCurrent
                         ? 'bg-[#090A0C] text-white'
@@ -172,6 +192,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                         ? 'ring-2 ring-inset ring-[var(--signal)]'
                         : ''
                     }`}
+                    draggable
+                    onDragStart={(event) => handleDragStart(event, index)}
+                    onDragOver={(event) => handleDragOver(event, index)}
+                    onDrop={(event) => handleDrop(event, index)}
+                    onDragEnd={clearDrag}
                   >
                     <GripVertical
                       aria-hidden="true"
@@ -229,6 +254,10 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 );
               })}
             </ul>
+              {rowsBelowPad > 0 && (
+                <div aria-hidden="true" className="pointer-events-none" style={{ height: rowsBelowPad }} />
+              )}
+            </>
           )}
         </div>
       </div>

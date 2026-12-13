@@ -79,7 +79,7 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
    * row's own margin-top, which is what `space-y` puts there.
    */
   const measureGeometry = useCallback((box: HTMLElement) => {
-    const first = box.querySelector<HTMLElement>('.library-row');
+    const first = box.querySelector<HTMLElement>('[data-row-index]');
     if (!first || first.offsetHeight <= 0) return;
 
     // Tailwind's `space-y` puts the gap on every row but the last, as
@@ -88,7 +88,7 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
     const next = first.nextElementSibling;
     const gap =
       Number.parseFloat(own.marginBottom) ||
-      (next && next.classList.contains('library-row')
+      (next && next.hasAttribute('data-row-index')
         ? Number.parseFloat(getComputedStyle(next).marginTop) || 0
         : 0) ||
       gapRef.current;
@@ -113,10 +113,13 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
   // frames are throttled (background tab, reduced motion, automated checks).
   const compute = useCallback(() => {
     const box = listRef.current;
-    if (!box || !enabled) {
+    if (!enabled) {
       setRange((prev) => (prev.start === 0 && prev.end === count ? prev : { start: 0, end: count }));
       return;
     }
+    // A panel that starts closed has no box yet: keep the window the first
+    // open will render instead of expanding to the whole list.
+    if (!box) return;
 
     // Viewport maths instead of raw offsets: the visible slice of the box is the
     // intersection of its rect with the window and with every ancestor that
@@ -142,8 +145,13 @@ export function useVirtualRows(count: number, enabled: boolean): VirtualRowsResu
 
   // Layout effect, not effect: the first measurement must land in the same
   // commit as the rows, so the list never paints a window it then replaces.
+  // It runs on every commit because a panel that was closed when the range was
+  // last computed gets its box here, and nothing else would recompute it.
   useLayoutEffect(() => {
     compute();
+  });
+
+  useLayoutEffect(() => {
     if (!enabled) return;
 
     // `scroll` does not bubble, so the capture phase catches the document's
