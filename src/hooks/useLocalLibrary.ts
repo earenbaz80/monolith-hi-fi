@@ -54,6 +54,13 @@ import {
   walkSafFolder,
   type SafFolderEntry,
 } from '../services/nativeSafFolder';
+import {
+  beginFileRead,
+  endFileRead,
+  fileReadsInFlight,
+  libraryScanActive,
+  setLibraryScanActive,
+} from '../services/diskGate';
 import type { LibraryRestorePlan } from '../utils/libraryBackup';
 import {
   runWithConcurrency,
@@ -191,6 +198,9 @@ const COVER_REPAIR_BATCH = 10;
 
 /** Breathing room between groups of repairs. */
 const COVER_REPAIR_PAUSE_MS = 400;
+
+/** How often an app left idle asks again for a file it could not read. */
+const COVER_IDLE_PASS_INTERVAL_MS = 120000;
 
 /**
  * Tag reads in flight during the second pass. Four left the disk and the
@@ -366,6 +376,8 @@ export function useLocalLibrary({
   const restoreFileCoverRef = useRef<
     ((trackId: string, scope?: CoverScope) => Promise<CoverActionResult>) | null
   >(null);
+  // One cover pass at a time: the startup one and the idle one share this.
+  const coverPassBusyRef = useRef(false);
 
   // Cover art and lyrics keep their own loading/error state; they only need the
   // track list and its setter, so they live in their own hooks.
@@ -512,33 +524,42 @@ export function useLocalLibrary({
         // none, is left alone: there is nothing to compare it with.
         const wrongCovers = restored.filter(showsWrongCover);
         if (wrongCovers.length > 0) {
+          coverPassBusyRef.current = true;
           void (async () => {
-            await new Promise((resolve) =>
-              window.setTimeout(resolve, COVER_REPAIR_DELAY_MS)
-            );
-            if (cancelled || !safFolderAvailable()) return;
-            for (let index = 0; index < wrongCovers.length; index += COVER_REPAIR_BATCH) {
-              if (cancelled || document.visibilityState === 'hidden') return;
-              const chunk = wrongCovers.slice(index, index + COVER_REPAIR_BATCH);
-              for (const trk of chunk) {
-                if (cancelled) return;
-                const result = await restoreFileCoverRef.current?.(trk.id, 'track');
-                // A file read with no picture settles the row: the download is
-                // the only art there is. A failed read settles nothing, so the
-                // next start asks that file again. The patch names the check
-                // alone: the cover stays as it is.
-                const patch = coverRepairPatch(result);
-                if (!patch) continue;
-                void updateLocalTrackMetadata(trk.id, patch);
-                setTracks((prev) =>
-                  prev.map((entry) =>
-                    entry.id === trk.id ? { ...entry, ...patch } : entry
-                  )
+            try {
+              await new Promise((resolve) =>
+                window.setTimeout(resolve, COVER_REPAIR_DELAY_MS)
+              );
+              if (cancelled || !safFolderAvailable()) return;
+              for (let index = 0; index < wrongCovers.length; index += COVER_REPAIR_BATCH) {
+                if (cancelled || document.visibilityState === 'hidden') return;
+                const chunk = wrongCovers.slice(index, index + COVER_REPAIR_BATCH);
+                for (const trk of chunk) {
+                  if (cancelled) return;
+                  while (libraryScanActive()) {
+                    if (cancelled) return;
+                    await new Promise((resolve) => window.setTimeout(resolve, 300));
+                  }
+                  const result = await restoreFileCoverRef.current?.(trk.id, 'track');
+                  // A file read with no picture settles the row: the download is
+                  // the only art there is. A failed read settles nothing, so the
+                  // next start asks that file again. The patch names the check
+                  // alone: the cover stays as it is.
+                  const patch = coverRepairPatch(result);
+                  if (!patch) continue;
+                  void updateLocalTrackMetadata(trk.id, patch);
+                  setTracks((prev) =>
+                    prev.map((entry) =>
+                      entry.id === trk.id ? { ...entry, ...patch } : entry
+                    )
+                  );
+                }
+                await new Promise((resolve) =>
+                  window.setTimeout(resolve, COVER_REPAIR_PAUSE_MS)
                 );
               }
-              await new Promise((resolve) =>
-                window.setTimeout(resolve, COVER_REPAIR_PAUSE_MS)
-              );
+            } finally {
+              coverPassBusyRef.current = false;
             }
           })();
         }
@@ -552,6 +573,12 @@ export function useLocalLibrary({
         void (async () => {
           for (const trk of remoteOnlyCovers) {
             if (cancelled) return;
+            // The scan owns the disk while it runs: its batches and its read
+            // of every file would make this write wait most of a second.
+            while (libraryScanActive() || fileReadsInFlight()) {
+              if (cancelled) return;
+              await new Promise((resolve) => window.setTimeout(resolve, 250));
+            }
             await persistCoverBlob(trk.id, trk.coverUrl as string);
           }
         })();
@@ -688,6 +715,42 @@ export function useLocalLibrary({
     };
   }, [isPlayingRef]);
 
+  // A file that could not be read keeps its row waiting, and the startup pass
+  // only tries it once per launch. An app left idle takes a small group every
+  // couple of minutes instead, so a pending row does not wait for a restart.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (coverPassBusyRef.current) return;
+      if (document.visibilityState === 'hidden') return;
+      if (isPlayingRef.current) return;
+      if (libraryScanActive() || fileReadsInFlight()) return;
+      const pending = tracksRef.current
+        .filter(showsWrongCover)
+        .slice(0, COVER_REPAIR_BATCH);
+      if (pending.length === 0) return;
+      coverPassBusyRef.current = true;
+      void (async () => {
+        try {
+          for (const trk of pending) {
+            if (document.visibilityState === 'hidden') return;
+            const result = await restoreFileCoverRef.current?.(trk.id, 'track');
+            const patch = coverRepairPatch(result);
+            if (!patch) continue;
+            void updateLocalTrackMetadata(trk.id, patch);
+            setTracks((prev) =>
+              prev.map((entry) =>
+                entry.id === trk.id ? { ...entry, ...patch } : entry
+              )
+            );
+          }
+        } finally {
+          coverPassBusyRef.current = false;
+        }
+      })();
+    }, COVER_IDLE_PASS_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // Local files whose folder is no longer linked: they need a rescan to play.
   // A file that is merely not loaded into this session is not one of them, and
   // missing files are excluded too: no permission grants those back.
@@ -715,6 +778,32 @@ export function useLocalLibrary({
    */
   const revealedCoverIdsRef = useRef(new Set<string>());
   const revealingCoverIdsRef = useRef(new Set<string>());
+  // Covers read while the rows are being shown wait for the reads to stop:
+  // a cover write that lands next to a file read holds the page for ~0.8 s.
+  const pendingCoverSavesRef = useRef(new Map<string, Blob>());
+  const coverSaveTimerRef = useRef<number | undefined>(undefined);
+  const queueCoverSave = useCallback((id: string, blob: Blob) => {
+    pendingCoverSavesRef.current.set(id, blob);
+    if (coverSaveTimerRef.current) window.clearTimeout(coverSaveTimerRef.current);
+    coverSaveTimerRef.current = window.setTimeout(function savePending() {
+      // A read still in flight means the disk is busy: wait for it to land.
+      if (
+        revealingCoverIdsRef.current.size > 0 ||
+        fileReadsInFlight() ||
+        libraryScanActive()
+      ) {
+        coverSaveTimerRef.current = window.setTimeout(savePending, 300);
+        return;
+      }
+      const pending = [...pendingCoverSavesRef.current.entries()];
+      pendingCoverSavesRef.current.clear();
+      void (async () => {
+        for (const [trackId, picture] of pending) {
+          await saveLocalTrackCover(trackId, picture);
+        }
+      })();
+    }, 1500);
+  }, []);
   const revealLocalCovers = useCallback((ids: string[]) => {
     for (const id of ids) {
       if (revealedCoverIdsRef.current.has(id) || revealingCoverIdsRef.current.has(id)) continue;
@@ -739,7 +828,7 @@ export function useLocalLibrary({
               revealedCoverIdsRef.current.add(id);
               return;
             }
-            void saveLocalTrackCover(id, blob);
+            queueCoverSave(id, blob);
           }
           revealedCoverIdsRef.current.add(id);
           const coverUrl = URL.createObjectURL(blob);
@@ -906,7 +995,9 @@ export function useLocalLibrary({
         // Nothing to write when the row already shows exactly this picture.
         if (trk.localCoverKey === key && trk.coverSource === 'local') continue;
         const coverUndo = snapshotCover(trk) ?? {};
-        await saveLocalTrackCover(trk.id, blob);
+        // The bytes are already under this key: opening a write transaction
+        // for them only makes the next reader wait for the store.
+        if (trk.localCoverKey !== key) await saveLocalTrackCover(trk.id, blob);
         void updateLocalTrackMetadata(trk.id, {
           coverSource: 'local',
           coverRemoteUrl: null,
@@ -1843,6 +1934,7 @@ export function useLocalLibrary({
       if (!folder.nativeTreeUri) return false;
       const uri = folder.nativeTreeUri;
       const scanStartedAt = Date.now();
+      setLibraryScanActive(true);
       setIsScanningLibrary(true);
       setSafScanProgress({
         folderId: folder.id,
@@ -1968,6 +2060,11 @@ export function useLocalLibrary({
             total: pending.length,
           });
           let batch: SafTrackPromotion[] = [];
+          // Covers wait for the reads to end. A cover write that lands while
+          // the next file is being read keeps the disk busy enough to hold the
+          // page for most of a second, so the pictures are saved in one go
+          // after the last read, in small groups.
+          const covers: Array<{ id: string; blob?: Blob; url?: string }> = [];
           const flush = async (): Promise<void> => {
             if (batch.length === 0) return;
             const done = batch;
@@ -1978,8 +2075,8 @@ export function useLocalLibrary({
             for (const promotion of done) {
               // The bytes are what the library keeps: a blob: URL would be
               // refused by the downloader, which only takes a remote address.
-              if (promotion.coverBlob) void saveLocalTrackCover(promotion.id, promotion.coverBlob);
-              else if (promotion.coverUrl) void persistCoverBlob(promotion.id, promotion.coverUrl);
+              if (promotion.coverBlob) covers.push({ id: promotion.id, blob: promotion.coverBlob });
+              else if (promotion.coverUrl) covers.push({ id: promotion.id, url: promotion.coverUrl });
             }
             const byId = new Map(done.map((promotion) => [promotion.id, promotion]));
             setTracks((prev) =>
@@ -2002,8 +2099,20 @@ export function useLocalLibrary({
             concurrency: Math.min(pending.length, SAF_TAG_CONCURRENCY),
             run: async (trk) => {
               await yieldToBackground();
-              const promotion = await readSafTrackTags(folder, trk, coverBudgetBytes);
+              beginFileRead();
+              let promotion: SafTrackPromotion | null;
+              try {
+                promotion = await readSafTrackTags(folder, trk, coverBudgetBytes);
+              } finally {
+                endFileRead();
+              }
               if (!promotion) return;
+              // The picture is already stored under the same key: writing it
+              // again only opens a transaction the next read has to wait for.
+              if (promotion.coverBlob) {
+                const key = await coverKeyFor(promotion.coverBlob);
+                if (key === trk.localCoverKey) delete promotion.coverBlob;
+              }
               if (promotion.coverUrl) coverBudgetBytes -= promotion.coverBytes ?? 0;
               batch.push(promotion);
               if (batch.length >= SAF_PROMOTE_BATCH) await flush();
@@ -2018,6 +2127,26 @@ export function useLocalLibrary({
               }),
           });
           await flush();
+          // Reads and metadata batches are done; the pictures can land now.
+          setLibraryScanActive(false);
+          // Let the reads finish and the disk settle before the first write.
+          await new Promise((resolve) => window.setTimeout(resolve, 1500));
+
+          for (let index = 0; index < covers.length; index += COVER_REPAIR_BATCH) {
+            // Another row may be reading its picture right now; wait for it.
+            while (fileReadsInFlight()) {
+              await new Promise((resolve) => window.setTimeout(resolve, 200));
+            }
+            const group = covers.slice(index, index + COVER_REPAIR_BATCH);
+            for (const cover of group) {
+              await new Promise((resolve) => window.setTimeout(resolve, 500));
+              if (cover.blob) await saveLocalTrackCover(cover.id, cover.blob);
+              else if (cover.url) await persistCoverBlob(cover.id, cover.url);
+            }
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, COVER_REPAIR_PAUSE_MS)
+            );
+          }
         }
 
         const updated: LibraryFolderRecord = {
@@ -2029,6 +2158,7 @@ export function useLocalLibrary({
         setLibraryFolders((prev) => prev.map((f) => (f.id === folder.id ? updated : f)));
         return true;
       } finally {
+        setLibraryScanActive(false);
         setSafScanProgress(null);
         setIsScanningLibrary(false);
         // The pass copied every file it read; keep the newest of those and drop

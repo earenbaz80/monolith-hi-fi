@@ -8,6 +8,9 @@ const FOLDERS_STORE_NAME = 'libraryFolders';
 /** Cover bytes, one entry per distinct picture instead of one per track. */
 const COVERS_STORE_NAME = 'coverArt';
 
+/** Rows stamped in one transaction when a scan finishes its walk. */
+const SEEN_WRITE_CHUNK = 400;
+
 export type LibraryFolderKind = 'handle' | 'directory' | 'path';
 
 export interface LibraryFolderRecord {
@@ -313,28 +316,35 @@ export async function markLocalTracksSeen(
   const db = await openLibraryDb();
   if (!db) return;
 
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      for (const entry of entries) {
-        const getReq = store.get(entry.id);
-        getReq.onsuccess = () => {
-          const record = getReq.result as PersistedLocalTrackRecord | undefined;
-          if (!record) return;
-          store.put({
-            ...record,
-            track: { ...record.track, lastSeenAt: seenAt, fileSignature: entry.signature },
-          });
-        };
+  // One transaction for the whole tree would stay open for seconds, and every
+  // cover write the list asks for would wait behind it. Small chunks leave
+  // room between them for those writes to land.
+  for (let index = 0; index < entries.length; index += SEEN_WRITE_CHUNK) {
+    const chunk = entries.slice(index, index + SEEN_WRITE_CHUNK);
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const entry of chunk) {
+          const getReq = store.get(entry.id);
+          getReq.onsuccess = () => {
+            const record = getReq.result as PersistedLocalTrackRecord | undefined;
+            if (!record) return;
+            store.put({
+              ...record,
+              track: { ...record.track, lastSeenAt: seenAt, fileSignature: entry.signature },
+            });
+          };
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch {
+        resolve();
       }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
   db.close();
 }
 

@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isPlaylistFile } from './libraryFolderScanner';
+import { beginFileRead, endFileRead } from './diskGate';
 
 /**
  * Folder access on Android through the Storage Access Framework.
@@ -394,11 +395,16 @@ export async function readSafEmbeddedPicture(
   uri: string,
   ref: SafDocumentRef
 ): Promise<Blob | null> {
-  const answer = await SafFolder.readEmbeddedPicture({ uri, documentId: ref.documentId });
-  if (!answer?.data) return null;
-  const bytes = new Uint8Array(base64ToBuffer(answer.data));
-  if (bytes.byteLength === 0) return null;
-  return new Blob([bytes], { type: answer.mime ?? 'image/jpeg' });
+  beginFileRead();
+  try {
+    const answer = await SafFolder.readEmbeddedPicture({ uri, documentId: ref.documentId });
+    if (!answer?.data) return null;
+    const bytes = new Uint8Array(base64ToBuffer(answer.data));
+    if (bytes.byteLength === 0) return null;
+    return new Blob([bytes], { type: answer.mime ?? 'image/jpeg' });
+  } finally {
+    endFileRead();
+  }
 }
 
 export async function readSafFile(uri: string, ref: SafDocumentRef & { lastModified?: number }): Promise<File> {
