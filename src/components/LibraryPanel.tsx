@@ -107,6 +107,10 @@ interface LibraryPanelProps {
   /** Why a cover lookup failed, keyed by track: the row reports it in place. */
   coverErrors: Record<string, string>;
   onSelectTrack: (trackId: string) => void;
+  /** Touch-down on a row: decodes its file before the tap turns into a play. */
+  onPrewarmTrack?: (trackId: string) => void;
+  /** The track and the transport, drawn inside the library's own bar. */
+  topBar?: React.ReactNode;
   onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
   onClearRecentHistory: () => void;
   onSelectPlaylist: (playlistId: string) => void;
@@ -205,6 +209,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   downloadingCoverIds,
   coverErrors,
   onSelectTrack,
+  onPrewarmTrack,
+  topBar,
   onSelectRecentTrack,
   onClearRecentHistory,
   onSelectPlaylist,
@@ -894,78 +900,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </div>,
           document.body
         )}
-      {/* Header: one line, like the bands under it. Title, scope and the
-          import button share the row (the scope truncates) so the surface
-          keeps its height for rows of music. */}
-      <div className="shrink-0 flex items-center gap-[8px] pb-[8px] border-b border-black/10 dark:border-white/10">
-        <h2 className="shrink-0 font-display text-[12px] font-bold uppercase tracking-wide text-[#111317] dark:text-[#F3F4F6]">
-          {t.lib.title}
-        </h2>
-        <span className="min-w-0 flex-1 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-          {displayedTracks.length}{' '}
-          {displayedTracks.length === 1 ? t.lib.trackSingle : t.lib.trackPlural} ·{' '}
-          {totalDurationLabel} ·{' '}
-          {albumFocus
-            ? `${albumFocus.album} · ${albumFocus.artist}`
-            : selectedGroup
-              ? groupLabel(selectedGroup)
-              : activePlaylist
-                ? activePlaylist.name
-                : t.lib.fullLibrary}
-        </span>
-        {/* The record or card that narrowed the list. It stays until it is
-            cleared, so the short list never reads as a library that lost its
-            tracks; inline, as a scope marker, not a second row of chrome. */}
-        {scopeChip && (
-          <button
-            type="button"
-            onClick={scopeChip.onClear}
-            aria-label={scopeChip.aria}
-            title={scopeChip.aria}
-            className="inline-flex shrink-0 items-center gap-1 max-w-[45%] rounded-md border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-1.5 py-1 text-[var(--signal)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
+      {/* One bar: the track and the views share it. Two headers and a strip
+          used to take a third of a phone screen away from the rows. */}
+      <div className="shrink-0 -mx-4 -mt-4 mb-2 bg-[#090A0C] text-white px-3 py-2 flex flex-col gap-1.5">
+        {topBar}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div
+            role="tablist"
+            aria-label={t.lib.viewLabel}
+            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto hw-scroll rounded-lg bg-white/10 p-0.5"
           >
-            <span className="truncate text-[10px] font-semibold">{scopeChip.label}</span>
-            <X className="w-3 h-3 shrink-0" />
-          </button>
-        )}
-        {/* Icon-only here: the title and the scope need the row's width on a
-            338px phone, and the label is still the accessible name. */}
-        {FOLDER_PICKER_USABLE ? (
-          <button
-            type="button"
-            onClick={onAddLibraryFolder}
-            aria-label={t.settings.addFolderBtn}
-            title={t.settings.addFolderBtn}
-            className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
-          </button>
-        ) : (
-          <label
-            aria-label={t.lib.importAudio}
-            title={t.lib.importAudio}
-            className="inline-flex shrink-0 items-center justify-center w-[36px] h-[36px] rounded-lg bg-[#090A0C] dark:bg-[#272B35] hover:bg-[#1E2128] dark:hover:bg-[#333845] text-white transition-colors cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
-            <input
-              type="file"
-              accept="audio/*,.lrc"
-              multiple
-              className="hidden"
-              onChange={handleFilesInput}
-            />
-          </label>
-        )}
-      </div>
-
-      {/* Poweramp-style tabs: the same library as rows of songs or as cards of
-          records, artists, genres and folders. The strip scrolls sideways so
-          the longer labels of any language keep their full word. */}
-      <div
-        role="tablist"
-        aria-label={t.lib.viewLabel}
-        className="shrink-0 mt-2.5 flex items-center gap-1 overflow-x-auto hw-scroll rounded-xl bg-[#EFF1F5] dark:bg-[#171920] p-1"
-      >
         {LIBRARY_VIEWS.map((view) => {
           const active = viewMode === view;
           return (
@@ -979,16 +923,60 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 setSelectedGroup(null);
                 setVisibleGroupKeys(new Set());
               }}
-              className={`inline-flex shrink-0 items-center justify-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[32px] ${
+              className={`inline-flex shrink-0 items-center justify-center rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[28px] ${
                 active
-                  ? 'bg-white dark:bg-[#2C303B] text-[#111317] dark:text-white shadow-sm'
-                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111317] dark:hover:text-white'
+                  ? 'bg-white text-[#111317] shadow-sm'
+                  : 'text-neutral-400 hover:text-white'
               }`}
             >
               {viewLabels[view]}
             </button>
           );
         })}
+          </div>
+          {scopeChip ? (
+            <button
+              type="button"
+              onClick={scopeChip.onClear}
+              aria-label={scopeChip.aria}
+              title={scopeChip.aria}
+              className="inline-flex shrink-0 items-center gap-1 max-w-[28%] rounded-md border border-[var(--signal)]/45 bg-[var(--signal)]/10 px-1 py-0.5 text-[var(--signal)] cursor-pointer"
+            >
+              <span className="truncate text-[10px] font-semibold">{scopeChip.label}</span>
+              <X className="w-3 h-3 shrink-0" />
+            </button>
+          ) : (
+            <span className="shrink-0 font-mono text-[10px] text-neutral-400 tabular-nums">
+              {displayedTracks.length}
+            </span>
+          )}
+          {FOLDER_PICKER_USABLE ? (
+            <button
+              type="button"
+              onClick={onAddLibraryFolder}
+              aria-label={t.settings.addFolderBtn}
+              title={t.settings.addFolderBtn}
+              className="inline-flex shrink-0 items-center justify-center w-[28px] h-[28px] rounded-md bg-[#272B35] hover:bg-[#333845] text-white transition-colors cursor-pointer"
+            >
+              <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+            </button>
+          ) : (
+            <label
+              aria-label={t.lib.importAudio}
+              title={t.lib.importAudio}
+              className="inline-flex shrink-0 items-center justify-center w-[28px] h-[28px] rounded-md bg-[#272B35] hover:bg-[#333845] text-white transition-colors cursor-pointer"
+            >
+              <FolderPlus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+              <input
+                type="file"
+                accept="audio/*,.lrc"
+                multiple
+                className="hidden"
+                onChange={handleFilesInput}
+              />
+            </label>
+          )}
+        </div>
       </div>
 
       {importProgress && importProgress.total > 0 && (
@@ -1807,6 +1795,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   <div className="flex items-center justify-between gap-[10px] px-[12px] py-[10px]">
                     <button
                       type="button"
+                      onPointerDown={() => onPrewarmTrack?.(trk.id)}
                       onClick={() => onSelectTrack(trk.id)}
                       className="flex items-center gap-[12px] flex-1 min-w-0 text-left cursor-pointer"
                     >
@@ -1840,7 +1829,9 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         ) : isCurrent ? (
                           <Play className="w-4 h-4 fill-current" />
                         ) : (
-                          trk.indexLabel
+                          trk.indexLabel && trk.indexLabel !== '00'
+                            ? trk.indexLabel
+                            : String(idx + 1).padStart(2, '0')
                         )}
                       </div>
 

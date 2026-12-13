@@ -157,6 +157,70 @@ export async function saveLocalTracksBatch(
   });
 }
 
+/** Rows per read: one page never blocks the first screen for a whole library. */
+export const LIBRARY_PAGE_SIZE = 2000;
+
+/** The stored record as a track, filled in place and never copied. */
+function hydrateRecord(record: PersistedLocalTrackRecord): Track | null {
+  if (!record || !record.track) return null;
+  const track = record.track as Track;
+  track.sourceType = 'file';
+  track.objectUrl = record.audioBlob ? URL.createObjectURL(record.audioBlob) : undefined;
+  // Stored art is not turned into a URL here: thousands of them at once is the
+  // memory bill that used to kill the renderer. The rows on screen ask later.
+  track.coverUrl = record.coverRemoteUrl;
+  track.localCoverKey = record.coverKey;
+  return track;
+}
+
+/**
+ * One page of the library, in stored key order.
+ *
+ * `afterKey` is the last id of the page before it, so each read builds only its
+ * own rows. The whole-store read this replaces held the first screen for as
+ * long as every row took to arrive.
+ */
+export async function loadLocalTracksPage(
+  afterKey: string | null,
+  limit = LIBRARY_PAGE_SIZE
+): Promise<{ tracks: Track[]; lastKey: string | null }> {
+  const db = await openLibraryDb();
+  if (!db) return { tracks: [], lastKey: null };
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const range = afterKey ? IDBKeyRange.lowerBound(afterKey, true) : undefined;
+      const req = store.getAll(range, limit);
+
+      req.onsuccess = () => {
+        const records = Array.isArray(req.result)
+          ? (req.result as PersistedLocalTrackRecord[])
+          : [];
+        const tracks: Track[] = [];
+        for (const record of records) {
+          const track = hydrateRecord(record);
+          if (track) tracks.push(track);
+        }
+        db.close();
+        resolve({
+          tracks,
+          lastKey: records.length > 0 ? records[records.length - 1].id : null,
+        });
+      };
+
+      req.onerror = () => {
+        db.close();
+        resolve({ tracks: [], lastKey: null });
+      };
+    } catch {
+      db.close();
+      resolve({ tracks: [], lastKey: null });
+    }
+  });
+}
+
 export async function loadAllLocalTracks(): Promise<Track[]> {
   const db = await openLibraryDb();
   if (!db) return [];
@@ -171,23 +235,23 @@ export async function loadAllLocalTracks(): Promise<Track[]> {
         const records = Array.isArray(req.result)
           ? (req.result as PersistedLocalTrackRecord[])
           : [];
-        records.sort((a, b) => a.addedAt - b.addedAt);
 
+        // The rows arrive in the key order they were stored in, and each one is
+        // filled in place. Sorting and copying fourteen thousand objects here
+        // was the pass that blocked the first screen; the list sorts itself
+        // when it draws.
         const hydrated: Track[] = [];
         for (const rec of records) {
           if (!rec || !rec.track) continue;
-          const objectUrl = rec.audioBlob ? URL.createObjectURL(rec.audioBlob) : undefined;
+          const track = rec.track as Track;
+          track.sourceType = 'file';
+          track.objectUrl = rec.audioBlob ? URL.createObjectURL(rec.audioBlob) : undefined;
           // Stored art is not turned into a URL here: thousands of them at once
           // is the memory bill that used to kill the renderer. The rows that
           // are actually on screen ask for theirs.
-          const coverUrl = rec.coverRemoteUrl;
-          hydrated.push({
-            ...rec.track,
-            sourceType: 'file',
-            objectUrl,
-            coverUrl,
-            localCoverKey: rec.coverKey,
-          });
+          track.coverUrl = rec.coverRemoteUrl;
+          track.localCoverKey = rec.coverKey;
+          hydrated.push(track);
         }
         db.close();
         resolve(hydrated);

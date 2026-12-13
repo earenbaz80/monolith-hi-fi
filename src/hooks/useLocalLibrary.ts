@@ -22,7 +22,7 @@ import {
   deleteLibraryFolder,
   deleteLocalTrack,
   deleteUnseenLocalTracks,
-  loadAllLocalTracks,
+  loadLocalTracksPage,
   loadCoverBlobByKey,
   loadLibraryFolders,
   loadLocalTrackCover,
@@ -194,6 +194,19 @@ const COVER_REPAIR_PAUSE_MS = 400;
 
 /** How often an app left idle asks again for a file it could not read. */
 const COVER_IDLE_PASS_INTERVAL_MS = 120000;
+
+/** Waits for the thread to go quiet before reading the next library page. */
+function waitForIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    const idle = (
+      window as Window & {
+        requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    if (idle) idle(() => resolve(), { timeout: 400 });
+    else window.setTimeout(resolve, 50);
+  });
+}
 
 /**
  * Tag reads in flight during the second pass. Four left the disk and the
@@ -451,45 +464,54 @@ export function useLocalLibrary({
     // Keep the music library out of automatic storage eviction.
     void requestPersistentStorage();
     void (async () => {
-      const restored = await loadAllLocalTracks();
-      if (cancelled) {
-        restored.forEach((trk) => {
+      // The library comes in pages: the first one paints the list and the rest
+      // arrive while the thread is quiet. Reading every row in one go held the
+      // first screen for the whole read.
+      const restored: Track[] = [];
+      const revoke = (rows: Track[]) => {
+        for (const trk of rows) {
           if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
           if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
+        }
+      };
+      const appendPage = (page: Track[]) => {
+        for (const trk of page) {
+          if (trk.fileSignature) knownFileSignaturesRef.current.add(trk.fileSignature);
+        }
+        setTracks((prev) => {
+          const existingIds = new Set(prev.map((trk) => trk.id));
+          const unique = page.filter((trk) => !existingIds.has(trk.id));
+          return unique.length === 0 ? prev : [...prev, ...unique];
         });
+      };
+
+      const first = await loadLocalTracksPage(null);
+      if (cancelled) {
+        revoke(first.tracks);
         return;
       }
+      restored.push(...first.tracks);
+      appendPage(first.tracks);
+
+      let lastKey = first.lastKey;
+      while (lastKey && !cancelled) {
+        await waitForIdle();
+        const page = await loadLocalTracksPage(lastKey);
+        lastKey = page.lastKey;
+        if (cancelled) {
+          revoke(page.tracks);
+          return;
+        }
+        restored.push(...page.tracks);
+        appendPage(page.tracks);
+      }
+      if (cancelled) return;
 
       // Rows the migration below clears: their tags are reread once the folders
       // are loaded, so their real genre comes back without a scan.
       const legacyGenreTracks: Track[] = [];
 
       if (restored.length > 0) {
-        restored.forEach((trk) => {
-          if (trk.fileSignature) {
-            knownFileSignaturesRef.current.add(trk.fileSignature);
-          }
-        });
-
-        setTracks((prev) => {
-          const existingIds = new Set(prev.map((trk) => trk.id));
-          const uniqueRestored = restored.filter((trk) => !existingIds.has(trk.id));
-          if (uniqueRestored.length === 0) {
-            restored.forEach((trk) => {
-              if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
-              if (trk.coverUrl && trk.coverUrl.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
-            });
-            return prev;
-          }
-          return [
-            ...prev,
-            ...uniqueRestored.map((trk, i) => ({
-              ...trk,
-              indexLabel: String(prev.length + i + 1).padStart(2, '0'),
-            })),
-          ];
-        });
-
         // Rows imported before the genre was read carry the old fixed genre.
         // Clear it in memory now, so the genre grid stops showing a card the
         // files never named, but write nothing yet: the tag pass below brings
