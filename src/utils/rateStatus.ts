@@ -7,11 +7,20 @@ export interface RateReadout {
   status: PlaybackRateStatus;
   /** Compact tag for the OLED line: "NATIVE 96kHz" / "RESAMP 96→48kHz". */
   tag: string;
+  /**
+   * The same reading in the width of a deck plate: "NAT 44k" / "44k→48k".
+   * It comes from the same numbers as `tag`, so the plate and the panel can
+   * never name different rates.
+   */
+  shortTag: string;
   /** Long form for the tooltip: what is, and is not, guaranteed. */
   title: string;
 }
 
 const kHz = (rate: number) => `${Math.round(rate / 1000)}kHz`;
+
+/** "44k": the plate has room for the pair, not for the unit. */
+const kShort = (rate: number) => `${Math.round(rate / 1000)}k`;
 
 /**
  * The browser exposes the rate of its own graph, never the rate of the hardware
@@ -28,6 +37,7 @@ export function describePlaybackRate(
     return {
       status: 'SYNTH',
       tag: `SYNTH ${kHz(engineRate)}`,
+      shortTag: `SYN ${kShort(engineRate)}`,
       title: 'Synthesised inside the Web Audio graph: there is no source file rate.',
     };
   }
@@ -36,6 +46,7 @@ export function describePlaybackRate(
     return {
       status: 'UNKNOWN',
       tag: `ENGINE ${kHz(engineRate)}`,
+      shortTag: kShort(engineRate),
       title: 'The file header could not be read, so only the graph rate is known.',
     };
   }
@@ -44,6 +55,7 @@ export function describePlaybackRate(
     return {
       status: 'NATIVE',
       tag: `NATIVE ${kHz(engineRate)}`,
+      shortTag: `NAT ${kShort(engineRate)}`,
       title: `Running at the file's own ${kHz(engineRate)}: no resampling inside the page.`,
     };
   }
@@ -56,6 +68,7 @@ export function describePlaybackRate(
   return {
     status: 'RESAMPLED',
     tag: `RESAMP ${kHz(wanted)}→${kHz(engineRate)}`,
+    shortTag: `${kShort(wanted)}→${kShort(engineRate)}`,
     title: `Playing a ${kHz(wanted)} file through a ${kHz(engineRate)} graph: the page resamples it, and the output device decides the rest.`,
   };
 }

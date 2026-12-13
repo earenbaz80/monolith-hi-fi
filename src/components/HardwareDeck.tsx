@@ -161,17 +161,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   const { t } = useI18n();
   /** What the plate can prove about the rate: the file's own or resampled. */
   const rateReadout = describePlaybackRate(track, engineSampleRate, requestedSampleRate);
-  // "RESAMP 44kHz→48kHz" is the full tag and it runs off a 320px seam row, so
-  // the plate keeps the pair and drops the unit; the tooltip says the rest.
-  const ratePlate = (() => {
-    const k = (rate: number) => `${Math.round(rate / 1000)}k`;
-    if (rateReadout.status === 'RESAMPLED') {
-      return `${k(track.sourceSampleRate ?? engineSampleRate)}→${k(engineSampleRate)}`;
-    }
-    if (rateReadout.status === 'NATIVE') return `NAT ${k(engineSampleRate)}`;
-    if (rateReadout.status === 'SYNTH') return `SYN ${k(engineSampleRate)}`;
-    return k(engineSampleRate);
-  })();
+  // The plate takes the short form of the same reading the panel shows:
+  // "RESAMP 44kHz→48kHz" runs off a 320px seam row, the tooltip keeps the rest.
+
   // The plate is one class on each key: the bare deck stays the default, so an
   // empty string here leaves the transport exactly as it was.
   const frameClass =
@@ -539,7 +531,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             title={rateReadout.title}
             className="relative font-mono text-[9px] font-semibold tracking-wider text-neutral-200 tabular-nums whitespace-nowrap"
           >
-            {ratePlate}
+            {rateReadout.shortTag}
           </span>
         </div>
 

@@ -35,4 +35,23 @@ describe('describePlaybackRate', () => {
     expect(rate.status).toBe('UNKNOWN');
     expect(rate.tag).toBe('ENGINE 44kHz');
   });
+
+  it('gives the plate the same reading in four short forms', () => {
+    // The deck plate is 9px tall and sits in a row that has to fit 320px, so it
+    // takes this form. It comes from the same numbers as the OLED tag.
+    const native = describePlaybackRate({ sourceType: 'file', sourceSampleRate: 44100 }, 44100, 44100);
+    expect(native.shortTag).toBe('NAT 44k');
+
+    const resampled = describePlaybackRate({ sourceType: 'file', sourceSampleRate: 44100 }, 48000, 48000);
+    expect(resampled.shortTag).toBe('44k→48k');
+
+    const refused = describePlaybackRate({ sourceType: 'file', sourceSampleRate: 96000 }, 48000, 96000);
+    expect(refused.shortTag).toBe('96k→48k');
+
+    const synth = describePlaybackRate({ sourceType: 'synth' }, 48000, null);
+    expect(synth.shortTag).toBe('SYN 48k');
+
+    const unknown = describePlaybackRate({ sourceType: 'file' }, 44100, null);
+    expect(unknown.shortTag).toBe('44k');
+  });
 });
