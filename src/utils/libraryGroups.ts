@@ -30,8 +30,12 @@ export interface LibraryGroup {
   trackIds: string[];
 }
 
-const collator = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+// One collator for the whole grouping: building the comparison options on
+// every pair costs a stall on a big library.
+const compareText = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+}).compare;
 
 type GroupableTrack = Pick<
   Track,
@@ -65,7 +69,7 @@ function build(
     group.trackIds.push(track.id);
   }
   return [...groups.values()].sort(
-    (a, b) => collator(a.name, b.name) || collator(a.artist, b.artist)
+    (a, b) => compareText(a.name, b.name) || compareText(a.artist, b.artist)
   );
 }
 
@@ -121,7 +125,7 @@ export function groupTracksByAlbum(tracks: readonly GroupableTrack[]): LibraryGr
       artist: group.artist || (artists.size === 1 ? [...artists][0] : ''),
       variousArtists: !group.artist && artists.size > 1,
     }))
-    .sort((a, b) => collator(a.name, b.name) || collator(a.artist, b.artist));
+    .sort((a, b) => compareText(a.name, b.name) || compareText(a.artist, b.artist));
 }
 
 export function groupTracksByArtist(tracks: readonly GroupableTrack[]): LibraryGroup[] {
