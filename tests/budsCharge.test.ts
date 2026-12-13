@@ -10,20 +10,20 @@ const LABELS = { left: 'L', right: 'R', case: 'Case' };
 
 describe('formatBudsCharge', () => {
   it('prints both buds, spelled out and compact', () => {
-    expect(formatBudsCharge({ left: 100, right: 87, caseBattery: 93 }, LABELS)).toEqual({
+    expect(formatBudsCharge({ left: 100, right: 87, caseBattery: 93 }, LABELS)).toMatchObject({
       full: 'L 100% · R 87%',
       short: 'L100·R87',
-      tone: 'ok',
+      tone: 'high',
     });
   });
 
   it('keeps a dash for the bud that did not report', () => {
-    expect(formatBudsCharge({ left: 80, right: null, caseBattery: null }, LABELS)).toEqual({
+    expect(formatBudsCharge({ left: 80, right: null, caseBattery: null }, LABELS)).toMatchObject({
       full: 'L 80% · R —',
       short: 'L80·R—',
-      tone: 'ok',
+      tone: 'high',
     });
-    expect(formatBudsCharge({ left: null, right: 5, caseBattery: null }, LABELS)).toEqual({
+    expect(formatBudsCharge({ left: null, right: 5, caseBattery: null }, LABELS)).toMatchObject({
       full: 'L — · R 5%',
       short: 'L—·R5',
       tone: 'low',
@@ -31,10 +31,10 @@ describe('formatBudsCharge', () => {
   });
 
   it('falls back to the case only when neither earbud reports', () => {
-    expect(formatBudsCharge({ left: null, right: null, caseBattery: 93 }, LABELS)).toEqual({
+    expect(formatBudsCharge({ left: null, right: null, caseBattery: 93 }, LABELS)).toMatchObject({
       full: 'Case 93%',
       short: 'Case 93%',
-      tone: 'ok',
+      tone: 'high',
     });
     expect(formatBudsCharge({ left: 42, right: null, caseBattery: 93 }, LABELS)?.full).toBe(
       'L 42% · R —'
@@ -48,7 +48,7 @@ describe('formatBudsCharge', () => {
   });
 
   it('clamps a byte that overshoots and rounds a fraction', () => {
-    expect(formatBudsCharge({ left: 140, right: -3, caseBattery: null }, LABELS)).toEqual({
+    expect(formatBudsCharge({ left: 140, right: -3, caseBattery: null }, LABELS)).toMatchObject({
       full: 'L 100% · R 0%',
       short: 'L100·R0',
       tone: 'low',
@@ -104,18 +104,41 @@ describe('formatBudsDetail', () => {
     );
   });
 
-  it('tones the number by the weakest bud, on the OLED cut-offs', () => {
+  it('tones the number by the weakest bud: green only at full, then yellow, amber, red', () => {
     const tone = (left: number | null, right: number | null) =>
       formatBudsCharge({ left, right, caseBattery: null }, LABELS)?.tone;
-    expect(tone(100, 100)).toBe('ok');
-    expect(tone(65, 90)).toBe('ok');
-    expect(tone(64, 90)).toBe('mid');
-    expect(tone(25, 90)).toBe('mid');
-    expect(tone(24, 90)).toBe('low');
+    expect(tone(100, 100)).toBe('full');
+    // One step down is already out of green.
+    expect(tone(99, 100)).toBe('high');
+    expect(tone(60, 100)).toBe('high');
+    expect(tone(59, 100)).toBe('mid');
+    expect(tone(25, 100)).toBe('mid');
+    expect(tone(24, 100)).toBe('low');
     // A bud that did not report cannot set the tone.
-    expect(tone(80, null)).toBe('ok');
+    expect(tone(80, null)).toBe('high');
     expect(tone(10, null)).toBe('low');
     // The case only stands in when neither bud reports, and tones the same way.
     expect(formatBudsCharge({ left: null, right: null, caseBattery: 20 }, LABELS)?.tone).toBe('low');
+  });
+
+  it('tones each number on its own and keeps the labels apart', () => {
+    const charge = formatBudsCharge({ left: 100, right: 66, caseBattery: null }, LABELS);
+    expect(charge?.parts).toEqual([
+      { label: 'L', fullValue: '100%', shortValue: '100', tone: 'full' },
+      { label: 'R', fullValue: '66%', shortValue: '66', tone: 'high' },
+    ]);
+    expect(charge?.caseOnly).toBe(false);
+
+    // One bud drains: only its own number turns amber, the other stays green.
+    const uneven = formatBudsCharge({ left: 100, right: 40, caseBattery: null }, LABELS);
+    expect(uneven?.parts.map((part) => part.tone)).toEqual(['full', 'mid']);
+    expect(uneven?.tone).toBe('mid');
+
+    // The case, when it stands in, is a single labelled value.
+    const onlyCase = formatBudsCharge({ left: null, right: null, caseBattery: 20 }, LABELS);
+    expect(onlyCase?.parts).toEqual([
+      { label: 'Case', fullValue: '20%', shortValue: '20%', tone: 'low' },
+    ]);
+    expect(onlyCase?.caseOnly).toBe(true);
   });
 });

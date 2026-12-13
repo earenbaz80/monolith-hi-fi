@@ -17,17 +17,37 @@ export interface BudsChargeLabels {
 }
 
 /**
- * Cut-offs for the colour of the number. They are the ones the OLED already
- * uses to pick its glyph (65 and 25), so the two readouts agree.
+ * Cut-offs for the colour of the number. Green is only a full bud; from there
+ * the number drops through yellow and amber, and the red starts where the OLED
+ * glyph also says low (25).
  */
-export const BUDS_CHARGE_MID_PCT = 65;
+export const BUDS_CHARGE_HIGH_PCT = 60;
 export const BUDS_CHARGE_LOW_PCT = 25;
 
-/** `ok` keeps the plain ink, `mid` goes amber, `low` takes the signal colour. */
-export type BudsChargeTone = 'ok' | 'mid' | 'low';
+/** `full` prints green, `high` yellow, `mid` amber, `low` red. */
+export type BudsChargeTone = 'full' | 'high' | 'mid' | 'low';
 
 const toneOf = (percent: number): BudsChargeTone =>
-  percent >= BUDS_CHARGE_MID_PCT ? 'ok' : percent >= BUDS_CHARGE_LOW_PCT ? 'mid' : 'low';
+  percent >= 100
+    ? 'full'
+    : percent >= BUDS_CHARGE_HIGH_PCT
+      ? 'high'
+      : percent >= BUDS_CHARGE_LOW_PCT
+        ? 'mid'
+        : 'low';
+
+/**
+ * One label and its number, split so the row can colour the number alone and
+ * leave the letter in the plain ink.
+ */
+export interface BudsChargeValue {
+  label: string;
+  /** `100%`: the wide readout. */
+  fullValue: string;
+  /** `100`: the compact pair, where the percent signs do not fit. */
+  shortValue: string;
+  tone: BudsChargeTone;
+}
 
 export interface BudsCharge {
   /** `L 100% · R 100%`: what the wide deck prints beside the glyph. */
@@ -37,6 +57,10 @@ export interface BudsCharge {
   short: string;
   /** Tone of the weakest number: one bud at 15% is what needs the warning. */
   tone: BudsChargeTone;
+  /** The same reading split label/value; the row colours these itself. */
+  parts: BudsChargeValue[];
+  /** True when a single case value stands in for the pair. */
+  caseOnly: boolean;
 }
 
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
@@ -61,8 +85,15 @@ export function formatBudsCharge(
     if (typeof caseBattery !== 'number') return null;
     // The case is rare (both buds inside it) and there is room for its name:
     // a lone number would be as unreadable as the pair without letters.
-    const text = `${labels.case} ${clamp(caseBattery)}%`;
-    return { full: text, short: text, tone: toneOf(clamp(caseBattery)) };
+    const level = clamp(caseBattery);
+    const text = `${labels.case} ${level}%`;
+    return {
+      full: text,
+      short: text,
+      tone: toneOf(level),
+      parts: [{ label: labels.case, fullValue: `${level}%`, shortValue: `${level}%`, tone: toneOf(level) }],
+      caseOnly: true,
+    };
   }
 
   const leftValue = hasLeft ? clamp(left as number) : null;
@@ -76,6 +107,21 @@ export function formatBudsCharge(
       rightValue === null ? '—' : rightValue
     }`,
     tone: toneOf(weakest),
+    parts: [
+      {
+        label: labels.left,
+        fullValue: leftValue === null ? '—' : `${leftValue}%`,
+        shortValue: leftValue === null ? '—' : `${leftValue}`,
+        tone: leftValue === null ? toneOf(weakest) : toneOf(leftValue),
+      },
+      {
+        label: labels.right,
+        fullValue: rightValue === null ? '—' : `${rightValue}%`,
+        shortValue: rightValue === null ? '—' : `${rightValue}`,
+        tone: rightValue === null ? toneOf(weakest) : toneOf(rightValue),
+      },
+    ],
+    caseOnly: false,
   };
 }
 

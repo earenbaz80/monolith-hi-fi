@@ -34,7 +34,7 @@ import {
 } from '../utils/transportAppearance';
 import type { BudsState } from '../hooks/useBuds';
 import { DeckPlate, TWO_CORNER_CLIP } from './DeckPlate';
-import { formatBudsCharge, formatBudsDetail } from '../utils/budsCharge';
+import { formatBudsCharge, formatBudsDetail, type BudsChargeTone } from '../utils/budsCharge';
 
 /** How long the Lyrics key stays down before the lyrics app opens. */
 const LYRICS_APP_PRESS_MS = 520;
@@ -185,13 +185,20 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   };
   const budsCharge = budsConnected ? formatBudsCharge(budsBattery, budsLabels) : null;
   const budsTitle = formatBudsDetail(budsBattery, budsLabels, t.settings.budsLabel);
-  /** The number takes the tone of the weakest bud, from the shared cut-offs. */
-  const budsToneClass =
-    budsCharge?.tone === 'low'
-      ? 'text-[var(--signal-text)] dark:text-[var(--signal-on-plate)]'
-      : budsCharge?.tone === 'mid'
-        ? 'text-[#9a5a00] dark:text-[#ffbe5c]'
-        : 'text-[#111317] dark:text-white';
+  /**
+   * Only the number takes a tone, from the shared cut-offs: green at a full
+   * bud, yellow, amber, and red when it is nearly empty. The L/R letters and
+   * the dot keep the plain ink of the rest of the row.
+   */
+  const chargeToneClass = (tone: BudsChargeTone) =>
+    tone === 'low'
+      ? 'text-[#b3261e] dark:text-[#ff7a6b]'
+      : tone === 'mid'
+        ? 'text-[#a04a00] dark:text-[#ffb457]'
+        : tone === 'high'
+          ? 'text-[#7a6200] dark:text-[#fde047]'
+          : 'text-[#147a37] dark:text-[#4ade80]';
+  const chargeInkClass = 'text-[#111317] dark:text-white';
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
@@ -1089,15 +1096,23 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     its word, so the cover screen never shows a bare pair. */}
                 {budsCharge !== null && (
                   <>
-                    <span
-                      className={`hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${budsToneClass}`}
-                    >
-                      {budsCharge.full}
+                    <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap">
+                      {budsCharge.parts.map((part, index) => (
+                        <span key={part.label}>
+                          {index > 0 && <span className={chargeInkClass}> · </span>}
+                          <span className={chargeInkClass}>{part.label}</span>{' '}
+                          <span className={chargeToneClass(part.tone)}>{part.fullValue}</span>
+                        </span>
+                      ))}
                     </span>
-                    <span
-                      className={`min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${budsToneClass}`}
-                    >
-                      {budsCharge.short}
+                    <span className="min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap">
+                      {budsCharge.parts.map((part, index) => (
+                        <span key={part.label}>
+                          {index > 0 && <span className={chargeInkClass}>·</span>}
+                          <span className={chargeInkClass}>{part.label}</span>
+                          <span className={chargeToneClass(part.tone)}>{part.shortValue}</span>
+                        </span>
+                      ))}
                     </span>
                   </>
                 )}
