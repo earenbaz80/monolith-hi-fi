@@ -20,6 +20,7 @@ import {
 import { ActiveTab, GainMode, RepeatMode, Track } from '../types/audio';
 import { useDeepOled } from '../context/DeepOledContext';
 import { useI18n } from '../context/LanguageContext';
+import { describePlaybackRate } from '../utils/rateStatus';
 import { AutoScrollText } from './AutoScrollText';
 import { WaveStrip } from './WaveStrip';
 import { formatTime } from '../utils/formatTime';
@@ -32,6 +33,7 @@ import {
   type TransportScale,
 } from '../utils/transportAppearance';
 import type { BudsState } from '../hooks/useBuds';
+import { DeckPlate, TWO_CORNER_CLIP } from './DeckPlate';
 import { formatBudsCharge, formatBudsDetail } from '../utils/budsCharge';
 
 /** How long the Lyrics key stays down before the lyrics app opens. */
@@ -47,6 +49,10 @@ const TRANSPORT_KEY =
 
 interface HardwareDeckProps {
   track: Track;
+  /** Rate the audio graph runs at, in Hz. */
+  engineSampleRate: number;
+  /** Rate the browser was asked for; differs when it refused. */
+  requestedSampleRate: number | null;
   isPlaying: boolean;
   /** Frequency bins for the analyzer painted behind the dock. */
   getSpectrumData: () => Uint8Array;
@@ -106,6 +112,8 @@ interface HardwareDeckProps {
 
 export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   track,
+  engineSampleRate,
+  requestedSampleRate,
   isPlaying,
   getSpectrumData,
   getWaveformData,
@@ -151,6 +159,19 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   sleepTimerStartedAt,
 }) => {
   const { t } = useI18n();
+  /** What the plate can prove about the rate: the file's own or resampled. */
+  const rateReadout = describePlaybackRate(track, engineSampleRate, requestedSampleRate);
+  // "RESAMP 44kHz→48kHz" is the full tag and it runs off a 320px seam row, so
+  // the plate keeps the pair and drops the unit; the tooltip says the rest.
+  const ratePlate = (() => {
+    const k = (rate: number) => `${Math.round(rate / 1000)}k`;
+    if (rateReadout.status === 'RESAMPLED') {
+      return `${k(track.sourceSampleRate ?? engineSampleRate)}→${k(engineSampleRate)}`;
+    }
+    if (rateReadout.status === 'NATIVE') return `NAT ${k(engineSampleRate)}`;
+    if (rateReadout.status === 'SYNTH') return `SYN ${k(engineSampleRate)}`;
+    return k(engineSampleRate);
+  })();
   // The plate is one class on each key: the bare deck stays the default, so an
   // empty string here leaves the transport exactly as it was.
   const frameClass =
@@ -505,21 +526,21 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
       style={{ overflowX: 'clip' }}
     >
       {/* Stepped Mechanical Seam Bridge (DAC-32 Plate + Auto-Gain AGC Latch + Sculpted Mecha Gain Latch) */}
-      <div className="flex items-center justify-between gap-2 px-4 mb-1.5 -mt-3 relative z-20">
-        {/* A shadow inside the notch is clipped with it: the wrapper drops it. */}
-        <div className="shrink-0 drop-shadow-[0_5px_8px_rgba(0,0,0,0.4)]">
-          <div
-            className="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] text-white px-2.5 py-1 flex items-center gap-1.5 border-b border-white/10 whitespace-nowrap"
-            style={{
-              clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 8px 100%)',
-            }}
+      <div className="flex items-center justify-between gap-0.5 px-3.5 mb-1.5 -mt-3 relative z-20">
+        <div className="relative shrink-0 text-white px-2.5 py-1 flex items-center gap-1.5 whitespace-nowrap">
+          <DeckPlate
+            clipPath="polygon(0 0, calc(100% - 10px) 0, 100% 100%, 8px 100%)"
+            face="bg-gradient-to-b from-[#2A2E36] to-[#1A1C22] dark:from-[#181A20] dark:to-[#0A0B0E] border-b border-white/10"
+            shadow="latch"
+          />
+          {/* The rate the graph really runs at, and whether the file was
+              resampled to get there. It changes with every track. */}
+          <span
+            title={rateReadout.title}
+            className="relative font-mono text-[9px] font-semibold tracking-wider text-neutral-200 tabular-nums whitespace-nowrap"
           >
-            <span className="font-mono text-[10px] font-semibold tracking-widest text-neutral-200 tabular-nums">
-              DAC-32
-            </span>
-            {/* The three latches share one row on a phone: the grade goes, the plate stays. */}
-            <span className="hidden font-mono text-[9px] text-neutral-400">HI-RES</span>
-          </div>
+            {ratePlate}
+          </span>
         </div>
 
         {/* The latch is a 25px plate, so the hit area is a transparent 44px
@@ -533,34 +554,36 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           aria-label={`${t.deck.autoGainAria}: ${autoGain ? t.deck.active : t.deck.inactive}`}
           className="h-11 -my-[9.5px] shrink-0 flex items-center bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
         >
-          <span className="drop-shadow-[0_5px_8px_rgba(0,0,0,0.38)]">
           <span
-            className={`px-2 py-1 flex items-center gap-1 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 border-b whitespace-nowrap ${
-              autoGain
-                ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] text-white border-[var(--signal)]/70'
-                : 'bg-gradient-to-b from-[#22252C] to-[#14161B] text-neutral-400 border-white/10'
+            className={`relative px-2 py-1 flex items-center gap-1 text-[9.5px] font-mono font-semibold tracking-wider transition-all active:scale-95 whitespace-nowrap ${
+              autoGain ? 'text-white' : 'text-neutral-400'
             }`}
-            style={{
-              clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%)',
-            }}
           >
+            <DeckPlate
+              clipPath="polygon(6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%)"
+              face={`border-b ${
+                autoGain
+                  ? 'bg-gradient-to-b from-[#2A2E36] to-[#171920] border-[var(--signal)]/70'
+                  : 'bg-gradient-to-b from-[#22252C] to-[#14161B] border-white/10'
+              }`}
+              shadow="latch"
+            />
             <span
-              className={`w-1.5 h-1.5 rounded-full transition-colors ${
+              className={`relative w-1.5 h-1.5 rounded-full transition-colors ${
                 autoGain ? 'bg-[var(--signal)]' : 'bg-neutral-500'
               }`}
             />
-            <span>AGC</span>
+            <span className="relative">AGC</span>
             <span
               data-crt-tint
-              className={
+              className={`relative ${
                 autoGain ? 'text-[var(--signal-on-plate)] tabular-nums' : 'text-neutral-400'
-              }
+              }`}
             >
               {autoGain
                 ? `${autoGainTrimDb >= 0 ? '+' : ''}${autoGainTrimDb.toFixed(1)}dB`
                 : t.deck.off}
             </span>
-          </span>
           </span>
         </button>
 
@@ -572,37 +595,35 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           aria-label={`${t.deck.gainStageAria}: ${gainMode}`}
           className="group h-11 -my-[9.5px] shrink-0 flex items-center bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)]"
         >
-          <span className="drop-shadow-[0_5px_8px_rgba(0,0,0,0.4)]">
-          <span
-            className="flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24] text-white transition-all duration-150 active:scale-[0.97]"
-            style={{
-              clipPath: 'polygon(10px 0, 100% 0, 100% 100%, 14px 100%, 0 65%)',
-            }}
-          >
-            <span className="flex items-center gap-[3px]">
+          <span className="relative flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 text-white transition-all duration-150 active:scale-[0.97]">
+            <DeckPlate
+              clipPath="polygon(10px 0, 100% 0, 100% 100%, 14px 100%, 0 65%)"
+              face="bg-gradient-to-b from-[#252830] to-[#15171C] dark:from-[#1B1E25] dark:to-[#0B0C10] hover:from-[#2D313B] hover:to-[#1B1E24]"
+              shadow="latch"
+            />
+            <span className="relative flex items-center gap-[3px]">
               <span
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                className={`relative w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'LOW' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                className={`relative w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'HIGH' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
               <span
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                className={`relative w-1.5 h-1.5 rounded-full transition-colors ${
                   gainMode === 'TURBO' ? 'bg-[var(--signal)]' : 'bg-neutral-500'
                 }`}
               />
             </span>
-            <span className="font-mono text-[8.5px] uppercase tracking-wider text-neutral-400 leading-none">
+            <span className="relative font-mono text-[8.5px] uppercase tracking-wider text-neutral-400 leading-none">
               {t.deck.gain}
             </span>
-            <span className="font-display text-[11px] font-bold tracking-wide text-white leading-none">
+            <span className="relative font-display text-[11px] font-bold tracking-wide text-white leading-none">
               {gainMode}
             </span>
-          </span>
           </span>
         </button>
       </div>
@@ -973,25 +994,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={handleBioTap}
               aria-label={t.deck.dspBioAria}
-              className={`group relative flex items-center gap-1 border-0 bg-transparent px-2 h-9 rounded-none after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shrink-0 text-[#111317] dark:text-white ${
+              className={`group relative flex items-center gap-0.5 border-0 bg-transparent px-1.5 h-9 rounded-none after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--signal)] cursor-pointer shrink-0 text-[#111317] dark:text-white ${
                 bioPulse ? 'scale-95' : ''
               }`}
             >
-              {/* The plate carries the same two cut corners as the keys beside
-                  it, so the row reads as one set. A shadow inside the clip
-                  would be cut away: the wrapper drops it instead. */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 drop-shadow-[0_3px_4px_rgba(17,19,23,0.22)] dark:drop-shadow-[0_3px_5px_rgba(0,0,0,0.55)]"
-              >
-                <span
-                  className="absolute inset-0 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]"
-                  style={{
-                    clipPath:
-                      'polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px)',
-                  }}
-                />
-              </span>
+              <DeckPlate
+                clipPath={TWO_CORNER_CLIP}
+                face="bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]"
+              />
               <svg
                 viewBox="0 0 48 48"
                 className={`relative w-4 h-4 shrink-0 transition-colors duration-200 ${
@@ -1103,30 +1113,18 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               aria-label={showLyrics ? t.deck.lyricsHide : t.deck.lyricsShow}
               aria-pressed={showLyrics}
               title={onOpenLyricsApp ? t.deck.lyricsAppHint : undefined}
-              className={`group relative flex items-center justify-center gap-1 border-0 bg-transparent px-2 h-9 rounded-none after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+              className={`group relative flex items-center justify-center gap-0.5 border-0 bg-transparent px-1.5 h-9 rounded-none after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
                 showLyrics ? 'text-[var(--signal-ink)]' : 'text-[#111317] dark:text-white'
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`absolute inset-0 ${
+              <DeckPlate
+                clipPath={TWO_CORNER_CLIP}
+                face={`transition-colors ${
                   showLyrics
-                    ? 'drop-shadow-[0_3px_5px_rgba(var(--signal-rgb),0.45)]'
-                    : 'drop-shadow-[0_3px_4px_rgba(17,19,23,0.22)] dark:drop-shadow-[0_3px_5px_rgba(0,0,0,0.55)]'
+                    ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)]'
+                    : 'bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]'
                 }`}
-              >
-                <span
-                  className={`absolute inset-0 transition-colors ${
-                    showLyrics
-                      ? 'bg-gradient-to-b from-[var(--signal-hi)] to-[var(--signal-lo)]'
-                      : 'bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]'
-                  }`}
-                  style={{
-                    clipPath:
-                      'polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px)',
-                  }}
-                />
-              </span>
+              />
               <FileText className={`relative w-3.5 h-3.5 shrink-0 ${showLyrics ? 'text-[var(--signal-ink)]' : 'text-[var(--signal)]'}`} />
               <span className="relative text-[10px] font-semibold tracking-tight whitespace-nowrap">
                 {t.deck.lyricsBtn}
@@ -1137,22 +1135,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={onToggleDark}
               aria-label={isDark ? t.app.toLight : t.app.toDark}
-              className="group relative flex items-center justify-center gap-1 border-0 bg-transparent text-[var(--signal)] transition-all active:scale-95 cursor-pointer px-2 h-9 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
+              className="group relative flex items-center justify-center gap-0.5 border-0 bg-transparent text-[var(--signal)] transition-all active:scale-95 cursor-pointer px-1.5 h-9 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
             >
               {/* The plate is a child, not the button's own background: a
                   clip-path on the button would also clip the 44px hit area. */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 drop-shadow-[0_3px_4px_rgba(17,19,23,0.22)] dark:drop-shadow-[0_3px_5px_rgba(0,0,0,0.55)]"
-              >
-                <span
-                  className="absolute inset-0 bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]"
-                  style={{
-                    clipPath:
-                      'polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px)',
-                  }}
-                />
-              </span>
+              <DeckPlate
+                clipPath={TWO_CORNER_CLIP}
+                face="bg-gradient-to-b from-white to-[#EAECEF] dark:from-[#2D323E] dark:to-[#1C1F28] group-hover:from-[#F6F7F9] group-hover:to-[#E2E5EA] dark:group-hover:from-[#333844] dark:group-hover:to-[#1E2129]"
+              />
               {isDark ? (
                 <Sun className="relative w-3.5 h-3.5 text-[var(--signal-on-plate)]" />
               ) : (

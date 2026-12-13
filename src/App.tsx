@@ -1576,6 +1576,8 @@ function MonolithApp() {
                     />
                     <HardwareDeck
                       track={currentTrack}
+                      engineSampleRate={sampleRate}
+                      requestedSampleRate={requestedSampleRate}
                       isPlaying={isPlaying}
                       getSpectrumData={getSpectrum}
                       getWaveformData={getWaveform}
