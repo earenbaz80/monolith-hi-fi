@@ -1306,6 +1306,19 @@ function MonolithApp() {
     setActiveTab(tab);
   };
 
+  // The queue and the settings sheet never stack: a key press opens the panel
+  // it names and closes the other one, so the new panel is not hidden behind
+  // the one that was already open.
+  const handleOpenSettings = () => {
+    setIsQueueOpen(false);
+    setIsSettingsOpen(true);
+  };
+
+  const handleOpenQueue = () => {
+    setIsSettingsOpen(false);
+    setIsQueueOpen(true);
+  };
+
   // With two panes the player never steps aside: 'player' means "no panel was
   // picked yet", and the tracks list is what waits in the right pane.
   const paneTab: ActiveTab = activeTab === 'player' ? 'library' : activeTab;
@@ -1606,8 +1619,8 @@ function MonolithApp() {
                       onToggleDark={() => toggleStudioTheme()}
                       onToggleLyrics={handleToggleLyrics}
                       onOpenLyricsApp={lyricsAppUrl ? handleOpenLyricsApp : undefined}
-                      onOpenSettings={() => setIsSettingsOpen(true)}
-                      onOpenQueue={() => setIsQueueOpen(true)}
+                      onOpenSettings={handleOpenSettings}
+                      onOpenQueue={handleOpenQueue}
                     />
                   </div>
 
