@@ -199,9 +199,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           ? 'text-[#7a6200] dark:text-[#fde047]'
           : 'text-[#147a37] dark:text-[#4ade80]';
   const chargeInkClass = 'text-[#111317] dark:text-white';
-  /** Bracket around the charge: same ink as the text, with the plate's shadow. */
-  const chargeBracketClass =
-    'shrink-0 h-3.5 w-[5px] border-[#111317] dark:border-white drop-shadow-[0_1px_0_rgba(15,17,21,0.25)]';
+  /** Bracket, numbers and glyph carry the same shadow as the plates. */
+  const chargeShadowClass = 'drop-shadow-[0_1px_0_rgba(15,17,21,0.25)]';
+  const chargeBracketClass = `shrink-0 h-3.5 w-[5px] border-[#111317] dark:border-white ${chargeShadowClass}`;
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
@@ -1069,7 +1069,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
-                  className={`w-4 h-4 shrink-0 transition-colors ${
+                  className={`w-4 h-4 shrink-0 transition-colors ${chargeShadowClass} ${
                     budsConnected
                       ? 'text-[var(--signal)]'
                       : 'text-neutral-400 dark:text-neutral-500'
@@ -1100,7 +1100,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 {budsCharge !== null && (
                   <>
                     <span aria-hidden="true" className={`${chargeBracketClass} border-l-[1.5px] border-y-[1.5px]`} />
-                    <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap">
+                    <span
+                      className={`hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${chargeShadowClass}`}
+                    >
                       {budsCharge.parts.map((part, index) => (
                         <span key={part.label}>
                           {index > 0 && <span className={chargeInkClass}> · </span>}
@@ -1109,7 +1111,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                         </span>
                       ))}
                     </span>
-                    <span className="min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap">
+                    <span
+                      className={`min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${chargeShadowClass}`}
+                    >
                       {budsCharge.parts.map((part, index) => (
                         <span key={part.label}>
                           {index > 0 && <span className={chargeInkClass}>·</span>}
