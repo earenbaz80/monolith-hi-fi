@@ -171,6 +171,7 @@ const ja: Translations = {
       coverUndo: 'カバーの変更を元に戻す',
       coverUndoRecord: 'ディスク全体で元に戻す',
       coverNoArt: 'ファイルにカバーがありません。',
+      coverReadError: 'ファイルを読み込めませんでした。次回の起動で再試行します。',
       coverNoUndo: '元に戻す変更がありません。',
       coverAlbumDisc: 'アルバム: 1枚のディスク',
       coverAlbumPerArtist: 'アルバム: アーティストごと',

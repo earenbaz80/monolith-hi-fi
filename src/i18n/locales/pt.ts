@@ -171,6 +171,7 @@ const pt: Translations = {
       coverUndo: 'Desfazer a troca de capa',
       coverUndoRecord: 'Desfazer em todo o disco',
       coverNoArt: 'O arquivo não traz capa.',
+      coverReadError: 'Não foi possível ler o arquivo. Tenta de novo na próxima abertura.',
       coverNoUndo: 'Não há mudança para desfazer.',
       coverAlbumDisc: 'Álbum: um só disco',
       coverAlbumPerArtist: 'Álbum: por artista',

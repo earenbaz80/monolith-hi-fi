@@ -69,26 +69,18 @@ export function useCoverArt({ tracks, setTracks, prepareAlbum }: CoverArtOptions
             // key that comes back names this art, so an undo can find it again.
             // Only a row already showing this same picture skips the download.
             const keep = !replace && trk.coverSource === 'online' && trk.coverUrl === coverUrl;
-            void persistCoverBlob(trk.id, coverUrl, { replace, keep }).then((key) => {
+            void persistCoverBlob(trk.id, coverUrl, { keep }).then((key) => {
+              // A kept picture already is this one. Any other row whose bytes
+              // were not stored must stop pointing at the picture before it, or
+              // the next start (and the next undo) would show that one.
               if (!key) {
-                // Nothing was stored for this picture: the row must stop
-                // pointing at the one before it, or the next start (and the
-                // next undo) would show that one instead.
                 if (keep) return;
                 void updateLocalTrackMetadata(trk.id, { coverKey: null });
-                setTracks((latest) =>
-                  latest.map((entry) =>
-                    entry.id === trk.id && entry.coverUrl === coverUrl
-                      ? { ...entry, localCoverKey: undefined }
-                      : entry
-                  )
-                );
-                return;
               }
               setTracks((latest) =>
                 latest.map((entry) =>
                   entry.id === trk.id && entry.coverUrl === coverUrl
-                    ? { ...entry, localCoverKey: key }
+                    ? { ...entry, localCoverKey: key ?? undefined }
                     : entry
                 )
               );

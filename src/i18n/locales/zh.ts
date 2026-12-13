@@ -171,6 +171,7 @@ const zh: Translations = {
       coverUndo: '撤销封面更改',
       coverUndoRecord: '撤销整张唱片的更改',
       coverNoArt: '文件没有封面。',
+      coverReadError: '无法读取文件。下次启动时会重试。',
       coverNoUndo: '没有可撤销的更改。',
       coverAlbumDisc: '专辑：单张唱片',
       coverAlbumPerArtist: '专辑：按艺人',

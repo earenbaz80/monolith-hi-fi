@@ -4,7 +4,7 @@ import type { CoverSnapshot, Track } from '../types/audio';
 export type CoverScope = 'track' | 'record';
 
 /** What a cover action did, so the panel can say it instead of guessing. */
-export type CoverActionResult = 'ok' | 'no-art' | 'nothing';
+export type CoverActionResult = 'ok' | 'no-art' | 'read-error' | 'nothing';
 
 type CoverFields = Pick<Track, 'localCoverKey' | 'coverUrl' | 'coverSource' | 'artKey'>;
 
@@ -36,20 +36,13 @@ export function snapshotCover(track: CoverFields): CoverSnapshot | undefined {
   return { key, remoteUrl, source: track.coverSource };
 }
 
-/** What the row shows after an undo, and the fields its record takes. */
-export interface CoverUndoResult {
-  /** Where the picture on screen comes from: stored bytes, an address, or nothing. */
-  art: 'bytes' | 'remote' | 'none';
-  remoteUrl?: string;
+/** The record fields that put back the picture a row showed before its change. */
+export interface CoverUndoFields {
+  coverKey: string | null;
+  coverRemoteUrl: string | null;
   coverSource?: 'local' | 'online';
-  localCoverKey?: string;
-  fields: {
-    coverKey: string | null;
-    coverRemoteUrl: string | null;
-    coverSource?: 'local' | 'online';
-    coverOrigin: 'user';
-    coverUndo: CoverSnapshot;
-  };
+  coverOrigin: 'user';
+  coverUndo: CoverSnapshot;
 }
 
 /**
@@ -73,25 +66,18 @@ export interface CoverUndoResult {
 export function coverUndoResult(
   track: CoverFields & Pick<Track, 'coverUndo'>,
   hasBytes: boolean
-): CoverUndoResult | undefined {
+): CoverUndoFields | undefined {
   const undo = track.coverUndo;
   if (!undo) return undefined;
   const namesTheFile =
     undo.source === 'online' && Boolean(undo.key) && undo.key === track.artKey;
-  const fromBytes = hasBytes && Boolean(undo.key) && !namesTheFile;
-  const art: CoverUndoResult['art'] = fromBytes ? 'bytes' : undo.remoteUrl ? 'remote' : 'none';
-  const coverSource = art === 'none' ? undefined : undo.source;
+  const key = hasBytes && !namesTheFile ? undo.key : undefined;
+  const remoteUrl = undo.remoteUrl ?? null;
   return {
-    art,
-    remoteUrl: undo.remoteUrl,
-    coverSource,
-    localCoverKey: art === 'bytes' ? undo.key : undefined,
-    fields: {
-      coverKey: art === 'bytes' ? (undo.key ?? null) : null,
-      coverRemoteUrl: undo.remoteUrl ?? null,
-      coverSource,
-      coverOrigin: 'user',
-      coverUndo: snapshotCover(track) ?? {},
-    },
+    coverKey: key ?? null,
+    coverRemoteUrl: remoteUrl,
+    coverSource: key || remoteUrl ? undo.source : undefined,
+    coverOrigin: 'user',
+    coverUndo: snapshotCover(track) ?? {},
   };
 }

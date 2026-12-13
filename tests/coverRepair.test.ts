@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/types/audio';
-import { showsWrongCover } from '../src/utils/coverRepair';
+import {
+  missingArtResult,
+  readPicture,
+  repairSettles,
+  showsWrongCover,
+} from '../src/utils/coverRepair';
 
 function fileTrack(fields: Partial<Track> = {}): Track {
   return {
@@ -69,5 +74,45 @@ describe('showsWrongCover', () => {
         fileTrack({ sourceType: 'synth', coverSource: 'online' })
       )
     ).toBe(false);
+  });
+});
+
+describe('readPicture', () => {
+  it('answers with the picture the file carries', async () => {
+    const blob = new Blob(['art'], { type: 'image/jpeg' });
+    await expect(readPicture(async () => blob)).resolves.toEqual({ status: 'art', blob });
+  });
+
+  it('answers "none" for a file that was read and has no picture', async () => {
+    await expect(readPicture(async () => null)).resolves.toEqual({ status: 'none' });
+  });
+
+  it('keeps a failed read apart from an empty file', async () => {
+    await expect(
+      readPicture(async () => {
+        throw new Error('unreadable');
+      })
+    ).resolves.toEqual({ status: 'error' });
+  });
+});
+
+describe('the repair pass retries a failed read', () => {
+  it('settles a file that was read and carries no picture', () => {
+    expect(missingArtResult([{ status: 'none' }])).toBe('no-art');
+    expect(repairSettles('no-art')).toBe(true);
+  });
+
+  it('does not settle a file that could not be read', () => {
+    expect(missingArtResult([{ status: 'error' }])).toBe('read-error');
+    expect(repairSettles('read-error')).toBe(false);
+  });
+
+  it('does not settle the row when any file of its record failed', () => {
+    expect(missingArtResult([{ status: 'none' }, { status: 'error' }])).toBe('read-error');
+  });
+
+  it('leaves every other answer unsettled', () => {
+    expect(repairSettles('nothing')).toBe(false);
+    expect(repairSettles(undefined)).toBe(false);
   });
 });

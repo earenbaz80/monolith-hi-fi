@@ -171,6 +171,7 @@ const es: Translations = {
       coverUndo: 'Deshacer el cambio de carátula',
       coverUndoRecord: 'Deshacerlo en todo el disco',
       coverNoArt: 'El archivo no trae carátula.',
+      coverReadError: 'No se pudo leer el archivo. Se reintenta al próximo inicio.',
       coverNoUndo: 'No hay ningún cambio para deshacer.',
       coverAlbumDisc: 'Álbum: un solo disco',
       coverAlbumPerArtist: 'Álbum: por artista',

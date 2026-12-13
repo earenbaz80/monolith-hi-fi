@@ -171,6 +171,7 @@ const it: Translations = {
       coverUndo: 'Annulla il cambio di copertina',
       coverUndoRecord: 'Annullalo per tutto il disco',
       coverNoArt: 'Il file non ha una copertina.',
+      coverReadError: 'Impossibile leggere il file. Riprova al prossimo avvio.',
       coverNoUndo: 'Non c’è nessun cambio da annullare.',
       coverAlbumDisc: 'Album: un solo disco',
       coverAlbumPerArtist: 'Album: per artista',

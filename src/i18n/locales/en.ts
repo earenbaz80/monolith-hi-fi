@@ -171,6 +171,7 @@ const en: Translations = {
       coverUndo: 'Undo the cover change',
       coverUndoRecord: 'Undo it on this whole record',
       coverNoArt: 'The file carries no cover.',
+      coverReadError: 'The file could not be read. It is retried on the next start.',
       coverNoUndo: 'There is no change to undo.',
       coverAlbumDisc: 'Album: one disc',
       coverAlbumPerArtist: 'Album: per artist',

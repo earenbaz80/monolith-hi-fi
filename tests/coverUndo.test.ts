@@ -53,26 +53,24 @@ describe('coverUndoResult', () => {
 
   it('shows the stored bytes when the store still keeps them', () => {
     expect(coverUndoResult(restored, true)).toMatchObject({
-      art: 'bytes',
-      localCoverKey: 'down',
+      coverKey: 'down',
+      coverRemoteUrl: 'https://x/a.jpg',
       coverSource: 'online',
-      fields: { coverKey: 'down', coverRemoteUrl: 'https://x/a.jpg', coverSource: 'online' },
+      coverOrigin: 'user',
     });
   });
 
   it('falls back to the address when the bytes are gone', () => {
     expect(coverUndoResult(restored, false)).toMatchObject({
-      art: 'remote',
-      remoteUrl: 'https://x/a.jpg',
-      localCoverKey: undefined,
-      fields: { coverKey: null, coverRemoteUrl: 'https://x/a.jpg' },
+      coverKey: null,
+      coverRemoteUrl: 'https://x/a.jpg',
+      coverSource: 'online',
     });
   });
 
   it('takes the picture away when the row had none', () => {
     const result = coverUndoResult({ ...restored, coverUndo: {} }, false);
-    expect(result?.art).toBe('none');
-    expect(result?.fields).toEqual({
+    expect(result).toEqual({
       coverKey: null,
       coverRemoteUrl: null,
       coverSource: undefined,
@@ -82,7 +80,7 @@ describe('coverUndoResult', () => {
   });
 
   it('marks the result as the listener choice, so the repair leaves it', () => {
-    expect(coverUndoResult(restored, true)?.fields.coverOrigin).toBe('user');
+    expect(coverUndoResult(restored, true)?.coverOrigin).toBe('user');
   });
 
   it('does nothing without a picture to go back to', () => {

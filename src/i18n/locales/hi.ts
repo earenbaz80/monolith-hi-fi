@@ -171,6 +171,7 @@ const hi: Translations = {
       coverUndo: 'कवर बदलाव पूर्ववत करें',
       coverUndoRecord: 'पूरे डिस्क पर पूर्ववत करें',
       coverNoArt: 'फ़ाइल में कवर नहीं है।',
+      coverReadError: 'फ़ाइल पढ़ी नहीं जा सकी। अगली बार फिर कोशिश होगी।',
       coverNoUndo: 'पूर्ववत करने के लिए कोई बदलाव नहीं।',
       coverAlbumDisc: 'एल्बम: एक डिस्क',
       coverAlbumPerArtist: 'एल्बम: कलाकार के अनुसार',

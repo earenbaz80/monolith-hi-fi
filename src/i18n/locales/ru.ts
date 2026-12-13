@@ -171,6 +171,7 @@ const ru: Translations = {
       coverUndo: 'Отменить смену обложки',
       coverUndoRecord: 'Отменить на всём диске',
       coverNoArt: 'В файле нет обложки.',
+      coverReadError: 'Не удалось прочитать файл. Повтор при следующем запуске.',
       coverNoUndo: 'Нечего отменять.',
       coverAlbumDisc: 'Альбом: один диск',
       coverAlbumPerArtist: 'Альбом: по исполнителю',

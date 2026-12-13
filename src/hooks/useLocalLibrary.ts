@@ -122,7 +122,14 @@ import {
 import { countEstimatedDurations, type LibraryHealth } from '../services/libraryHealth';
 import { LEGACY_LOCAL_GENRE } from '../utils/legacyGenre';
 import { isSameCoverRecord } from '../utils/coverRecord';
-import { showsWrongCover } from '../utils/coverRepair';
+import {
+  type FileCoverRead,
+  type PictureRead,
+  missingArtResult,
+  readPicture,
+  repairSettles,
+  showsWrongCover,
+} from '../utils/coverRepair';
 import {
   ALBUM_COVER_EVIDENCE_SAMPLE,
   decideAlbumCoverLayout,
@@ -516,10 +523,10 @@ export function useLocalLibrary({
               for (const trk of chunk) {
                 if (cancelled) return;
                 const result = await restoreFileCoverRef.current?.(trk.id, 'track');
-                // The file has no picture of its own: the download is the only
-                // art there is, and reading that file again would cost the same
-                // answer on every start.
-                if (result !== 'no-art') continue;
+                // A file read with no picture settles the row: the download is
+                // the only art there is. A failed read settles nothing, so the
+                // next start asks that file again.
+                if (!repairSettles(result)) continue;
                 void updateLocalTrackMetadata(trk.id, { coverChecked: true });
                 setTracks((prev) =>
                   prev.map((entry) =>
@@ -748,37 +755,42 @@ export function useLocalLibrary({
     }
   }, []);
 
-  /** The picture the file itself carries; null when it has none. */
-  const readFileCoverBlob = useCallback(async (trk: Track): Promise<Blob | null> => {
+  /**
+   * The picture the file itself carries, or why there is none.
+   *
+   * "No picture" and "the file could not be read" are different answers: the
+   * first one settles the row, the second one has to be asked again.
+   */
+  const readFileCoverBlob = useCallback(async (trk: Track): Promise<PictureRead> => {
     const folder = trk.sourceFolderId
       ? libraryFoldersRef.current.find((entry) => entry.id === trk.sourceFolderId)
       : undefined;
-    if (folder?.nativeTreeUri && trk.nativeDocumentId && trk.fileName) {
-      return readSafEmbeddedPicture(folder.nativeTreeUri, {
-        documentId: trk.nativeDocumentId,
-        name: trk.fileName,
-      }).catch(() => null);
+    const treeUri = folder?.nativeTreeUri;
+    const documentId = trk.nativeDocumentId;
+    const name = trk.fileName;
+    if (treeUri && documentId && name) {
+      return readPicture(() => readSafEmbeddedPicture(treeUri, { documentId, name }));
     }
     // A file from a browser folder has no tree URI: its own bytes still carry
-    // the tags, so the picture comes out of the loaded file.
-    if (!trk.objectUrl) return null;
-    try {
-      const body = await fetch(trk.objectUrl).then((res) => res.blob());
+    // the tags, so the picture comes out of the loaded file. Without them the
+    // bytes are not available yet, which is a read that has to wait.
+    const objectUrl = trk.objectUrl;
+    if (!objectUrl) return { status: 'error' };
+    return readPicture(async () => {
+      const body = await fetch(objectUrl).then((res) => res.blob());
       const meta = await extractAudioMetadata(
         new File([body], trk.fileName ?? 'audio', { type: body.type })
       );
       return meta.coverBlob ?? null;
-    } catch {
-      return null;
-    }
+    });
   }, []);
 
   /** The same read, plus the key that names the picture in the cover store. */
   const readFileCover = useCallback(
-    async (trk: Track): Promise<{ blob: Blob; key: string } | null> => {
-      const blob = await readFileCoverBlob(trk);
-      if (!blob) return null;
-      return { blob, key: await coverKeyFor(blob) };
+    async (trk: Track): Promise<FileCoverRead> => {
+      const read = await readFileCoverBlob(trk);
+      if (read.status !== 'art') return read;
+      return { status: 'art', blob: read.blob, key: await coverKeyFor(read.blob) };
     },
     [readFileCoverBlob]
   );
@@ -833,7 +845,7 @@ export function useLocalLibrary({
       for (const entry of pending) {
         artProbeAttemptedRef.current.add(entry.id);
         const art = await readFileCover(entry);
-        if (!art) continue;
+        if (art.status !== 'art') continue;
         known.set(entry.id, art.key);
         storeArtKey(entry.id, art.key);
       }
@@ -878,14 +890,17 @@ export function useLocalLibrary({
       const targets = coverActionTargets(trackId, scope, layout);
       if (targets.length === 0) return 'nothing';
 
-      const own: ({ blob: Blob; key: string } | null)[] = [];
+      const own: FileCoverRead[] = [];
       for (const trk of targets) own.push(await readFileCover(trk));
-      const shared = own.find((art): art is { blob: Blob; key: string } => Boolean(art)) ?? null;
-      if (!shared) return 'no-art';
+      const shared = own.find((read): read is Extract<FileCoverRead, { status: 'art' }> =>
+        read.status === 'art'
+      ) ?? null;
+      if (!shared) return missingArtResult(own);
 
       for (let index = 0; index < targets.length; index++) {
         const trk = targets[index];
-        const { blob, key } = own[index] ?? shared;
+        const ownRead = own[index];
+        const { blob, key } = ownRead.status === 'art' ? ownRead : shared;
         // Nothing to write when the row already shows exactly this picture.
         if (trk.localCoverKey === key && trk.coverSource === 'local') continue;
         const coverUndo = snapshotCover(trk) ?? {};
@@ -938,9 +953,10 @@ export function useLocalLibrary({
         const blob = undo.key ? await loadCoverBlobByKey(undo.key) : null;
         const next = coverUndoResult(trk, Boolean(blob));
         if (!next) continue;
-        const coverUrl = next.art === 'bytes' && blob ? URL.createObjectURL(blob) : next.remoteUrl;
+        const coverUrl =
+          next.coverKey && blob ? URL.createObjectURL(blob) : (next.coverRemoteUrl ?? undefined);
         if (trk.coverUrl?.startsWith('blob:')) URL.revokeObjectURL(trk.coverUrl);
-        void updateLocalTrackMetadata(trk.id, next.fields);
+        void updateLocalTrackMetadata(trk.id, next);
         setTracks((prev) =>
           prev.map((entry) =>
             entry.id === trk.id
@@ -948,9 +964,9 @@ export function useLocalLibrary({
                   ...entry,
                   coverUrl,
                   coverSource: next.coverSource,
-                  localCoverKey: next.localCoverKey,
+                  localCoverKey: next.coverKey ?? undefined,
                   coverOrigin: 'user' as const,
-                  coverUndo: next.fields.coverUndo,
+                  coverUndo: next.coverUndo,
                 }
               : entry
           )

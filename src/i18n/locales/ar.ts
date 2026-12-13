@@ -171,6 +171,7 @@ const ar: Translations = {
       coverUndo: 'التراجع عن تغيير الغلاف',
       coverUndoRecord: 'التراجع للقرص كله',
       coverNoArt: 'الملف لا يحتوي غلافاً.',
+      coverReadError: 'تعذرت قراءة الملف. ستُعاد المحاولة عند التشغيل التالي.',
       coverNoUndo: 'لا يوجد تغيير للتراجع عنه.',
       coverAlbumDisc: 'الألبوم: قرص واحد',
       coverAlbumPerArtist: 'الألبوم: حسب الفنان',

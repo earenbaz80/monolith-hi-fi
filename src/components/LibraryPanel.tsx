@@ -2212,7 +2212,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               setCoverMenuTrackId(null);
               return;
             }
-            setCoverMenuNotice(result === 'no-art' ? t.lib.coverNoArt : t.lib.coverNoUndo);
+            setCoverMenuNotice(
+              result === 'no-art'
+                ? t.lib.coverNoArt
+                : result === 'read-error'
+                  ? t.lib.coverReadError
+                  : t.lib.coverNoUndo
+            );
           };
           const actionClass =
             'w-full text-left rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12]';

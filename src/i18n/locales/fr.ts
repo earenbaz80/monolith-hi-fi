@@ -171,6 +171,7 @@ const fr: Translations = {
       coverUndo: 'Annuler le changement de pochette',
       coverUndoRecord: 'L’annuler pour tout le disque',
       coverNoArt: 'Le fichier n’a pas de pochette.',
+      coverReadError: 'Impossible de lire le fichier. Nouvel essai au prochain démarrage.',
       coverNoUndo: 'Aucun changement à annuler.',
       coverAlbumDisc: 'Album : un seul disque',
       coverAlbumPerArtist: 'Album : par artiste',

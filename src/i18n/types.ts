@@ -181,6 +181,7 @@ export interface Translations {
     coverUndo: string;
     coverUndoRecord: string;
     coverNoArt: string;
+    coverReadError: string;
     coverNoUndo: string;
     coverAlbumDisc: string;
     coverAlbumPerArtist: string;

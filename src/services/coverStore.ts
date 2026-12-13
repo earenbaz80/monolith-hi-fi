@@ -13,8 +13,7 @@ import { coverKeyFor, hasLocalTrackCover, saveLocalTrackCover } from './localLib
  * read, not a download. Every other row stores the new bytes, even when it
  * already holds some: those belong to a different picture (the art inside the
  * file, most often), and leaving them in place makes the row claim a picture it
- * does not show, which is what an undo would then bring back. `replace` always
- * stores.
+ * does not show, which is what an undo would then bring back.
  *
  * Returns the content key of the stored picture, or null when it stored
  * nothing (bytes already there, or the download failed), so the caller can keep
@@ -23,9 +22,9 @@ import { coverKeyFor, hasLocalTrackCover, saveLocalTrackCover } from './localLib
 export async function persistCoverBlob(
   trackId: string,
   remoteUrl: string,
-  options?: { replace?: boolean; keep?: boolean },
+  options?: { keep?: boolean },
 ): Promise<string | null> {
-  if (!options?.replace && options?.keep && (await hasLocalTrackCover(trackId))) return null;
+  if (options?.keep && (await hasLocalTrackCover(trackId))) return null;
   const blob = await downloadCoverBlob(remoteUrl);
   if (!blob) return null;
   const key = await coverKeyFor(blob);

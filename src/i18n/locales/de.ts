@@ -171,6 +171,7 @@ const de: Translations = {
       coverUndo: 'Cover-Änderung rückgängig machen',
       coverUndoRecord: 'Für das ganze Album rückgängig',
       coverNoArt: 'Die Datei enthält kein Cover.',
+      coverReadError: 'Die Datei konnte nicht gelesen werden. Neuer Versuch beim nächsten Start.',
       coverNoUndo: 'Es gibt keine Änderung zum Rückgängigmachen.',
       coverAlbumDisc: 'Album: eine CD',
       coverAlbumPerArtist: 'Album: pro Interpret',

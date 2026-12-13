@@ -83,9 +83,7 @@ describe('an internet cover, restored and undone', () => {
 
     // The store still keeps those bytes, so the undo shows them again.
     const result = coverUndoResult(restored, true);
-    expect(result?.art).toBe('bytes');
-    expect(result?.localCoverKey).toBe('key-1');
-    expect(result?.fields).toMatchObject({
+    expect(result).toMatchObject({
       coverKey: 'key-1',
       coverRemoteUrl: 'https://img.example/a.jpg',
       coverSource: 'online',
@@ -95,10 +93,10 @@ describe('an internet cover, restored and undone', () => {
     const afterUndo = fileTrack({
       coverUrl: 'blob:downloaded',
       coverSource: result?.coverSource,
-      localCoverKey: result?.localCoverKey,
+      localCoverKey: result?.coverKey ?? undefined,
       artKey: 'inside',
-      coverOrigin: result?.fields.coverOrigin,
-      coverUndo: result?.fields.coverUndo,
+      coverOrigin: result?.coverOrigin,
+      coverUndo: result?.coverUndo,
     });
     // The automatic repair pass must leave the listener's undo alone, and the
     // row can be undone again.
@@ -127,9 +125,8 @@ describe('an internet cover, restored and undone', () => {
       source: 'online',
     });
     const result = coverUndoResult({ ...fileCoverRow(), coverUndo: snapshotCover(broken) }, false);
-    expect(result?.art).toBe('remote');
-    expect(result?.fields.coverKey).toBeNull();
-    expect(result?.fields.coverRemoteUrl).toBe('https://img.example/a.jpg');
+    expect(result?.coverKey).toBeNull();
+    expect(result?.coverRemoteUrl).toBe('https://img.example/a.jpg');
   });
 
   it('goes back to the address when the snapshot names the file art', () => {
@@ -145,10 +142,7 @@ describe('an internet cover, restored and undone', () => {
     });
 
     const result = coverUndoResult(restored, true);
-    expect(result?.art).toBe('remote');
-    expect(result?.remoteUrl).toBe('https://img.example/a.jpg');
-    expect(result?.localCoverKey).toBeUndefined();
-    expect(result?.fields).toMatchObject({
+    expect(result).toMatchObject({
       coverKey: null,
       coverRemoteUrl: 'https://img.example/a.jpg',
       coverSource: 'online',
@@ -161,14 +155,12 @@ describe('an internet cover, restored and undone', () => {
       ...fileCoverRow(),
       coverUndo: { key: 'inside', remoteUrl: undefined, source: 'local' as const },
     });
-    expect(coverUndoResult(restored, true)?.art).toBe('bytes');
+    expect(coverUndoResult(restored, true)?.coverKey).toBe('inside');
   });
 
   it('takes a download away when the row had no picture before it', () => {
     const restored = fileTrack({ ...fileCoverRow(), coverUndo: {} });
-    const result = coverUndoResult(restored, false);
-    expect(result?.art).toBe('none');
-    expect(result?.fields).toMatchObject({
+    expect(coverUndoResult(restored, false)).toMatchObject({
       coverKey: null,
       coverRemoteUrl: null,
       coverSource: undefined,

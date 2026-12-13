@@ -1,4 +1,5 @@
 import type { Track } from '../types/audio';
+import type { CoverActionResult } from './coverUndo';
 
 /**
  * Whether a row may be showing a cover the app guessed wrong.
@@ -21,4 +22,49 @@ export function showsWrongCover(track: Track): boolean {
   // again: the same key is the same picture, another key is the wrong one.
   if (track.artKey) return track.artKey !== track.localCoverKey;
   return true;
+}
+
+/** The picture a file answered with, or why it gave none. */
+export type PictureRead =
+  | { status: 'art'; blob: Blob }
+  | { status: 'none' }
+  /** The file could not be read: its picture is unknown, not absent. */
+  | { status: 'error' };
+
+/** The same read, with the content key that names the picture. */
+export type FileCoverRead =
+  | { status: 'art'; blob: Blob; key: string }
+  | { status: 'none' }
+  | { status: 'error' };
+
+/**
+ * One file read, with a failure kept apart from an empty file.
+ *
+ * A thrown read is not an answer about the file: it says the question has to
+ * be asked again, so it becomes `error` instead of an empty `none`.
+ */
+export async function readPicture(read: () => Promise<Blob | null>): Promise<PictureRead> {
+  try {
+    const blob = await read();
+    return blob ? { status: 'art', blob } : { status: 'none' };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+/**
+ * The answer for a restore whose files offered no picture.
+ *
+ * A file read without a picture settles the row. A file that could not be
+ * read settles nothing: the same row is asked again on the next start.
+ */
+export function missingArtResult(
+  reads: readonly FileCoverRead[]
+): Extract<CoverActionResult, 'no-art' | 'read-error'> {
+  return reads.some((read) => read.status === 'error') ? 'read-error' : 'no-art';
+}
+
+/** Whether the automatic repair may stop asking this row for a picture. */
+export function repairSettles(result: CoverActionResult | undefined): boolean {
+  return result === 'no-art';
 }

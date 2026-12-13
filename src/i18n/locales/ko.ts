@@ -171,6 +171,7 @@ const ko: Translations = {
       coverUndo: '커버 변경 되돌리기',
       coverUndoRecord: '디스크 전체 되돌리기',
       coverNoArt: '파일에 커버가 없습니다.',
+      coverReadError: '파일을 읽지 못했습니다. 다음 실행에서 다시 시도합니다.',
       coverNoUndo: '되돌릴 변경이 없습니다.',
       coverAlbumDisc: '앨범: 하나의 디스크',
       coverAlbumPerArtist: '앨범: 아티스트별',

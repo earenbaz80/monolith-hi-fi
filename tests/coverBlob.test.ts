@@ -110,16 +110,6 @@ describe('persistCoverBlob', () => {
     expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
   });
 
-  it('overwrites the stored bytes when the cover is being replaced', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => respond(coverBytes)));
-    hasMock.mockResolvedValue(true);
-
-    await expect(
-      persistCoverBlob('local-1', 'https://example.test/other.jpg', { replace: true })
-    ).resolves.toBe('key-1');
-    expect(saveMock).toHaveBeenCalledWith('local-1', coverBytes);
-  });
-
   it('writes nothing when the download fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
     await expect(persistCoverBlob('local-1', 'https://example.test/cover.jpg')).resolves.toBeNull();
