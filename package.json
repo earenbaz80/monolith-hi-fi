@@ -5,7 +5,6 @@
   "description": "Monolith Hi-Fi: reproductor de alta fidelidad con motor Web Audio, EQ de 10 bandas y biblioteca local.",
   "author": "Edel Arencibia Baez",
   "type": "module",
-  "main": "electron/main.cjs",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -31,10 +30,7 @@
     "clean": "rm -rf dist",
     "cap:sync": "npm run build && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor sync",
     "android": "npm run cap:sync && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor open android",
-    "ios": "npm run cap:sync && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor open ios",
-    "desktop": "npm run build && electron .",
-    "desktop:pack": "npm run build && sh scripts/run-node.sh ./node_modules/electron-builder/out/cli/cli.js --dir",
-    "desktop:dist": "npm run build && sh scripts/run-node.sh ./node_modules/electron-builder/out/cli/cli.js"
+    "ios": "npm run cap:sync && sh scripts/run-node.sh ./node_modules/@capacitor/cli/bin/capacitor open ios"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -53,8 +49,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "electron": "^45.5.0",
-    "electron-builder": "^26.18.0",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",

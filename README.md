@@ -18,7 +18,7 @@ La app es 100 % cliente (sin backend): un mismo bundle de Vite se publica como a
   pasan por `scripts/run-node.sh`, que resuelve un Node ≥20 del `PATH` y, si no lo encuentra, usa
   Bun; por eso el mismo comando sirve con cualquiera de los dos. En PowerShell/CMD sin Git Bash
   invocá las herramientas directamente (`bunx vite build`, `bunx tsc --noEmit`, …).
-- Los scripts que encadenan otros (`verify`, `cap:sync`, `desktop*`) llaman a `npm run …` por
+- Los scripts que encadenan otros (`verify`, `cap:sync`) llaman a `npm run …` por
   dentro, así que necesitan `npm` en el `PATH` aunque instales con Bun.
 - El lockfile del repo es `bun.lock`: `bun install` lo respeta. `npm install` funciona, pero
   resuelve las versiones por su cuenta porque no hay `package-lock.json`.
@@ -46,8 +46,8 @@ bun run verify       # lint + chequeo de versiones + tests + chequeo de assets r
 
 El build de producción emite `dist/sw.js` desde un plugin de `vite.config.ts`, que recorre `dist/`
 terminado y escribe el precache con la lista exacta de archivos. La app lo registra solo en
-producción y de forma *best-effort*: si el navegador o el shell nativo lo rechazan (el protocolo
-`app://` de Electron, por ejemplo), la app sigue funcionando igual con red.
+producción y de forma *best-effort*: si el navegador o el shell nativo lo rechazan, la app sigue
+funcionando igual con red.
 
 - **Qué se precachea:** todo `dist/` menos `sw.js`: `index.html`, los chunks JS, el CSS, las 14
   fuentes, las carátulas e imágenes del bundle, `manifest.webmanifest` y `version.json`. En el
@@ -80,7 +80,6 @@ producción y de forma *best-effort*: si el navegador o el shell nativo lo recha
 | `src/services/` | IndexedDB de la biblioteca, escaneo de carpetas, rehidratación, metadatos online, actualizaciones |
 | `src/utils/` | Metadatos ID3/APIC/USLT, parser LRC, medición LUFS (BS.1770), detección de plataforma |
 | `src/i18n/` | 12 idiomas en chunks separados (`locales/*.ts`), inglés como default y fallback estático |
-| `electron/` | Shell de escritorio (`main.cjs` + `preload.cjs`) con protocolo propio `app://monolith` |
 | `android/`, `ios/` | Proyectos nativos generados por Capacitor |
 | `docs/push-ssh.md` | Cómo está configurado el push por SSH en la máquina de desarrollo (clave, `core.sshCommand`, verificación) |
 | `.github/workflows/verify.yml` | GitHub Actions: `npm run verify` en cada push y pull request |
@@ -237,12 +236,6 @@ bun run cap:sync
 bunx cap open ios
 ```
 
-### Escritorio (Electron)
-
-El `electron/` del repo y los scripts `desktop*` sirven para abrir el bundle en una ventana de
-escritorio mientras se desarrolla. No es un destino de publicación: lo que se distribuye son las
-apps de Android e iOS.
-
 ## Límites conocidos
 
 - `showDirectoryPicker` no existe en los WebView de Android/iOS: la biblioteca por carpetas
@@ -253,8 +246,8 @@ apps de Android e iOS.
 - iOS solo se compila en macOS; Android necesita JDK/SDK en el `PATH`.
 - Las carátulas de demostración pesan ~900 KB cada una; si el repositorio crece, conviene
   recomprimirlas a WebP.
-- Las esquinas cortadas del UI dependen de `corner-shape` (Chrome 139): el WebView del teléfono y
-  Electron lo tienen. En un motor anterior los recuadros caen a esquinas rectas —nunca redondeadas—
+- Las esquinas cortadas del UI dependen de `corner-shape` (Chrome 139): el WebView del teléfono lo
+  tiene. En un motor anterior los recuadros caen a esquinas rectas —nunca redondeadas—
   por el bloque `@supports not` de `src/index.css`, así que el corte se pierde pero el diseño no
   cambia de lenguaje.
 
