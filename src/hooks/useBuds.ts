@@ -301,7 +301,7 @@ export function useBuds(): BudsState {
   // a key the user pressed (connect or disconnect) silences all of it.
   useEffect(() => {
     if (!supported) return;
-    const LAUNCH_MS = 900;
+    const LAUNCH_MS = 100;
     let cancelled = false;
     let timer: number | null = null;
 

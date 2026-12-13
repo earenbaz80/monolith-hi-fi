@@ -57,7 +57,7 @@ async function drain() {
 async function startLaunchAttempt() {
   const rendered = renderHook(() => useBuds());
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(100);
   });
   await drain();
   return rendered;
