@@ -22,7 +22,7 @@ import {
   onBudsFrame,
   sendBudsBytes,
 } from '../services/nativeBudsSpp';
-import { budsRetryDelay } from '../utils/budsRetry';
+import { BUDS_RECONNECT_MS, budsRetryDelay } from '../utils/budsRetry';
 
 /**
  * MANAGER_INFO (`0x88`): what a Samsung phone announces itself as. The buds
@@ -91,6 +91,8 @@ export function useBuds(): BudsState {
   const autoPausedRef = useRef(false);
   /** Misses in a row: the retries back off from a minute to a quarter of an hour. */
   const retryFailuresRef = useRef(0);
+  /** Wakes the retry loop early; the retry effect publishes it. */
+  const wakeRef = useRef<((delay: number) => void) | null>(null);
   /** SDK byte for the handshake, and when it was last sent after a status. */
   const sdkRef = useRef(34);
   const managerInfoAtRef = useRef(0);
@@ -133,6 +135,9 @@ export function useBuds(): BudsState {
       setStatus((current) => (current === 'connecting' ? 'error' : 'idle'));
       setBattery(null);
       setNoiseMode(null);
+      // The socket went away while the deck is open: the pair is usually back
+      // in seconds, so the next attempt must not wait for the long backoff.
+      wakeRef.current?.(BUDS_RECONNECT_MS);
     });
     listenersRef.current = [frameListener, connectionListener];
   }, []);
@@ -193,10 +198,11 @@ export function useBuds(): BudsState {
         decoderRef.current?.reset();
         await attachListeners();
         const connection = await connectBuds(target.address);
+        if (!mountedRef.current) return;
         sdkRef.current = connection?.sdkInt ?? 34;
         managerInfoAtRef.current = Date.now();
-        await sendManagerInfo(sdkRef.current).catch(() => undefined);
-        if (!mountedRef.current) return;
+        // The socket is up: say so before the handshake write, which is a native
+        // call the deck does not have to wait for to print the pair.
         setDeviceName(target.name);
         setCapabilities(findBudsCapabilities(target.name));
         setStatus('connected');
@@ -204,6 +210,7 @@ export function useBuds(): BudsState {
         // it must see the buds are up instead of reopening the socket.
         statusRef.current = 'connected';
         connected = true;
+        void sendManagerInfo(sdkRef.current).catch(() => undefined);
       } catch (cause) {
         if (!mountedRef.current) return;
         // Buds off or out of range are the normal case at launch: leave the card
@@ -335,10 +342,20 @@ export function useBuds(): BudsState {
       attempt();
     };
 
+    // A dropped socket asks the loop for an early attempt through this ref; the
+    // listener is built once, before this effect exists, hence the ref.
+    wakeRef.current = (delay: number) => {
+      if (cancelled) return;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+      schedule(delay);
+    };
+
     schedule(LAUNCH_MS);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
+      wakeRef.current = null;
       if (timer !== null) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };

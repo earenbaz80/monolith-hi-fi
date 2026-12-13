@@ -17,6 +17,7 @@ const buds = vi.hoisted(() => ({
   }>,
   connect: vi.fn(),
   disconnect: vi.fn(),
+  onConnection: null as ((event: { connected: boolean }) => void) | null,
 }));
 
 vi.mock('../src/services/nativeBudsSpp', () => ({
@@ -38,7 +39,10 @@ vi.mock('../src/services/nativeBudsSpp', () => ({
   sendBudsBytes: async () => undefined,
   hexToBytes: () => new Uint8Array(),
   onBudsFrame: async () => ({ remove: async () => undefined }),
-  onBudsConnection: async () => ({ remove: async () => undefined }),
+  onBudsConnection: async (callback: (event: { connected: boolean }) => void) => {
+    buds.onConnection = callback;
+    return { remove: async () => undefined };
+  },
 }));
 
 import { useBuds } from '../src/hooks/useBuds';
@@ -66,6 +70,7 @@ beforeEach(() => {
     get: () => 'visible',
   });
   buds.pending.length = 0;
+  buds.onConnection = null;
   buds.connect.mockClear();
   buds.disconnect.mockClear();
 });
@@ -152,5 +157,38 @@ describe('useBuds: the key outranks the launch attempt', () => {
       await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
     });
     expect(buds.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries again four seconds after the socket drops, not on the long tick', async () => {
+    const { result } = await startLaunchAttempt();
+    await act(async () => {
+      buds.pending[0].resolve({ sdkInt: 34 });
+    });
+    await drain();
+    expect(result.current.status).toBe('connected');
+
+    await act(async () => {
+      buds.onConnection?.({ connected: false });
+    });
+    await drain();
+    expect(result.current.status).toBe('idle');
+    expect(buds.connect).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+    await drain();
+    expect(buds.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the pair as soon as the socket is up', async () => {
+    const { result } = await startLaunchAttempt();
+    await act(async () => {
+      buds.pending[0].resolve({ sdkInt: 34 });
+    });
+    await drain();
+    expect(result.current.status).toBe('connected');
+    expect(result.current.deviceName).toBe('Galaxy Buds3 Pro');
+    expect(result.current.capabilities).not.toBeNull();
   });
 });
