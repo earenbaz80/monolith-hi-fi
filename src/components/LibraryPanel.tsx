@@ -284,6 +284,25 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [quickFilters, setQuickFilters] = useState<LibraryQuickFilter[]>([]);
   // The filters live behind one button: their row took 60 px off every screen.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Scrolling down gives the rows the chrome above them; scrolling up brings
+  // it back. The list is the only thing that scrolls, so the rule lives there.
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const lastListScrollRef = useRef(0);
+  const handleListScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const top = event.currentTarget.scrollTop;
+    const last = lastListScrollRef.current;
+    lastListScrollRef.current = top;
+    if (top <= 8) {
+      if (chromeHidden) setChromeHidden(false);
+      return;
+    }
+    const delta = top - last;
+    if (delta > 6 && top > 48) {
+      if (!chromeHidden) setChromeHidden(true);
+    } else if (delta < -6 && chromeHidden) {
+      setChromeHidden(false);
+    }
+  };
 
   // Poweramp-style views: songs as rows, or cards of records, artists, genres
   // and folders. A card opens its tracks in place; the header chip goes back.
@@ -977,7 +996,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         )}
       {/* One bar: the track and the views share it. Two headers and a strip
           used to take a third of a phone screen away from the rows. */}
-      <div className="shrink-0 -mx-4 -mt-4 mb-2 bg-[#090A0C] text-white px-3 py-2 flex flex-col gap-1.5">
+      <div className={`shrink-0 -mx-4 -mt-4 mb-2 bg-[#090A0C] text-white px-3 py-2 flex flex-col gap-1.5 ${chromeHidden ? 'hidden' : ''}`}>
         {topBar}
         <div className="flex items-center gap-1.5 min-w-0">
           <div
@@ -1447,7 +1466,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
       {/* Reproducidas Recientemente: one line of chips instead of a card, so the
           tracks below start that much higher on a phone. */}
-      <div className="shrink-0 mb-2.5 flex items-center gap-2 min-w-0">
+      <div className={`shrink-0 mb-2.5 flex items-center gap-2 min-w-0 ${chromeHidden ? 'hidden' : ''}`}>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -1563,7 +1582,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       </div>
 
       {/* Search + sort: a view over the container, it never reorders the queue */}
-      <div className="shrink-0 flex items-center gap-2 pb-2.5">
+      <div className={`shrink-0 flex items-center gap-2 pb-2.5 ${chromeHidden ? 'hidden' : ''}`}>
         <div className="relative flex-1 min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
           <input
@@ -1637,6 +1656,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         // replaced by the top spacer, and that shift made the window jump to the
         // end of the list. The spacers already keep the height stable.
         style={{ overflowAnchor: 'none' }}
+        onScroll={handleListScroll}
         className={`flex-1 min-h-0 overflow-y-auto hw-scroll px-1 py-1 -mx-1 ${
           showGroups ? 'space-y-3' : 'space-y-1.5'
         }`}
