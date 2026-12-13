@@ -185,6 +185,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
   };
   const budsCharge = budsConnected ? formatBudsCharge(budsBattery, budsLabels) : null;
   const budsTitle = formatBudsDetail(budsBattery, budsLabels, t.settings.budsLabel);
+  /** The number takes the tone of the weakest bud, from the shared cut-offs. */
+  const budsToneClass =
+    budsCharge?.tone === 'low'
+      ? 'text-[var(--signal-text)] dark:text-[var(--signal-on-plate)]'
+      : budsCharge?.tone === 'mid'
+        ? 'text-[#9a5a00] dark:text-[#ffbe5c]'
+        : 'text-[#111317] dark:text-white';
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
@@ -1082,10 +1089,14 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     its word, so the cover screen never shows a bare pair. */}
                 {budsCharge !== null && (
                   <>
-                    <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                    <span
+                      className={`hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${budsToneClass}`}
+                    >
                       {budsCharge.full}
                     </span>
-                    <span className="min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap text-[#111317] dark:text-white">
+                    <span
+                      className={`min-[460px]:hidden font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap ${budsToneClass}`}
+                    >
                       {budsCharge.short}
                     </span>
                   </>
@@ -1118,7 +1129,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 }`}
               />
               <FileText className={`relative w-3.5 h-3.5 shrink-0 ${showLyrics ? 'text-[var(--signal-ink)]' : 'text-[var(--signal)]'}`} />
-              <span className="relative text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              {/* With a charge on the row the key keeps the glyph only: the
+                  word costs 24px a 340px window does not have. */}
+              <span
+                className={`relative text-[10px] font-semibold tracking-tight whitespace-nowrap ${
+                  budsCharge !== null ? 'max-[460px]:hidden' : ''
+                }`}
+              >
                 {t.deck.lyricsBtn}
               </span>
             </button>
@@ -1140,7 +1157,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               ) : (
                 <Moon className="relative w-3.5 h-3.5 text-[var(--signal-on-plate)]" />
               )}
-              <span className={`relative text-[10px] font-semibold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-[#111317]'}`}>
+              {/* Under 360 the word goes before a plate starts clipping the
+                  row, and only while the charge is spending width. */}
+              <span
+                className={`relative text-[10px] font-semibold tracking-tight whitespace-nowrap ${
+                  budsCharge !== null ? 'max-[360px]:hidden' : ''
+                } ${isDark ? 'text-white' : 'text-[#111317]'}`}
+              >
                 {isDark ? t.deck.themeLight : t.deck.themeDark}
               </span>
             </button>

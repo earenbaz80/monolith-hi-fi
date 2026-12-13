@@ -16,12 +16,27 @@ export interface BudsChargeLabels {
   case: string;
 }
 
+/**
+ * Cut-offs for the colour of the number. They are the ones the OLED already
+ * uses to pick its glyph (65 and 25), so the two readouts agree.
+ */
+export const BUDS_CHARGE_MID_PCT = 65;
+export const BUDS_CHARGE_LOW_PCT = 25;
+
+/** `ok` keeps the plain ink, `mid` goes amber, `low` takes the signal colour. */
+export type BudsChargeTone = 'ok' | 'mid' | 'low';
+
+const toneOf = (percent: number): BudsChargeTone =>
+  percent >= BUDS_CHARGE_MID_PCT ? 'ok' : percent >= BUDS_CHARGE_LOW_PCT ? 'mid' : 'low';
+
 export interface BudsCharge {
   /** `L 100% · R 100%`: what the wide deck prints beside the glyph. */
   full: string;
   /** `L100·R100`: what fits in the row on the cover screen. Keeps the letters
    *  and the dot: a bare `100·100` read as two numbers with no meaning. */
   short: string;
+  /** Tone of the weakest number: one bud at 15% is what needs the warning. */
+  tone: BudsChargeTone;
 }
 
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
@@ -47,11 +62,12 @@ export function formatBudsCharge(
     // The case is rare (both buds inside it) and there is room for its name:
     // a lone number would be as unreadable as the pair without letters.
     const text = `${labels.case} ${clamp(caseBattery)}%`;
-    return { full: text, short: text };
+    return { full: text, short: text, tone: toneOf(clamp(caseBattery)) };
   }
 
   const leftValue = hasLeft ? clamp(left as number) : null;
   const rightValue = hasRight ? clamp(right as number) : null;
+  const weakest = Math.min(...[leftValue, rightValue].filter((value): value is number => value !== null));
   return {
     full: `${labels.left} ${leftValue === null ? '—' : `${leftValue}%`} · ${labels.right} ${
       rightValue === null ? '—' : `${rightValue}%`
@@ -59,6 +75,7 @@ export function formatBudsCharge(
     short: `${labels.left}${leftValue === null ? '—' : leftValue}·${labels.right}${
       rightValue === null ? '—' : rightValue
     }`,
+    tone: toneOf(weakest),
   };
 }
 
