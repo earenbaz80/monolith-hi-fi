@@ -2,8 +2,14 @@ import type { Track } from '../types/audio';
 
 export type LibrarySortKey = 'added' | 'title' | 'artist' | 'album' | 'plays';
 
-const collator = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+// One collator for the whole sort: building the comparison options on every
+// pair turns a list of fourteen thousand into a stall of most of a second.
+const compareText = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+}).compare;
+
+const collator = (a: string, b: string) => compareText(a, b);
 
 /**
  * The library is a view, never a rewrite: every key returns a new array and

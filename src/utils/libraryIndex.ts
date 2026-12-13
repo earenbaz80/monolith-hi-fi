@@ -12,11 +12,14 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** Letter a name files under: its first character without accents. */
 export function indexLetterOf(text: string): string {
-  const first = text
-    .trim()
+  // Only the first character decides the letter. Normalizing the whole title
+  // costs tens of microseconds, and the rail asks once per row of a library
+  // that can hold fourteen thousand of them.
+  const firstChar = text.trim().charAt(0);
+  if (!firstChar) return '#';
+  const first = firstChar
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .charAt(0)
     .toUpperCase();
   return first && LETTERS.includes(first) ? first : '#';
 }
