@@ -468,6 +468,7 @@ export function useLocalLibrary({
       // arrive while the thread is quiet. Reading every row in one go held the
       // first screen for the whole read.
       const restored: Track[] = [];
+      const appendedIds = new Set<string>();
       const revoke = (rows: Track[]) => {
         for (const trk of rows) {
           if (trk.objectUrl) URL.revokeObjectURL(trk.objectUrl);
@@ -475,12 +476,24 @@ export function useLocalLibrary({
         }
       };
       const appendPage = (page: Track[]) => {
+        // A row that is already in the list keeps its own URLs: the copy this
+        // read just made would leak a blob per duplicate.
+        const fresh: Track[] = [];
+        const dropped: Track[] = [];
         for (const trk of page) {
+          if (appendedIds.has(trk.id)) {
+            dropped.push(trk);
+            continue;
+          }
+          appendedIds.add(trk.id);
+          fresh.push(trk);
           if (trk.fileSignature) knownFileSignaturesRef.current.add(trk.fileSignature);
         }
+        revoke(dropped);
+        if (fresh.length === 0) return;
         setTracks((prev) => {
           const existingIds = new Set(prev.map((trk) => trk.id));
-          const unique = page.filter((trk) => !existingIds.has(trk.id));
+          const unique = fresh.filter((trk) => !existingIds.has(trk.id));
           return unique.length === 0 ? prev : [...prev, ...unique];
         });
       };

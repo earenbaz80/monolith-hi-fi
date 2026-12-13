@@ -309,6 +309,13 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [viewMode, setViewMode] = useState<LibraryView>(loadInitialView);
   const [selectedGroup, setSelectedGroup] = useState<LibraryGroup | null>(null);
 
+  // A list that changes view under the same scroll box would otherwise keep the
+  // chrome hidden from the last list: the bar holds the way back to it.
+  useEffect(() => {
+    setChromeHidden(false);
+    lastListScrollRef.current = 0;
+  }, [viewMode, selectedGroup]);
+
   // A long press on a card opens its actions, so a record can start playing
   // without opening the list first. The press is cancelled by a scroll, so
   // dragging the grid never opens it.
