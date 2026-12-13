@@ -199,6 +199,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           ? 'text-[#7a6200] dark:text-[#fde047]'
           : 'text-[#147a37] dark:text-[#4ade80]';
   const chargeInkClass = 'text-[#111317] dark:text-white';
+  /** Bracket around the charge: same ink as the text, with the plate's shadow. */
+  const chargeBracketClass =
+    'shrink-0 h-3.5 w-[5px] border-[#111317] dark:border-white drop-shadow-[0_1px_0_rgba(15,17,21,0.25)]';
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
   const { active: deepOledActive } = useDeepOled();
@@ -1096,6 +1099,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                     its word, so the cover screen never shows a bare pair. */}
                 {budsCharge !== null && (
                   <>
+                    <span aria-hidden="true" className={`${chargeBracketClass} border-l-[1.5px] border-y-[1.5px]`} />
                     <span className="hidden min-[460px]:inline font-mono text-[10px] font-semibold leading-none tabular-nums whitespace-nowrap">
                       {budsCharge.parts.map((part, index) => (
                         <span key={part.label}>
@@ -1114,6 +1118,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                         </span>
                       ))}
                     </span>
+                    <span aria-hidden="true" className={`${chargeBracketClass} border-r-[1.5px] border-y-[1.5px]`} />
                   </>
                 )}
               </span>
