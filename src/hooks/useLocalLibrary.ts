@@ -125,9 +125,9 @@ import { isSameCoverRecord } from '../utils/coverRecord';
 import {
   type FileCoverRead,
   type PictureRead,
+  coverRepairPatch,
   missingArtResult,
   readPicture,
-  repairSettles,
   showsWrongCover,
 } from '../utils/coverRepair';
 import {
@@ -525,12 +525,14 @@ export function useLocalLibrary({
                 const result = await restoreFileCoverRef.current?.(trk.id, 'track');
                 // A file read with no picture settles the row: the download is
                 // the only art there is. A failed read settles nothing, so the
-                // next start asks that file again.
-                if (!repairSettles(result)) continue;
-                void updateLocalTrackMetadata(trk.id, { coverChecked: true });
+                // next start asks that file again. The patch names the check
+                // alone: the cover stays as it is.
+                const patch = coverRepairPatch(result);
+                if (!patch) continue;
+                void updateLocalTrackMetadata(trk.id, patch);
                 setTracks((prev) =>
                   prev.map((entry) =>
-                    entry.id === trk.id ? { ...entry, coverChecked: true } : entry
+                    entry.id === trk.id ? { ...entry, ...patch } : entry
                   )
                 );
               }

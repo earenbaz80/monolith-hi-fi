@@ -59,12 +59,19 @@ export async function readPicture(read: () => Promise<Blob | null>): Promise<Pic
  * read settles nothing: the same row is asked again on the next start.
  */
 export function missingArtResult(
-  reads: readonly FileCoverRead[]
+  reads: readonly PictureRead[]
 ): Extract<CoverActionResult, 'no-art' | 'read-error'> {
   return reads.some((read) => read.status === 'error') ? 'read-error' : 'no-art';
 }
 
-/** Whether the automatic repair may stop asking this row for a picture. */
-export function repairSettles(result: CoverActionResult | undefined): boolean {
-  return result === 'no-art';
+/**
+ * The record write that settles a row, or null when the pass must ask again.
+ *
+ * Only a file that was read and had no picture settles the row. The write names
+ * the check alone, so the picture the row shows is never part of it.
+ */
+export function coverRepairPatch(
+  result: CoverActionResult | undefined
+): { coverChecked: true } | null {
+  return result === 'no-art' ? { coverChecked: true } : null;
 }
