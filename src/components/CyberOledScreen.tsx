@@ -27,6 +27,7 @@ import { parseLrcLyrics, stripLrcTimestamps } from '../utils/audioMetadata';
 import type { AlbumFocus } from '../services/librarySearch';
 import { formatTime } from '../utils/formatTime';
 import { describePlaybackRate } from '../utils/rateStatus';
+import { budsChargeTone, budsGlyphTone } from '../utils/budsCharge';
 import { useLyricsFollow } from '../hooks/useLyricsFollow';
 import { useCoverTone } from '../hooks/useCoverTone';
 import { AutoScrollText } from './AutoScrollText';
@@ -434,7 +435,9 @@ export const CyberOledScreen: React.FC<CyberOledScreenProps> = ({
         : `${t.settings.budsCase} ${clamp(caseBattery as number)}`;
     const weakest =
       reported.length > 0 ? Math.min(...reported.map(clamp)) : clamp(caseBattery as number);
-    const Icon = weakest >= 65 ? BatteryFull : weakest >= 25 ? BatteryMedium : BatteryLow;
+    // Same cut-offs as the deck plate: a bud painted yellow is not full here.
+    const glyph = budsGlyphTone(budsChargeTone(weakest));
+    const Icon = glyph === 'full' ? BatteryFull : glyph === 'medium' ? BatteryMedium : BatteryLow;
     const detail = [
       `${t.settings.budsLeft} ${left ?? '—'}%`,
       `${t.settings.budsRight} ${right ?? '—'}%`,

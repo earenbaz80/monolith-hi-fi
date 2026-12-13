@@ -27,14 +27,21 @@ export const BUDS_CHARGE_LOW_PCT = 25;
 /** `full` prints green, `high` yellow, `mid` amber, `low` red. */
 export type BudsChargeTone = 'full' | 'high' | 'mid' | 'low';
 
-const toneOf = (percent: number): BudsChargeTone =>
-  percent >= 100
-    ? 'full'
-    : percent >= BUDS_CHARGE_HIGH_PCT
-      ? 'high'
-      : percent >= BUDS_CHARGE_LOW_PCT
-        ? 'mid'
-        : 'low';
+/** The one place the four plate tones are cut from. */
+export function budsChargeTone(percent: number): BudsChargeTone {
+  if (percent >= 100) return 'full';
+  if (percent >= BUDS_CHARGE_HIGH_PCT) return 'high';
+  if (percent >= BUDS_CHARGE_LOW_PCT) return 'mid';
+  return 'low';
+}
+
+/**
+ * The OLED has three glyphs, not four tones: it reads the same cut-offs, so a
+ * bud the plate paints yellow can never show a full battery there.
+ */
+export function budsGlyphTone(tone: BudsChargeTone): 'full' | 'medium' | 'low' {
+  return tone === 'full' ? 'full' : tone === 'low' ? 'low' : 'medium';
+}
 
 /**
  * One label and its number, split so the row can colour the number alone and
@@ -90,8 +97,8 @@ export function formatBudsCharge(
     return {
       full: text,
       short: text,
-      tone: toneOf(level),
-      parts: [{ label: labels.case, fullValue: `${level}%`, shortValue: `${level}%`, tone: toneOf(level) }],
+      tone: budsChargeTone(level),
+      parts: [{ label: labels.case, fullValue: `${level}%`, shortValue: `${level}%`, tone: budsChargeTone(level) }],
       caseOnly: true,
     };
   }
@@ -106,19 +113,19 @@ export function formatBudsCharge(
     short: `${labels.left}${leftValue === null ? '—' : leftValue}·${labels.right}${
       rightValue === null ? '—' : rightValue
     }`,
-    tone: toneOf(weakest),
+    tone: budsChargeTone(weakest),
     parts: [
       {
         label: labels.left,
         fullValue: leftValue === null ? '—' : `${leftValue}%`,
         shortValue: leftValue === null ? '—' : `${leftValue}`,
-        tone: leftValue === null ? toneOf(weakest) : toneOf(leftValue),
+        tone: leftValue === null ? budsChargeTone(weakest) : budsChargeTone(leftValue),
       },
       {
         label: labels.right,
         fullValue: rightValue === null ? '—' : `${rightValue}%`,
         shortValue: rightValue === null ? '—' : `${rightValue}`,
-        tone: rightValue === null ? toneOf(weakest) : toneOf(rightValue),
+        tone: rightValue === null ? budsChargeTone(weakest) : budsChargeTone(rightValue),
       },
     ],
     caseOnly: false,

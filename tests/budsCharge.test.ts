@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   BUDS_CHARGE_BREAKPOINT_PX,
+  budsChargeTone,
+  budsGlyphTone,
   formatBudsCharge,
   formatBudsDetail,
 } from '../src/utils/budsCharge';
@@ -140,5 +142,17 @@ describe('formatBudsDetail', () => {
       { label: 'Case', fullValue: '20%', shortValue: '20%', tone: 'low' },
     ]);
     expect(onlyCase?.caseOnly).toBe(true);
+  });
+
+  it('gives the OLED glyph the same cuts as the plate', () => {
+    // The panel has three glyphs, so the two middle tones share the medium one.
+    expect(budsGlyphTone('full')).toBe('full');
+    expect(budsGlyphTone('high')).toBe('medium');
+    expect(budsGlyphTone('mid')).toBe('medium');
+    expect(budsGlyphTone('low')).toBe('low');
+    // 66% is yellow on the plate, so the glyph must not read as full either.
+    expect(budsGlyphTone(budsChargeTone(66))).toBe('medium');
+    expect(budsGlyphTone(budsChargeTone(100))).toBe('full');
+    expect(budsGlyphTone(budsChargeTone(24))).toBe('low');
   });
 });
