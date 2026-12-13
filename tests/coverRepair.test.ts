@@ -75,6 +75,40 @@ describe('showsWrongCover', () => {
       )
     ).toBe(false);
   });
+
+  it('keeps the choice of a download from before the origin was stored', () => {
+    // The download replaced a picture the row already showed: the listener did it.
+    expect(
+      showsWrongCover(
+        fileTrack({
+          coverSource: 'online',
+          localCoverKey: 'down',
+          coverUndo: { key: 'before', remoteUrl: 'https://img.example/before.jpg', source: 'online' },
+        })
+      )
+    ).toBe(false);
+  });
+
+  it('still repairs a download from before the origin that filled a hole', () => {
+    expect(
+      showsWrongCover(
+        fileTrack({ coverSource: 'online', localCoverKey: 'down', coverUndo: {} })
+      )
+    ).toBe(true);
+  });
+
+  it('trusts the stored origin when the row has one', () => {
+    expect(
+      showsWrongCover(
+        fileTrack({ coverSource: 'online', coverOrigin: 'auto', coverUndo: { key: 'before' } })
+      )
+    ).toBe(true);
+    expect(
+      showsWrongCover(
+        fileTrack({ coverSource: 'online', coverOrigin: 'user', coverUndo: {} })
+      )
+    ).toBe(false);
+  });
 });
 
 describe('readPicture', () => {

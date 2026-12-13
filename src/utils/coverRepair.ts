@@ -12,16 +12,28 @@ import type { CoverActionResult } from './coverUndo';
  * Two rows are never touched: one whose picture the listener chose (asking for
  * another cover is a decision, not a guess), and one whose file was already
  * compared and had nothing to offer.
+ *
+ * Downloads from before `coverOrigin` was stored carry no origin. Their undo
+ * tells the difference: a non-empty undo means the download replaced a picture
+ * the row already showed, which is the listener's action, so the row is left
+ * alone. An empty undo is a hole the app filled by itself, so it stays a
+ * candidate.
  */
 export function showsWrongCover(track: Track): boolean {
   if (track.sourceType !== 'file') return false;
-  if (track.coverOrigin === 'user') return false;
+  const origin = track.coverOrigin ?? (hasSnapshot(track.coverUndo) ? 'user' : 'auto');
+  if (origin === 'user') return false;
   if (track.coverChecked) return false;
   if (track.coverSource !== 'online') return false;
   // A key already read from the file settles it without opening the file
   // again: the same key is the same picture, another key is the wrong one.
   if (track.artKey) return track.artKey !== track.localCoverKey;
   return true;
+}
+
+/** Whether a snapshot names a picture the row showed. `{}` means it had none. */
+function hasSnapshot(undo: Track['coverUndo']): boolean {
+  return Boolean(undo && (undo.key || undo.remoteUrl));
 }
 
 /** The picture a file answered with, or why it gave none. */
