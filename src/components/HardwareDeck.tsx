@@ -199,8 +199,13 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
           ? 'text-[#7a6200] dark:text-[#fde047]'
           : 'text-[#147a37] dark:text-[#4ade80]';
   const chargeInkClass = 'text-[#111317] dark:text-white';
-  /** Bracket, numbers and glyph carry the same shadow as the plates. */
-  const chargeShadowClass = 'drop-shadow-[0_1px_0_rgba(15,17,21,0.25)]';
+  /**
+   * Bracket, numbers and glyph carry the same shadow as the plates. The dark
+   * scheme needs its own: a quarter-black line over a near-black plate read as
+   * nothing, so there it is almost solid black.
+   */
+  const chargeShadowClass =
+    'drop-shadow-[0_1px_0_rgba(15,17,21,0.25)] dark:drop-shadow-[0_1px_0_rgba(0,0,0,1),0_2px_2px_rgba(0,0,0,0.9)]';
   const chargeBracketClass = `shrink-0 h-3.5 w-[5px] border-[#111317] dark:border-white ${chargeShadowClass}`;
   // The analyzer keeps the frame budget it had in the OLED: deep OLED exists to
   // save power, so its 165 ms cap follows the bars into the dock.
