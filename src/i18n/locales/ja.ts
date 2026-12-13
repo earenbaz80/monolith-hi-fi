@@ -35,6 +35,8 @@ const ja: Translations = {
       lyricsShow: '歌詞を表示',
       lyricsHide: '歌詞を隠す',
       lyricsBtn: '歌詞',
+      themeDark: 'ダーク',
+      themeLight: 'ライト',
       lyricsAppHint: '長押しで歌詞アプリを開く',
       favoriteAdd: 'お気に入りに追加',
       favoriteRemove: 'お気に入りから削除',

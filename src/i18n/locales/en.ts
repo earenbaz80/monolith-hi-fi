@@ -35,6 +35,8 @@ const en: Translations = {
       lyricsShow: 'Show song lyrics',
       lyricsHide: 'Hide lyrics',
       lyricsBtn: 'Lyrics',
+      themeDark: 'Dark',
+      themeLight: 'Light',
       lyricsAppHint: 'Hold to open the lyrics app',
       favoriteAdd: 'Add to favorites',
       favoriteRemove: 'Remove from favorites',

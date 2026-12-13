@@ -69,6 +69,9 @@ export interface Translations {
     lyricsShow: string;
     lyricsHide: string;
     lyricsBtn: string;
+    /** Short word on the light/dark key, not the aria label. */
+    themeDark: string;
+    themeLight: string;
     /** Tooltip on the Lyrics key once a third-party lyrics app is set. */
     lyricsAppHint: string;
     /** Button in the empty lyrics panel that opens the configured app. */

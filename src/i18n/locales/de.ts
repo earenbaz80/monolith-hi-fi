@@ -35,6 +35,8 @@ const de: Translations = {
       lyricsShow: 'Liedtext anzeigen',
       lyricsHide: 'Liedtext ausblenden',
       lyricsBtn: 'Text',
+      themeDark: 'Dunkel',
+      themeLight: 'Hell',
       lyricsAppHint: 'Gedrückt halten, um die Text-App zu öffnen',
       favoriteAdd: 'Zu Favoriten hinzufügen',
       favoriteRemove: 'Aus Favoriten entfernen',

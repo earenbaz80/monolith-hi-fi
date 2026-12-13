@@ -35,6 +35,8 @@ const ar: Translations = {
       lyricsShow: 'عرض كلمات الأغنية',
       lyricsHide: 'إخفاء الكلمات',
       lyricsBtn: 'كلمات',
+      themeDark: 'داكن',
+      themeLight: 'فاتح',
       lyricsAppHint: 'اضغط مطوّلاً لفتح تطبيق الكلمات',
       favoriteAdd: 'إضافة إلى المفضلة',
       favoriteRemove: 'إزالة من المفضلة',

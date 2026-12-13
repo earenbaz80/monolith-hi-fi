@@ -972,7 +972,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
             >
               <svg
                 viewBox="0 0 48 48"
-                className={`w-4 h-4 shrink-0 transition-colors duration-200 max-[460px]:hidden ${
+                className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
+                  budsCharge !== null ? 'max-[460px]:hidden' : ''
+                } ${
                   pureDirect
                     ? 'text-[var(--signal)]'
                     : analogWarmth
@@ -997,7 +999,11 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
                 <div className="font-mono text-[7px] text-neutral-500 dark:text-neutral-400 leading-none">
                   {t.deck.dsp}
                 </div>
-                <div className="font-mono text-[9px] font-semibold text-[#111317] dark:text-white truncate leading-none max-[460px]:hidden">
+                <div
+                  className={`font-mono text-[9px] font-semibold text-[#111317] dark:text-white truncate leading-none ${
+                    budsCharge !== null ? 'max-[460px]:hidden' : ''
+                  }`}
+                >
                   {pureDirect
                     ? t.deck.dspDirect
                     : analogWarmth
@@ -1081,7 +1087,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               }`}
             >
               <FileText className={`w-3.5 h-3.5 shrink-0 ${showLyrics ? 'text-white' : 'text-[var(--signal)]'}`} />
-              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap max-[460px]:hidden">
+              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
                 {t.deck.lyricsBtn}
               </span>
             </button>
@@ -1090,7 +1096,7 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               type="button"
               onClick={onToggleDark}
               aria-label={isDark ? t.app.toLight : t.app.toDark}
-              className="group relative flex items-center justify-center border-0 bg-transparent text-[var(--signal)] transition-all active:scale-95 cursor-pointer w-9 h-9 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
+              className="group relative flex items-center justify-center gap-1 border-0 bg-transparent text-[var(--signal)] transition-all active:scale-95 cursor-pointer px-2 h-9 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--signal)] after:absolute after:content-[''] after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2"
             >
               {/* The plate is a child, not the button's own background: a
                   clip-path on the button would also clip the 44px hit area. */}
@@ -1107,6 +1113,9 @@ export const HardwareDeck: React.FC<HardwareDeckProps> = ({
               ) : (
                 <Moon className="relative w-3.5 h-3.5 text-[var(--signal-on-plate)]" />
               )}
+              <span className="relative text-[10px] font-semibold tracking-tight whitespace-nowrap text-white">
+                {isDark ? t.deck.themeLight : t.deck.themeDark}
+              </span>
             </button>
           </div>
         </div>

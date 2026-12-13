@@ -35,6 +35,8 @@ const hi: Translations = {
       lyricsShow: 'बोल दिखाएं',
       lyricsHide: 'बोल छिपाएं',
       lyricsBtn: 'बोल',
+      themeDark: 'डार्क',
+      themeLight: 'लाइट',
       lyricsAppHint: 'गीत ऐप खोलने के लिए दबाए रखें',
       favoriteAdd: 'पसंदीदा में जोड़ें',
       favoriteRemove: 'पसंदीदा से हटाएँ',

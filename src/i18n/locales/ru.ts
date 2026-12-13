@@ -35,6 +35,8 @@ const ru: Translations = {
       lyricsShow: 'Показать текст песни',
       lyricsHide: 'Скрыть текст',
       lyricsBtn: 'Текст',
+      themeDark: 'Тёмная',
+      themeLight: 'Светлая',
       lyricsAppHint: 'Удерживайте, чтобы открыть приложение текстов',
       favoriteAdd: 'Добавить в избранное',
       favoriteRemove: 'Убрать из избранного',

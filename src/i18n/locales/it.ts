@@ -35,6 +35,8 @@ const it: Translations = {
       lyricsShow: 'Mostra testo',
       lyricsHide: 'Nascondi testo',
       lyricsBtn: 'Testo',
+      themeDark: 'Scuro',
+      themeLight: 'Chiaro',
       lyricsAppHint: 'Tieni premuto per aprire l\'app dei testi',
       favoriteAdd: 'Aggiungi ai preferiti',
       favoriteRemove: 'Rimuovi dai preferiti',

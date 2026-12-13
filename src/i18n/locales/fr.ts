@@ -35,6 +35,8 @@ const fr: Translations = {
       lyricsShow: 'Afficher les paroles',
       lyricsHide: 'Masquer les paroles',
       lyricsBtn: 'Paroles',
+      themeDark: 'Sombre',
+      themeLight: 'Clair',
       lyricsAppHint: 'Maintenez pour ouvrir l\'app de paroles',
       favoriteAdd: 'Ajouter aux favoris',
       favoriteRemove: 'Retirer des favoris',

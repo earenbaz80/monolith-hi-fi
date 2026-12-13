@@ -35,6 +35,8 @@ const zh: Translations = {
       lyricsShow: '显示歌词',
       lyricsHide: '隐藏歌词',
       lyricsBtn: '歌词',
+      themeDark: '深色',
+      themeLight: '浅色',
       lyricsAppHint: '长按打开歌词应用',
       favoriteAdd: '添加到收藏',
       favoriteRemove: '从收藏中移除',

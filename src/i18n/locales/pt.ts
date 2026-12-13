@@ -35,6 +35,8 @@ const pt: Translations = {
       lyricsShow: 'Mostrar letra da música',
       lyricsHide: 'Ocultar letra',
       lyricsBtn: 'Letra',
+      themeDark: 'Escuro',
+      themeLight: 'Claro',
       lyricsAppHint: 'Mantenha pressionado para abrir o app de letras',
       favoriteAdd: 'Adicionar aos favoritos',
       favoriteRemove: 'Remover dos favoritos',

@@ -35,6 +35,8 @@ const ko: Translations = {
       lyricsShow: '가사 보기',
       lyricsHide: '가사 숨기기',
       lyricsBtn: '가사',
+      themeDark: '다크',
+      themeLight: '라이트',
       lyricsAppHint: '길게 눌러 가사 앱 열기',
       favoriteAdd: '즐겨찾기에 추가',
       favoriteRemove: '즐겨찾기에서 제거',
