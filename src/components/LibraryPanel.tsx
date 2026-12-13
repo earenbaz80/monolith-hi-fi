@@ -26,6 +26,7 @@ import {
   RotateCcw,
   Save,
   Shuffle,
+  SlidersHorizontal,
   Tag,
   Trash2,
   Upload,
@@ -107,8 +108,6 @@ interface LibraryPanelProps {
   /** Why a cover lookup failed, keyed by track: the row reports it in place. */
   coverErrors: Record<string, string>;
   onSelectTrack: (trackId: string) => void;
-  /** Touch-down on a row: decodes its file before the tap turns into a play. */
-  onPrewarmTrack?: (trackId: string) => void;
   /** The track and the transport, drawn inside the library's own bar. */
   topBar?: React.ReactNode;
   onSelectRecentTrack: (trackId: string, resumeAt: number) => void;
@@ -209,7 +208,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   downloadingCoverIds,
   coverErrors,
   onSelectTrack,
-  onPrewarmTrack,
   topBar,
   onSelectRecentTrack,
   onClearRecentHistory,
@@ -284,6 +282,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortKey, setSortKey] = useState<LibrarySortKey>('added');
   const [quickFilters, setQuickFilters] = useState<LibraryQuickFilter[]>([]);
+  // The filters live behind one button: their row took 60 px off every screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Poweramp-style views: songs as rows, or cards of records, artists, genres
   // and folders. A card opens its tracks in place; the header chip goes back.
@@ -900,6 +900,81 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
         </div>,
           document.body
         )}
+      {/* The quick filters, behind the button in the bar. */}
+      {filtersOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 p-3 sm:items-center"
+            role="presentation"
+            onClick={() => setFiltersOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.lib.filters}
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#23262F] p-2 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {LIBRARY_QUICK_FILTERS.map((filter) => {
+                const active = quickFilters.includes(filter);
+                const label =
+                  filter === 'missing'
+                    ? t.lib.filterMissing
+                    : filter === 'noCover'
+                      ? t.lib.filterNoCover
+                      : filter === 'favorite'
+                        ? t.lib.filterFavorite
+                        : t.lib.filterNoLyrics;
+                return (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => toggleQuickFilter(filter)}
+                    aria-pressed={active}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[42px]"
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                        active
+                          ? 'border-[var(--signal)] bg-[var(--signal)] text-[var(--signal-ink)]'
+                          : 'border-black/25 dark:border-white/25'
+                      }`}
+                    >
+                      {active && <Check className="w-3 h-3" />}
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setFiltersOpen(false);
+                  setIsCreatingPlaylist(true);
+                  setNewPlaylistName('');
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#111317] dark:text-[#F3F4F6] hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[42px]"
+              >
+                <Plus className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+                <span className="truncate">{t.lib.newPlaylist}</span>
+              </button>
+              {hasViewFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickFilters([]);
+                    setSearchQuery('');
+                    setFiltersOpen(false);
+                  }}
+                  className="mt-1 flex w-full items-center justify-center rounded-xl px-2.5 py-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 hover:bg-[#EFF1F5] dark:hover:bg-[#171920] transition-colors cursor-pointer min-h-[38px]"
+                >
+                  {t.lib.filterClear}
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
       {/* One bar: the track and the views share it. Two headers and a strip
           used to take a third of a phone screen away from the rows. */}
       <div className="shrink-0 -mx-4 -mt-4 mb-2 bg-[#090A0C] text-white px-3 py-2 flex flex-col gap-1.5">
@@ -950,6 +1025,21 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               {displayedTracks.length}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label={t.lib.filters}
+            title={t.lib.filters}
+            aria-expanded={filtersOpen}
+            className="relative inline-flex shrink-0 items-center justify-center w-[28px] h-[28px] rounded-md bg-[#272B35] hover:bg-[#333845] text-white transition-colors cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0 text-[var(--signal)]" />
+            {quickFilters.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 min-w-[12px] h-[12px] rounded-full bg-[var(--signal)] px-0.5 text-[8px] font-bold leading-[12px] text-[var(--signal-ink)]">
+                {quickFilters.length}
+              </span>
+            )}
+          </button>
           {FOLDER_PICKER_USABLE ? (
             <button
               type="button"
@@ -1016,9 +1106,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       )}
 
       {/* Multi-Container Playlist Bar */}
-      {/* One navigation strip: the containers and the quick filters are the same
-          kind of chip, so they share a line that scrolls sideways. On a phone
-          the filters used to wrap into three rows above the list. */}
+      {/* Only the containers stay on screen, and only when there is one to
+          pick: with no playlists the strip had one chip and cost 60 px. The
+          quick filters moved to the sheet behind the button in the bar. */}
+      {(playlists.length > 0 || isCreatingPlaylist) && (
       <div className="shrink-0 py-2.5 flex items-center gap-1.5 flex-nowrap overflow-x-auto hw-scroll px-1 -mx-1">
         <div className="relative shrink-0">
           <AmbientGlow
@@ -1082,46 +1173,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <Plus className="w-3.5 h-3.5" />
           <span>{t.lib.newPlaylist}</span>
         </button>
-        <span aria-hidden="true" className="shrink-0 mx-0.5 h-5 w-px bg-black/10 dark:bg-white/15" />
-        {LIBRARY_QUICK_FILTERS.map((filter) => {
-          const active = quickFilters.includes(filter);
-          const label =
-            filter === 'missing'
-              ? t.lib.filterMissing
-              : filter === 'noCover'
-                ? t.lib.filterNoCover
-                : filter === 'favorite'
-                  ? t.lib.filterFavorite
-                  : t.lib.filterNoLyrics;
-          return (
-            <button
-              key={filter}
-              type="button"
-              onClick={() => toggleQuickFilter(filter)}
-              aria-pressed={active}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer min-h-[32px] whitespace-nowrap ${
-                active
-                  ? 'bg-[var(--signal)] text-[var(--signal-ink)]'
-                  : 'bg-white dark:bg-[#23262F] text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10 hover:bg-[#E7E9EF] dark:hover:bg-[#2C303B]'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-        {hasViewFilter && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuickFilters([]);
-              setSearchQuery('');
-            }}
-            className="ml-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-500 hover:text-[var(--signal)] transition-colors cursor-pointer"
-          >
-            {t.lib.filterClear}
-          </button>
-        )}
       </div>
+      )}
 
       {/* Inline Create Playlist Form */}
       <AnimatePresence initial={false}>
@@ -1795,7 +1848,6 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   <div className="flex items-center justify-between gap-[10px] px-[12px] py-[10px]">
                     <button
                       type="button"
-                      onPointerDown={() => onPrewarmTrack?.(trk.id)}
                       onClick={() => onSelectTrack(trk.id)}
                       className="flex items-center gap-[12px] flex-1 min-w-0 text-left cursor-pointer"
                     >

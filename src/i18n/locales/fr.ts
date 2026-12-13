@@ -199,6 +199,7 @@ const fr: Translations = {
       filterNoLyrics: 'Sans paroles',
       filterFavorite: 'Favoris',
       filterClear: 'Effacer les filtres',
+      filters: 'Filtres',
       importProgress: 'Importation de {done} sur {total}',
     },
     eq: {

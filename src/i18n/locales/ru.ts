@@ -199,6 +199,7 @@ const ru: Translations = {
       filterNoLyrics: 'Без текста',
       filterFavorite: 'Избранное',
       filterClear: 'Сбросить фильтры',
+      filters: 'Фильтры',
       importProgress: 'Импорт {done} из {total}',
     },
     eq: {

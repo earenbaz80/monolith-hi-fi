@@ -199,6 +199,7 @@ const zh: Translations = {
       filterNoLyrics: '无歌词',
       filterFavorite: '收藏',
       filterClear: '清除筛选',
+      filters: '筛选',
       importProgress: '正在导入 {done}/{total}',
     },
     eq: {

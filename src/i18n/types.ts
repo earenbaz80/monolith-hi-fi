@@ -209,6 +209,7 @@ export interface Translations {
     filterNoLyrics: string;
     filterFavorite: string;
     filterClear: string;
+    filters: string;
     importProgress: string;
     searchPlaceholder: string;
     clearSearch: string;

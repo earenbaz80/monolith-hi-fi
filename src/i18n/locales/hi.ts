@@ -199,6 +199,7 @@ const hi: Translations = {
       filterNoLyrics: 'बिना बोल',
       filterFavorite: 'पसंदीदा',
       filterClear: 'फ़िल्टर हटाएं',
+      filters: 'फ़िल्टर',
       importProgress: '{total} में से {done} आयात हो रहे हैं',
     },
     eq: {

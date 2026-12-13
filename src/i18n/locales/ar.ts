@@ -199,6 +199,7 @@ const ar: Translations = {
       filterNoLyrics: 'بدون كلمات',
       filterFavorite: 'المفضلة',
       filterClear: 'إزالة الفلاتر',
+      filters: 'عوامل التصفية',
       importProgress: 'جارٍ استيراد {done} من {total}',
     },
     eq: {

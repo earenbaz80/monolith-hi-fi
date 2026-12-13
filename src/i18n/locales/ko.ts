@@ -199,6 +199,7 @@ const ko: Translations = {
       filterNoLyrics: '가사 없음',
       filterFavorite: '즐겨찾기',
       filterClear: '필터 지우기',
+      filters: '필터',
       importProgress: '{total}개 중 {done}개 가져오는 중',
     },
     eq: {

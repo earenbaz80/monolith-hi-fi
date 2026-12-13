@@ -199,6 +199,7 @@ const ja: Translations = {
       filterNoLyrics: '歌詞なし',
       filterFavorite: 'お気に入り',
       filterClear: 'フィルタ解除',
+      filters: 'フィルター',
       importProgress: '{total}件中{done}件をインポート中',
     },
     eq: {

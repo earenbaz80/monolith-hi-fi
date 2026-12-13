@@ -199,6 +199,7 @@ const de: Translations = {
       filterNoLyrics: 'Ohne Text',
       filterFavorite: 'Favoriten',
       filterClear: 'Filter zurücksetzen',
+      filters: 'Filter',
       importProgress: 'Importiere {done} von {total}',
     },
     eq: {

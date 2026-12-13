@@ -1630,7 +1630,10 @@ function MonolithApp() {
                       dir={dir}
                       className="app-pane relative flex flex-col h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-top,0px)-var(--app-inset-bottom,0px))] max-h-[calc(var(--app-vh,100vh)-2px-var(--app-inset-bottom,0px))] overflow-hidden bg-[#F2F3F5] dark:bg-[#191B22] transition-colors duration-200"
                     >
-                      {/* Compact OLED Mini-Header for Mobile Sub-views */}
+                      {/* Compact OLED Mini-Header for Mobile Sub-views. The
+                          library draws its own bar with this same track and
+                          transport inside, so the rows below it get the room. */}
+                      {paneTab !== 'library' && (
                       <div className="app-pane-header bg-[#090A0C] text-white px-4 py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="font-display text-base font-bold uppercase">
@@ -1691,6 +1694,7 @@ function MonolithApp() {
                           </button>
                         </div>
                       </div>
+                      )}
 
                       {/* min-h-0 lets this scroller give height back instead of
                           holding its content's own 1.31M px minimum. */}
@@ -1722,6 +1726,57 @@ function MonolithApp() {
                                 downloadingCoverIds={downloadingCoverIds}
                                 coverErrors={coverErrors}
                                 onSelectTrack={(id) => playTrackById(id, 0, isPlaying)}
+                                topBar={
+                                  <div className="flex items-center justify-between gap-2 min-w-0">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="font-display text-[13px] font-bold uppercase truncate">
+                                        {currentTrack.title}
+                                      </div>
+                                      <div className="font-mono text-[10px] text-[var(--signal)] truncate">
+                                        {currentTrack.artist} · {currentTrack.album} ·{' '}
+                                        {currentTrack.format}
+                                      </div>
+                                      {sleepTimer !== 'off' && sleepTimerStartedAt !== null && (
+                                        <div className="mt-1">
+                                          <SleepTimerBadge
+                                            choice={sleepTimer}
+                                            startedAt={sleepTimerStartedAt}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={handlePrev}
+                                        aria-label={t.deck.prev}
+                                        className="haptic-btn w-8 h-8 rounded-full bg-[#1C1E22] text-[var(--signal)] flex items-center justify-center cursor-pointer"
+                                      >
+                                        <SkipBack className="w-3.5 h-3.5 fill-current relative z-10" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={handleTogglePlay}
+                                        aria-label={isPlaying ? t.deck.pause : t.deck.play}
+                                        className="haptic-btn w-9 h-9 rounded-full bg-[var(--signal)] hover:bg-[var(--signal)]/85 text-[var(--signal-ink)] flex items-center justify-center cursor-pointer"
+                                      >
+                                        {isPlaying ? (
+                                          <Pause className="w-4 h-4 relative z-10" />
+                                        ) : (
+                                          <Play className="w-4 h-4 ml-0.5 relative z-10" />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={handleNext}
+                                        aria-label={t.deck.next}
+                                        className="haptic-btn w-8 h-8 rounded-full bg-[#1C1E22] text-[var(--signal)] flex items-center justify-center cursor-pointer"
+                                      >
+                                        <SkipForward className="w-3.5 h-3.5 fill-current relative z-10" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                }
                                 onSelectRecentTrack={(id, resumeAt) =>
                                   playTrackById(id, resumeAt, isPlaying)
                                 }
